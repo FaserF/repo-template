@@ -79,12 +79,27 @@ dependencies {
 configurations.matching { it.name in setOf("runtimeClasspath", "testRuntimeClasspath") }
     .configureEach { attributes.attribute(shimmedAttr, "dropped") }
 
+/**
+ * Normalizes any SemVer string (including `-dev`, `-beta`, `-rc`, `-nightly`, `+build`)
+ * into a numeric `MAJOR.MINOR.PATCH` string accepted by `jpackage --app-version`.
+ */
+fun toJPackageVersion(raw: String): String {
+    val clean = raw.trim().removePrefix("v").removePrefix("V")
+        .substringBefore('-').substringBefore('+')
+    return if (clean.matches(Regex("""^\d+\.\d+\.\d+$"""))) clean else "1.0.0"
+}
+
+val appVersion = providers.gradleProperty("app.version")
+    .orElse(providers.environmentVariable("APP_VERSION"))
+    .getOrElse("1.0.0")
+val jpackageVersion = toJPackageVersion(appVersion)
+
 compose.desktop.application {
     mainClass = "de.faserf.app.MainKt"
     jvmArgs += listOf("--enable-native-access=ALL-UNNAMED", "-XX:+UseCompactObjectHeaders")
     nativeDistributions {
         packageName = "DesktopStarter"
-        packageVersion = "1.0.0"
+        packageVersion = jpackageVersion
         modules("java.net.http", "jdk.httpserver", "jdk.crypto.mscapi")
         modules.remove("java.desktop")
         windows { iconFile.set(project.file("icons/DesktopStarter.ico")) }

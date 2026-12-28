@@ -16,13 +16,15 @@ param(
 
 function ConvertTo-MsixVersion {
     param([Parameter(Mandatory)][string]$RawVersion)
-    if ($RawVersion -notmatch '^\d+\.\d+\.\d+$') {
-        throw "Version must be major.minor.patch; got '$RawVersion'"
+    $Trimmed = $RawVersion.Trim() -replace '^[vV]', ''
+    if ($Trimmed -notmatch '^(\d+\.\d+\.\d+)(?:[-+][0-9A-Za-z.-]+)?$') {
+        throw "Version must be SemVer major.minor.patch (optional prerelease/build); got '$RawVersion'"
     }
-    if ($RawVersion -match '^0+\.') {
-        throw "Version $RawVersion starts with 0, which Partner Center rejects"
+    $Numeric = $Matches[1]
+    if ($Numeric -match '^0+\.') {
+        throw "Version $Numeric starts with 0, which Partner Center rejects"
     }
-    return "$RawVersion.0"
+    return "$Numeric.0"
 }
 
 function New-AppxManifest {

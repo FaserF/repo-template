@@ -13,13 +13,24 @@ param(
     [switch]$EmitScriptOnly
 )
 
+function ConvertTo-NumericVersion {
+    param([Parameter(Mandatory)][string]$RawVersion)
+    $Trimmed = $RawVersion.Trim() -replace '^[vV]', ''
+    if ($Trimmed -notmatch '^(\d+\.\d+\.\d+)(?:[-+][0-9A-Za-z.-]+)?$') {
+        throw "Version must be SemVer major.minor.patch (optional prerelease/build); got '$RawVersion'"
+    }
+    return $Matches[1]
+}
+
 function New-InnoSetupScript {
     param(
         [Parameter(Mandatory)]$Identity,
         [Parameter(Mandatory)][string]$ResolvedVersion,
+        [string]$NumericVersion = "",
         [Parameter(Mandatory)][System.Collections.Specialized.OrderedDictionary]$AppDirs,
         [string]$ResolvedIconPath = ""
     )
+    if (-not $NumericVersion) { $NumericVersion = ConvertTo-NumericVersion -RawVersion $ResolvedVersion }
 
     $AppName = $Identity.appName
     $Publisher = $Identity.publisher
@@ -86,6 +97,7 @@ end;
     return @"
 #define Name "$AppName"
 #define Version "$ResolvedVersion"
+#define NumericVersion "$NumericVersion"
 #define Publisher "$Publisher"
 #define ExeName "$ExeName"
 
@@ -93,7 +105,7 @@ end;
 AppId={{$AppGuid}
 AppName={#Name}
 AppVersion={#Version}
-VersionInfoVersion={#Version}
+VersionInfoVersion={#NumericVersion}
 AppPublisher={#Publisher}
 DefaultDirName={autopf}\{#Name}
 DefaultGroupName={#Name}
@@ -157,10 +169,8 @@ $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 . (Join-Path $ScriptDir "app-image.ps1")
 
 $Identity = Read-AppIdentity -IdentityPath $IdentityPath
-$EffectiveVersion = if ($Version) { $Version } else { [string]$Identity.version }
-if ($EffectiveVersion -notmatch '^\d+\.\d+\.\d+$') {
-    throw "Version must be major.minor.patch; got '$EffectiveVersion'"
-}
+$EffectiveVersion = (if ($Version) { $Version } else { [string]$Identity.version }).Trim() -replace '^[vV]', ''
+$NumericVersion = ConvertTo-NumericVersion -RawVersion $EffectiveVersion
 
 $AppDirs = [ordered]@{}
 if ($X64AppDir) { $AppDirs["x64"] = (Resolve-Path -LiteralPath $X64AppDir).Path }
@@ -180,7 +190,7 @@ $Utf8Bom = New-Object System.Text.UTF8Encoding($true)
 
 [System.IO.File]::WriteAllText(
     $SetupScript,
-    (New-InnoSetupScript -Identity $Identity -ResolvedVersion $EffectiveVersion -AppDirs $AppDirs -ResolvedIconPath $ResolvedIcon),
+    (New-InnoSetupScript -Identity $Identity -ResolvedVersion $EffectiveVersion -NumericVersion $NumericVersion -AppDirs $AppDirs -ResolvedIconPath $ResolvedIcon),
     $Utf8Bom
 )
 if ($EmitScriptOnly) {

@@ -98,6 +98,78 @@ def test_emit_inno_setup_and_msix_manifest_from_identity(tmp_path: Path) -> None
     assert "UninstallLegacyApp" not in iss_text
 
 
+@pytest.mark.parametrize(
+    ("raw_version", "expected_display", "expected_numeric"),
+    [
+        ("1.2.3-beta.1", "1.2.3-beta.1", "1.2.3"),
+        ("v1.2.3-rc.2", "1.2.3-rc.2", "1.2.3"),
+        ("1.2.3-dev0", "1.2.3-dev0", "1.2.3"),
+        ("1.2.3-nightly.20261228", "1.2.3-nightly.20261228", "1.2.3"),
+    ],
+)
+def test_prerelease_semver_normalized_for_installer_and_msix(
+    tmp_path: Path,
+    raw_version: str,
+    expected_display: str,
+    expected_numeric: str,
+) -> None:
+    ps = _find_powershell()
+    if ps is None:
+        pytest.skip("PowerShell not available on host")
+
+    identity = dict(SAMPLE_IDENTITY)
+    identity["version"] = raw_version
+    id_file = tmp_path / "app-identity.json"
+    id_file.write_text(json.dumps(identity), encoding="utf-8")
+    out_dir = tmp_path / f"out-{expected_numeric}"
+
+    res_iss = subprocess.run(
+        [
+            ps,
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            str(INSTALLER),
+            "-IdentityPath",
+            str(id_file),
+            "-OutputDir",
+            str(out_dir),
+            "-EmitScriptOnly",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res_iss.returncode == 0, res_iss.stderr
+    iss_text = (out_dir / "setup.iss").read_text(encoding="utf-8-sig")
+    assert f'#define Version "{expected_display}"' in iss_text
+    assert f'#define NumericVersion "{expected_numeric}"' in iss_text
+    assert "VersionInfoVersion={#NumericVersion}" in iss_text
+
+    res_msix = subprocess.run(
+        [
+            ps,
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            str(MSIX),
+            "-IdentityPath",
+            str(id_file),
+            "-OutputDir",
+            str(out_dir),
+            "-EmitManifestOnly",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res_msix.returncode == 0, res_msix.stderr
+    manifest_text = (out_dir / "AppxManifest.x64.xml").read_text(encoding="utf-8")
+    assert f'Version="{expected_numeric}.0"' in manifest_text
+
+
 def test_emit_inno_setup_with_replaces_installer_guids(tmp_path: Path) -> None:
     ps = _find_powershell()
     if ps is None:

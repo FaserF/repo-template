@@ -43,6 +43,8 @@ scripts/windows-packaging/build-installer.ps1 -IdentityPath app-identity.json -X
 scripts/windows-packaging/build-msix.ps1 -IdentityPath app-identity.json -X64AppDir dist/x64 -AssetsDir build/icons/windows/msix -OutputDir out
 ```
 
+> **Prerelease Versioning (`dev` / `beta` / `nightly` / `rc`):** Windows `jpackage --app-version`, Inno Setup `VersionInfoVersion`, and MSIX `Identity/@Version` require numeric `MAJOR.MINOR.PATCH(.0)` versions. All templates and packaging scripts normalize SemVer prerelease/build suffixes (`0.10.1-beta.1`, `0.10.1-rc.2`, `0.10.1-dev0`, `0.10.1-nightly.20261228`) to `MAJOR.MINOR.PATCH` automatically while preserving the full SemVer string for `AppVersion` and JAR manifests.
+
 ## 4. Starter Template (`templates/desktop-windows-compose/`)
 
 Copy `templates/desktop-windows-compose/` into a new repository, customize `app-identity.json`, run `generate_app_icons.py`, and use `.github/workflows/reusable-desktop-e2e.yml@v10` (`java_version: "25"`, optional `desktop_dir`).
