@@ -3,7 +3,6 @@
 import json
 import os
 import subprocess
-
 from pathlib import Path
 
 REPO_TEMPLATE = str(Path(__file__).resolve().parents[2])
