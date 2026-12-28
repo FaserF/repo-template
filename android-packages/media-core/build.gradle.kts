@@ -14,7 +14,7 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer.hls)
     implementation(libs.androidx.media3.session)
     implementation(libs.androidx.media3.datasource.okhttp)
-    implementation("androidx.annotation:annotation:1.9.1")
+    implementation("androidx.annotation:annotation:1.11.0")
     implementation(libs.quickjs.android)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.coroutines.android)
