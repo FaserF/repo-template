@@ -1,0 +1,119 @@
+"""GitHub Actions CI/PR remediation, safe dev deploy, auto-merge, and Protocol-413 rollback."""
+
+from __future__ import annotations
+
+import json
+import logging
+import subprocess
+from pathlib import Path
+from typing import Any
+
+logger = logging.getLogger("faserf_agy_suite.autopilot_git_ci")
+
+
+def _run(cmd: list[str], cwd: Path, *, timeout: int = 30) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, check=False)
+
+
+def inspect_ci_and_pr_feedback(repo_root: Path) -> list[dict[str, Any]]:
+    candidates: list[dict[str, Any]] = []
+    if not (repo_root / ".git").exists():
+        return candidates
+    try:
+        runs = _run(["gh", "run", "list", "--limit", "5", "--json", "databaseId,name,conclusion,headBranch,url"], repo_root, timeout=15)
+        if runs.returncode == 0 and runs.stdout.strip():
+            for r in json.loads(runs.stdout):
+                if str(r.get("conclusion") or "").lower() not in ("failure", "timed_out"):
+                    continue
+                rid, log_tail = r.get("databaseId"), ""
+                if rid:
+                    lg = _run(["gh", "run", "view", str(rid), "--log-failed"], repo_root, timeout=15)
+                    if lg.returncode == 0:
+                        log_tail = lg.stdout[-900:]
+                candidates.append({"id": f"ci:{rid}", "source": "ci_failure", "domain": "bugs", "priority": "P0", "title": f"Fix failing CI workflow: {r.get('name')} ({r.get('headBranch')})", "description": f"Run {r.get('url')}\n\n{log_tail}".strip()[:900], "files": [], "estimated_files": 2, "in_flight": True, "branch": str(r.get("headBranch") or ""), "ci_run_id": rid})
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        logger.debug("CI run inspection skipped: %s", exc)
+    try:
+        prs = _run(["gh", "pr", "list", "--state", "open", "--limit", "5", "--json", "number,title,headRefName,reviewDecision,statusCheckRollup,url"], repo_root, timeout=15)
+        if prs.returncode == 0 and prs.stdout.strip():
+            for p in json.loads(prs.stdout):
+                num = p.get("number")
+                decision = str(p.get("reviewDecision") or "").upper()
+                failing = [c.get("name") for c in (p.get("statusCheckRollup") or []) if isinstance(c, dict) and str(c.get("conclusion") or "").upper() == "FAILURE"]
+                if decision == "CHANGES_REQUESTED" or failing:
+                    candidates.append({"id": f"pr:{num}", "source": "pr_review", "domain": "bugs", "priority": "P0", "title": f"Remediate PR #{num}: {p.get('title')}", "description": f"Review={decision or 'NONE'} failing_checks={failing} url={p.get('url')}", "files": [], "estimated_files": 2, "in_flight": True, "pr_number": num, "branch": str(p.get("headRefName") or "")})
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        logger.debug("PR feedback inspection skipped: %s", exc)
+    return candidates
+
+
+def try_automerge_green_pr(repo_root: Path, pr_number: int, *, domain: str, lens_verdict: str, deploy_ok: bool, auto_merge_non_feature: bool = True) -> dict[str, Any]:
+    if str(domain or "").lower() == "new-features":
+        return {"ok": False, "merged": False, "reason": "new_feature_requires_human_merge"}
+    if not auto_merge_non_feature:
+        return {"ok": False, "merged": False, "reason": "auto_merge_disabled"}
+    if str(lens_verdict or "").upper() != "PASS":
+        return {"ok": False, "merged": False, "reason": f"lens_verdict_{lens_verdict}"}
+    if not deploy_ok:
+        return {"ok": False, "merged": False, "reason": "dev_deploy_not_green"}
+    try:
+        chk = _run(["gh", "pr", "checks", str(pr_number), "--json", "name,state,conclusion"], repo_root, timeout=20)
+        if chk.returncode != 0:
+            return {"ok": False, "merged": False, "reason": "checks_unavailable"}
+        bad = [r.get("name") for r in json.loads(chk.stdout or "[]") if str(r.get("conclusion") or r.get("state") or "").upper() not in ("SUCCESS", "NEUTRAL", "SKIPPED")]
+        if bad:
+            return {"ok": False, "merged": False, "reason": f"checks_not_green:{bad[:4]}"}
+        mrg = _run(["gh", "pr", "merge", str(pr_number), "--squash", "--delete-branch"], repo_root, timeout=30)
+        return {"ok": True, "merged": True, "pr_number": pr_number} if mrg.returncode == 0 else {"ok": False, "merged": False, "reason": (mrg.stderr or mrg.stdout).strip()[:200]}
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        return {"ok": False, "merged": False, "reason": str(exc)[:200]}
+
+
+def run_safe_dev_deploy(repo_root: Path, *, mode: str = "safe_auto", allow_prod: bool = False) -> dict[str, Any]:
+    if mode == "off":
+        return {"ok": True, "skipped": True, "reason": "dev_deploy_disabled"}
+    proj_file = repo_root / ".faserf-swarm" / "project.json"
+    dev_cmd = ""
+    if proj_file.is_file():
+        try:
+            dev_cmd = str(json.loads(proj_file.read_text(encoding="utf-8")).get("dev_deploy_cmd") or "").strip()
+        except (OSError, ValueError) as exc:
+            logger.debug("project.json read skipped: %s", exc)
+    if dev_cmd and not ("prod" in dev_cmd.lower() and not allow_prod):
+        try:
+            res = _run(["bash", "-lc", dev_cmd], repo_root, timeout=180)
+            return {"ok": res.returncode == 0, "mode": "project_dev_cmd", "exit_code": res.returncode, "output_tail": (res.stdout + "\n" + res.stderr)[-500:]}
+        except (OSError, subprocess.SubprocessError) as exc:
+            return {"ok": False, "mode": "project_dev_cmd", "error": str(exc)[:200]}
+    privacy_script = repo_root / "scripts" / "check-privacy.py"
+    if privacy_script.is_file():
+        try:
+            res = _run(["python3", str(privacy_script)], repo_root, timeout=30)
+            if res.returncode != 0:
+                return {"ok": False, "mode": "privacy_smoke", "exit_code": res.returncode, "output_tail": res.stderr[-400:]}
+        except (OSError, subprocess.SubprocessError) as exc:
+            return {"ok": False, "mode": "privacy_smoke", "error": str(exc)[:200]}
+    return {"ok": True, "mode": "ephemeral_smoke", "prod_touched": False}
+
+
+def rollback_wave_files(repo_root: Path, touched_files: list[str], untracked_files: list[str] | None = None) -> dict[str, Any]:
+    """Protocol-413-safe rollback of ONLY explicit files modified by a failed wave."""
+    restored, removed, errors = [], [], []
+    for rel in touched_files:
+        clean = str(rel or "").strip()
+        if not clean or clean.startswith("/") or ".." in Path(clean).parts:
+            continue
+        res = _run(["git", "checkout", "HEAD", "--", clean], repo_root, timeout=15)
+        (restored.append(clean) if res.returncode == 0 else errors.append(f"{clean}: {res.stderr.strip()[:100]}"))
+    for rel in (untracked_files or []):
+        clean = str(rel or "").strip()
+        if not clean or clean.startswith("/") or ".." in Path(clean).parts:
+            continue
+        target = repo_root / clean
+        if target.is_file():
+            try:
+                target.unlink()
+                removed.append(clean)
+            except OSError as exc:
+                errors.append(f"{clean}: {exc}")
+    return {"ok": not errors, "restored": restored, "removed": removed, "errors": errors}

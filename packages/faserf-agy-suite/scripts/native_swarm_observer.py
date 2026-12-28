@@ -275,8 +275,17 @@ def build_mission_control_snapshot(
     posts.sort(key=lambda p: (str(p.get("at") or ""), int(p.get("seq") or 0)))
     graph_edges = [{"from": k[0], "to": k[1], "count": v} for k, v in sorted(edges.items())]
 
+    autopilot_state: dict[str, Any] = {"active": False}
+    try:
+        from autopilot_engine import get_autopilot_status
+
+        autopilot_state = get_autopilot_status(cwd)
+    except Exception:  # noqa: BLE001
+        autopilot_state = {"active": False}
+
     return {
         "ok": True,
+        "autopilot": autopilot_state,
         "active_swarm": {
             "conv_id": active_swarm["conv_id"],
             "goal_title": active_swarm["goal_title"],

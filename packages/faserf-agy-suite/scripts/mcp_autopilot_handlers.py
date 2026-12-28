@@ -1,0 +1,104 @@
+"""MCP tool definitions & handlers for /autopilot and /quota-burn."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from autopilot_compact import compact_conversation_when_idle, spawn_idle_compact
+from autopilot_engine import (
+    complete_autopilot_wave,
+    get_autopilot_status,
+    next_autopilot_wave,
+    start_autopilot,
+    stop_autopilot,
+)
+
+AUTOPILOT_MCP_TOOLS: list[dict[str, Any]] = [
+    {
+        "name": "suite_autopilot_start",
+        "description": "Start a multi-hour zero-question /autopilot or /quota-burn session with Infisical bootstrap, Ultra quota pacing, and pgvector recall.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "cwd": {"type": "string"},
+                "args": {"type": "string"},
+                "conversation_id": {"type": "string"},
+                "dry_run": {"type": "boolean"},
+            },
+        },
+    },
+    {
+        "name": "suite_autopilot_next",
+        "description": "Select, sanity-gate, and return the next /autopilot wave (enforcing circuit breaker & Ultra last-% quota band).",
+        "inputSchema": {"type": "object", "properties": {"cwd": {"type": "string"}}},
+    },
+    {
+        "name": "suite_autopilot_complete_wave",
+        "description": "Finalize an /autopilot wave (safe dev deploy, PR auto-merge / proposal sync, rollback on fail, pgvector lesson upsert).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "cwd": {"type": "string"},
+                "outcome": {"type": "string", "enum": ["completed", "failed", "skipped"]},
+                "title": {"type": "string"},
+                "domain": {"type": "string"},
+                "summary": {"type": "string"},
+                "lesson": {"type": "string"},
+                "issue_key": {"type": "string"},
+                "pr_number": {"type": "integer"},
+                "lens_verdict": {"type": "string"},
+                "design_spec_md": {"type": "string"},
+                "touched_files": {"type": "array", "items": {"type": "string"}},
+                "untracked_files": {"type": "array", "items": {"type": "string"}},
+                "pinned": {"type": "boolean"},
+            },
+        },
+    },
+    {
+        "name": "suite_autopilot_status",
+        "description": "Return active /autopilot session state, elapsed/remaining minutes, quota band, and wave history.",
+        "inputSchema": {"type": "object", "properties": {"cwd": {"type": "string"}}},
+    },
+    {
+        "name": "suite_autopilot_stop",
+        "description": "Stop active /autopilot session, finalize QuotaNap handoff, and send Telegram summary.",
+        "inputSchema": {"type": "object", "properties": {"cwd": {"type": "string"}, "reason": {"type": "string"}}},
+    },
+    {
+        "name": "suite_autopilot_compact",
+        "description": "Run or schedule autonomous idle compaction for an agy-headless conversation (optional autopilot resume).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "conv_id": {"type": "string"},
+                "cwd": {"type": "string"},
+                "preserve_text": {"type": "string"},
+                "resume_autopilot": {"type": "boolean"},
+                "detach": {"type": "boolean"},
+                "dry_run": {"type": "boolean"},
+            },
+            "required": ["conv_id"],
+        },
+    },
+]
+
+
+def handle_autopilot_mcp_tool(name: str, args: dict[str, Any]) -> dict[str, Any] | None:
+    """Dispatch suite_autopilot_* MCP tools; return None if unhandled."""
+    cwd = str(args.get("cwd") or ".")
+    if name == "suite_autopilot_start":
+        return start_autopilot(cwd, str(args.get("args") or ""), conversation_id=str(args.get("conversation_id") or ""), dry_run=bool(args.get("dry_run", False)))
+    if name == "suite_autopilot_next":
+        return next_autopilot_wave(cwd)
+    if name == "suite_autopilot_complete_wave":
+        return complete_autopilot_wave(cwd, args)
+    if name == "suite_autopilot_status":
+        return get_autopilot_status(cwd)
+    if name == "suite_autopilot_stop":
+        return stop_autopilot(cwd, reason=str(args.get("reason") or "user_stopped"))
+    if name == "suite_autopilot_compact":
+        cid = str(args["conv_id"])
+        if args.get("detach", True) and not args.get("dry_run", False):
+            return spawn_idle_compact(cid, preserve_text=str(args.get("preserve_text") or ""), resume_autopilot=bool(args.get("resume_autopilot", False)), cwd=cwd)
+        return compact_conversation_when_idle(cid, preserve_text=str(args.get("preserve_text") or ""), resume_autopilot=bool(args.get("resume_autopilot", False)), cwd=cwd, wait_timeout_s=0, dry_run=bool(args.get("dry_run", False)))
+    return None

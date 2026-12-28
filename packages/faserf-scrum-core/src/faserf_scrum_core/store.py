@@ -299,6 +299,10 @@ class UnifiedScrumStore:
             "fixed_in_dev_version": str(_val("fixed_in_dev_version") or "").strip(), "fixed_in_beta_version": str(_val("fixed_in_beta_version") or "").strip(),
             "fixed_in_rc_version": str(_val("fixed_in_rc_version") or "").strip(), "fixed_in_stable_version": str(_val("fixed_in_stable_version") or "").strip(),
             "release_url": str(_val("release_url") or "").strip(), "assignee": str(_val("assignee") or "").strip(),
+            "complexity_tier": str(_val("complexity_tier") or "").strip(),
+            "sanity_score": float(_val("sanity_score")) if _val("sanity_score", None) not in (None, "") else None,
+            "design_spec_md": str(_val("design_spec_md") or "").strip(),
+            "autopilot_session_id": str(_val("autopilot_session_id") or "").strip(),
         }
         cols = list(col_values.keys())
         with self._conn() as cur:
@@ -382,3 +386,6 @@ class UnifiedScrumStore:
 
     def promote_release_event(self, *, repo_full_name: str, version: str, channel: str = "", release_url: str = "", tag: str = "", issue_keys: list[str] | None = None) -> dict[str, Any]:
         return _ops.promote_release_event(self, repo_full_name=repo_full_name, version=version, channel=channel, release_url=release_url, tag=tag, issue_keys=issue_keys)
+
+    def approve_proposal(self, key_or_id: str, *, reviewer: str = "user", note: str = "") -> dict[str, Any]:
+        return _ops.approve_proposal(self, key_or_id, reviewer=reviewer, note=note)

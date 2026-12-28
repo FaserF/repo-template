@@ -200,6 +200,15 @@ def main() -> int:
         return 0
 
     suite_cfg = load_suite_cfg(include_env=False)
+    try:
+        from autopilot_hooks import evaluate_autopilot_stop_continuation
+
+        ap_cont = evaluate_autopilot_stop_continuation(payload, suite_cfg=suite_cfg)
+        if ap_cont and ap_cont.get("decision") == "continue":
+            print(json.dumps(ap_cont, ensure_ascii=False))
+            return 0
+    except Exception as exc:
+        sys.stderr.write(f"[hook_stop_sync] autopilot continuation skipped: {exc}\n")
     gate = evaluate_stop_gate(payload, suite_cfg=suite_cfg)
     if gate.get("decision") == "continue":
         print(json.dumps(gate, ensure_ascii=False))

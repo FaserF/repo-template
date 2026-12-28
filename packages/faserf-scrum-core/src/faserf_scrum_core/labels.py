@@ -7,7 +7,7 @@ import re
 from typing import Any
 
 TYPE_LABELS: frozenset[str] = frozenset(
-    {"bug", "enhancement", "security", "documentation", "dependencies", "breaking-change"}
+    {"bug", "enhancement", "proposal", "security", "documentation", "dependencies", "breaking-change"}
 )
 PRIORITY_LABELS: frozenset[str] = frozenset({"priority:p0", "priority:p1"})
 STATUS_LABELS: frozenset[str] = frozenset(
@@ -32,6 +32,7 @@ CANONICAL_LABELS: frozenset[str] = (
 LABEL_METADATA: dict[str, dict[str, str]] = {
     "bug": {"color": "d73a4a", "axis": "type", "description": "Something is broken or crashing"},
     "enhancement": {"color": "0e8a16", "axis": "type", "description": "New feature or improvement"},
+    "proposal": {"color": "7057ff", "axis": "type", "description": "Architectural or complex feature proposal awaiting approval"},
     "security": {"color": "b60205", "axis": "type", "description": "Security vulnerability or hardening"},
     "documentation": {"color": "0075ca", "axis": "type", "description": "Documentation update or fix"},
     "dependencies": {"color": "0366d6", "axis": "type", "description": "Dependency or lockfile update"},

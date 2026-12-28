@@ -1,0 +1,176 @@
+"""Unit tests for /autopilot, /quota-burn, Infisical secrets, quota bands, sanity gate, and auto-compact."""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+from unittest.mock import patch
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+
+import autopilot_compact  # noqa: E402
+import autopilot_config  # noqa: E402
+import autopilot_engine  # noqa: E402
+import autopilot_git_ci  # noqa: E402
+import autopilot_hooks  # noqa: E402
+import autopilot_memory  # noqa: E402
+import autopilot_quota  # noqa: E402
+import autopilot_sanity  # noqa: E402
+import autopilot_secrets  # noqa: E402
+
+
+def test_parse_autopilot_args_variants() -> None:
+    bare = autopilot_config.parse_autopilot_args("/autopilot")
+    assert bare["mode"] == "full"
+    assert bare["min_duration_minutes"] == 60
+    assert bare["target_duration_minutes"] == 120
+    assert bare["adaptive_extend"] is True
+    assert "security" in bare["domains"] and "new-features" in bare["domains"]
+
+    focused = autopilot_config.parse_autopilot_args("/autopilot 4h sicherheit ui --no-deploy")
+    assert focused["target_duration_minutes"] == 240
+    assert focused["adaptive_extend"] is False
+    assert focused["domains"] == ["security", "ui-ux"]
+    assert focused["dev_deploy_mode"] == "off"
+
+    drain = autopilot_config.parse_autopilot_args("/quota-burn bugs")
+    assert drain["mode"] == "drain"
+    assert drain["min_duration_minutes"] == 0
+    assert drain["domains"] == ["bugs"]
+
+    stop = autopilot_config.parse_autopilot_args("/autopilot stop")
+    assert stop["action"] == "stop"
+
+
+def test_ultra_quota_bands_last_percent_pacing() -> None:
+    b_full = autopilot_quota.classify_quota_band(56.5, mode="full", burn_floor_pct=1.0)
+    assert b_full["band"] == "full_throttle" and b_full["max_files_per_wave"] == 8 and not b_full["paid_credit_burn_allowed"]
+
+    b_focus = autopilot_quota.classify_quota_band(12.0, mode="full", burn_floor_pct=1.0)
+    assert b_focus["band"] == "focused_waves" and b_focus["max_files_per_wave"] == 4
+
+    b_close = autopilot_quota.classify_quota_band(5.2, mode="full", burn_floor_pct=1.0)
+    assert b_close["band"] == "topic_closing" and b_close["max_files_per_wave"] == 2 and b_close["external_offload_target_pct"] == 90
+
+    b_floor_full = autopilot_quota.classify_quota_band(0.8, mode="full", burn_floor_pct=1.0)
+    assert b_floor_full["band"] == "zero_host_or_rotate" and b_floor_full["fswarm_mode"] == "zero_host_dag"
+
+    b_floor_drain = autopilot_quota.classify_quota_band(0.8, mode="drain", burn_floor_pct=1.0)
+    assert b_floor_drain["recommended_action"] == "drain_complete" and b_floor_drain["max_files_per_wave"] == 0
+
+
+def test_infisical_secret_bootstrap_never_leaks_values() -> None:
+    fake_secret = "super-secret-value-xyz-999"
+    fake_resp = {
+        "ok": True,
+        "result": {
+            "content": [{"type": "text", "text": json.dumps({"secrets": [{"secretKey": "CEVLON_SCRUM_TOKEN", "secretValue": fake_secret}]})}]
+        },
+    }
+    os.environ.pop("CEVLON_SCRUM_TOKEN", None)
+    try:
+        with patch("mcphub_proxy.call_mcphub_tool", return_value=fake_resp):
+            meta = autopilot_secrets.bootstrap_infisical_secrets(("CEVLON_SCRUM_TOKEN",), project_id="proj-123")
+        assert meta["ok"] is True
+        assert meta["resolved_keys"] == ["CEVLON_SCRUM_TOKEN"]
+        assert fake_secret not in json.dumps(meta)
+        assert os.environ.get("CEVLON_SCRUM_TOKEN") == fake_secret
+    finally:
+        os.environ.pop("CEVLON_SCRUM_TOKEN", None)
+
+
+def test_sanity_gate_and_delivery_mode_policy(tmp_path: Path) -> None:
+    assert autopilot_sanity.classify_delivery_mode(domain="bugs", complexity_tier="small", estimated_files=2) == "direct_main"
+    assert autopilot_sanity.classify_delivery_mode(domain="security", complexity_tier="medium", estimated_files=8) == "branch_pr_automerge"
+    assert autopilot_sanity.classify_delivery_mode(domain="new-features", complexity_tier="small_medium", estimated_files=3) == "branch_pr_review"
+    assert autopilot_sanity.classify_delivery_mode(domain="new-features", complexity_tier="complex_epic", estimated_files=14) == "board_proposal_only"
+
+    bad = autopilot_sanity.evaluate_candidate_sanity(
+        {"title": "Rewrite entire backend framework", "domain": "optimizations", "source": "static_scan", "estimated_files": 20},
+        tmp_path,
+        use_external_critic=False,
+    )
+    assert bad["approved"] is False and bad["sanity_score"] < 0.70
+
+    epic = autopilot_sanity.evaluate_candidate_sanity(
+        {"title": "Add telemetry delta sync epic", "domain": "new-features", "source": "roadmap_analysis", "complexity_hint": "complex_epic", "estimated_files": 10},
+        tmp_path,
+        use_external_critic=False,
+    )
+    assert epic["approved"] is True and epic["delivery_mode"] == "board_proposal_only"
+
+
+def test_automerge_blocks_new_features_and_failed_lens(tmp_path: Path) -> None:
+    r1 = autopilot_git_ci.try_automerge_green_pr(tmp_path, 42, domain="new-features", lens_verdict="PASS", deploy_ok=True)
+    assert r1["merged"] is False and r1["reason"] == "new_feature_requires_human_merge"
+
+    r2 = autopilot_git_ci.try_automerge_green_pr(tmp_path, 42, domain="bugs", lens_verdict="ISSUES", deploy_ok=True)
+    assert r2["merged"] is False and r2["reason"] == "lens_verdict_ISSUES"
+
+    r3 = autopilot_git_ci.try_automerge_green_pr(tmp_path, 42, domain="bugs", lens_verdict="PASS", deploy_ok=False)
+    assert r3["merged"] is False and r3["reason"] == "dev_deploy_not_green"
+
+
+def test_rollback_wave_files_only_removes_explicit_untracked(tmp_path: Path) -> None:
+    (tmp_path / "keep.txt").write_text("keep", encoding="utf-8")
+    (tmp_path / "bad.txt").write_text("bad", encoding="utf-8")
+    res = autopilot_git_ci.rollback_wave_files(tmp_path, [], ["bad.txt", "../outside.txt"])
+    assert res["ok"] is True
+    assert not (tmp_path / "bad.txt").exists()
+    assert (tmp_path / "keep.txt").exists()
+
+
+def test_memory_dedup_and_engine_lifecycle(tmp_path: Path) -> None:
+    assert autopilot_memory.is_semantically_duplicate("Cevlon", "Fix focus ring crash", ["Fix focus ring crash"], check_pg=False) is True
+    assert autopilot_memory.is_semantically_duplicate("Cevlon", "Pin GitHub Actions SHA", ["Fix focus ring crash"], check_pg=False) is False
+
+    (tmp_path / ".git").mkdir()
+    with (
+        patch("autopilot_engine.bootstrap_infisical_secrets", return_value={"ok": True, "source": "env", "resolved_keys": [], "missing_keys": []}),
+        patch("autopilot_engine.evaluate_quota_envelope", return_value={"band": "topic_closing", "remaining_pct": 5.2, "max_files_per_wave": 2, "fswarm_mode": "hybrid", "recommended_action": "close_topic_fast"}),
+        patch("autopilot_engine.recall_repo_context", return_value={"ok": True, "hits": [], "pinned": []}),
+        patch("autopilot_engine.discover_candidates", return_value=[{"id": "c1", "source": "roadmap_analysis", "domain": "new-features", "priority": "P2", "title": "Epic feature", "description": "Spec", "files": [], "estimated_files": 8, "complexity_hint": "complex_epic"}]),
+        patch("autopilot_engine._sync_scrum_proposal", return_value={"ok": True, "task": {"issue_key": "CEV-99"}}),
+        patch("autopilot_engine._notify_telegram", return_value={"ok": True}),
+        patch("autopilot_engine.record_wave_learning", return_value={"ok": True, "pg_written": 1}),
+    ):
+        st = autopilot_engine.start_autopilot(tmp_path, "/autopilot --dry-run", conversation_id="conv-1")
+        assert st["ok"] is True and st["next_wave"]["action"] == "execute_wave"
+        assert st["next_wave"]["wave"]["delivery_mode"] == "board_proposal_only"
+
+        done = autopilot_engine.complete_autopilot_wave(tmp_path, {"outcome": "completed", "design_spec_md": "## Epic Spec"})
+        assert done["ok"] is True and done["waves_completed"] == 1
+        assert done["actions"]["proposal"]["ok"] is True
+
+        stopped = autopilot_engine.stop_autopilot(tmp_path, reason="completed")
+        assert stopped["ok"] is True and (tmp_path / ".quotanap" / "handoff.json").is_file()
+
+
+def test_pre_invocation_and_stop_hooks(tmp_path: Path) -> None:
+    (tmp_path / ".git").mkdir()
+    with (
+        patch("autopilot_hooks.start_autopilot", return_value={"ok": True, "session": {"session_id": "ap_1", "mode": "full"}, "secrets": {"source": "env", "resolved_keys": []}, "quota": {"remaining_pct": 50, "band": "full_throttle"}, "memory_hits": 2, "next_wave": {"action": "execute_wave", "wave": {"wave_number": 1, "candidate": {"domain": "bugs", "priority": "P1", "title": "Fix crash"}, "sanity": {"complexity_tier": "small", "sanity_score": 0.9}, "delivery_mode": "direct_main", "execution_backend": "subagent", "max_files": 2}}}),
+    ):
+        msg = autopilot_hooks.handle_pre_invocation_autopilot("/autopilot", {"cwd": str(tmp_path)}, {"modules": {"autopilot": {"enabled": True}}})
+        assert msg is not None and "AUTOPILOT WAVE #1" in msg and "ZERO user questions" in msg
+
+    with (
+        patch("autopilot_hooks.load_autopilot_session", return_value={"status": "active", "session_id": "ap_1", "max_turn_waves": 2, "repo_name": "Cevlon"}),
+        patch("autopilot_hooks.next_autopilot_wave", return_value={"action": "execute_wave", "wave": {"wave_number": 2, "candidate": {"domain": "security", "priority": "P1", "title": "Pin action"}, "sanity": {"complexity_tier": "small", "sanity_score": 0.92}, "delivery_mode": "direct_main", "execution_backend": "subagent", "max_files": 2}, "quota": {"remaining_pct": 40, "band": "full_throttle"}}),
+    ):
+        cont = autopilot_hooks.evaluate_autopilot_stop_continuation({"cwd": str(tmp_path), "executionNum": 0}, suite_cfg={"modules": {"autopilot": {"enabled": True}}})
+        assert cont is not None and cont["decision"] == "continue" and "WAVE #2" in cont["reason"]
+
+
+def test_autonomous_idle_compact_dry_run(tmp_path: Path) -> None:
+    with (
+        patch("autopilot_compact.suite_data_dir", return_value=tmp_path),
+        patch("autopilot_compact._run_cli_compact", return_value={"ok": True, "method": "agy_cli", "exit_code": 0, "stdout": "preview"}),
+    ):
+        res = autopilot_compact.compact_conversation_when_idle("conv-test-123", dry_run=True, wait_timeout_s=0)
+        assert res["ok"] is True and res["dry_run"] is True
+        assert (tmp_path / "compact-watch" / "conv-test-123.result.json").is_file()

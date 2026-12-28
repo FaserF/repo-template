@@ -121,7 +121,7 @@ def _relay_call(target: str, prompt: str, *, dry_run: bool = False) -> dict[str,
 def main(argv: list[str] | None = None) -> int:
     # Delegate heavy subcommands directly to existing stdlib CLIs
     raw_argv = list(sys.argv[1:] if argv is None else argv)
-    direct = {"stats": "stats_cli.py", "fleet": "fleet_cli.py", "offload": "offload_cli.py"}
+    direct = {"stats": "stats_cli.py", "fleet": "fleet_cli.py", "offload": "offload_cli.py", "autopilot": "autopilot_cli.py"}
     if raw_argv and raw_argv[0] in (*direct, "memory"):
         sub_cmd, rest = raw_argv[0], raw_argv[1:]
         if sub_cmd in direct:

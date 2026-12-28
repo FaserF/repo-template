@@ -126,3 +126,38 @@ def test_commit_and_release_monotonic_lifecycle(tmp_path: Path) -> None:
     store.record_commit_event(repo_full_name="FaserF/Cevlon", branch="backport", repo_version="0.9.1-dev2", commits=[{"sha": "3333333cccc", "message": f"fix: tweak Fixes {key}"}])
     t = store.get_task(key)
     assert t["status"] == "done" and t["fixed_channel"] == "stable" and "fixed:stable" in t["labels"]
+
+
+def test_proposal_fields_and_approve_transition(tmp_path: Path) -> None:
+    store = UnifiedScrumStore(sqlite_path=tmp_path / "scrum.db")
+    labels = sanitize_labels(["proposal", "area:backend", "bogus-tag"])
+    assert "proposal" in labels and "area:backend" in labels and "bogus-tag" not in labels
+
+    created = store.upsert_task(
+        {
+            "title": "Epic: Real-time telemetry sync",
+            "prompt": "Plan WebSocket delta sync",
+            "repo_full_name": "FaserF/Cevlon",
+            "kind": "proposal",
+            "status": "planned",
+            "labels": ["proposal", "area:backend"],
+            "complexity_tier": "complex_epic",
+            "sanity_score": 0.84,
+            "design_spec_md": "## Spec\n- Add delta cursor",
+            "autopilot_session_id": "ap_test123",
+        }
+    )
+    assert created["kind"] == "proposal"
+    assert created["complexity_tier"] == "complex_epic"
+    assert created["sanity_score"] == 0.84
+    assert "## Spec" in created["design_spec_md"]
+    assert created["autopilot_session_id"] == "ap_test123"
+
+    approved = store.approve_proposal(created["issue_key"], reviewer="fabian", note="Ship it")
+    assert approved["ok"] is True
+    task = approved["task"]
+    assert task["status"] == "queued"
+    assert task["kind"] == "feature"
+    assert "status:ai-ready" in task["labels"]
+    assert "enhancement" in task["labels"]
+    assert any(c["kind"] == "approval" for c in task["comments"])

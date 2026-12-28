@@ -94,6 +94,19 @@ def build_items(provider: str, query: str = "") -> list[dict[str, Any]]:
                 "content": json.dumps(fs, indent=2),
             }
         )
+    elif provider == "autopilot":
+        from autopilot_engine import get_autopilot_status
+
+        ap = get_autopilot_status(".")
+        sess = ap.get("session") or {}
+        items.append(
+            {
+                "id": "autopilot-status",
+                "title": f"/autopilot ({'ACTIVE' if ap.get('active') else 'idle'})",
+                "description": f"mode={sess.get('mode', 'full')} | waves={sess.get('waves_completed', 0)} | rem={ap.get('remaining_minutes', 0)}m",
+                "content": json.dumps(ap, indent=2),
+            }
+        )
     elif provider == "memory":
         items.append(
             {

@@ -1,0 +1,185 @@
+"""Ultra subscription quota envelope, last-% pacing, and fleet account rotation."""
+
+from __future__ import annotations
+
+import json
+import logging
+from typing import Any
+
+from host_topology import detect_local_topology
+from unified_quota import collect_quota_overview, rotate_best_account
+
+logger = logging.getLogger("faserf_agy_suite.autopilot_quota")
+
+
+def _parse_mcp_json(raw_result: Any) -> dict[str, Any]:
+    if isinstance(raw_result, dict):
+        if isinstance(raw_result.get("content"), list):
+            for block in raw_result["content"]:
+                if isinstance(block, dict) and isinstance(block.get("text"), str):
+                    try:
+                        parsed = json.loads(block["text"])
+                        if isinstance(parsed, dict):
+                            return parsed
+                    except ValueError:
+                        continue
+        return raw_result
+    return {}
+
+
+def _fetch_fleet_quota_summary() -> dict[str, Any]:
+    try:
+        from mcphub_proxy import call_mcphub_tool
+
+        res = call_mcphub_tool("agy-fleet-agy_fleet_quota_summary", {}, timeout_s=8)
+        if res.get("ok"):
+            return _parse_mcp_json(res.get("result"))
+    except (OSError, ValueError, RuntimeError) as exc:
+        logger.debug("MCPHub agy-fleet quota summary skipped: %s", exc)
+    return {}
+
+
+def _extract_active_node_info(
+    fleet_summary: dict[str, Any],
+    target_node: str,
+) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+    accounts = fleet_summary.get("accounts") if isinstance(fleet_summary.get("accounts"), list) else []
+    nodes = fleet_summary.get("nodes") if isinstance(fleet_summary.get("nodes"), list) else []
+    needle = (target_node or "").strip().lower()
+
+    active_email = ""
+    for n in nodes:
+        if not isinstance(n, dict):
+            continue
+        nid = str(n.get("node") or n.get("name") or "").lower()
+        if needle and (nid == needle or needle in nid):
+            active_email = str(n.get("active_account") or "").strip().lower()
+            break
+
+    active_acct: dict[str, Any] | None = None
+    ready: list[dict[str, Any]] = []
+    for a in accounts:
+        if not isinstance(a, dict):
+            continue
+        email = str(a.get("email") or "").strip()
+        if not email:
+            continue
+        pct_5h = a.get("gemini_5h_remaining_pct")
+        pct_wk = a.get("gemini_weekly_remaining_pct")
+        vals = [float(v) for v in (pct_5h, pct_wk) if isinstance(v, (int, float))]
+        eff_pct = min(vals) if vals else 0.0
+        entry = {
+            "email": email,
+            "remaining_pct": round(eff_pct, 1),
+            "gemini_5h_pct": float(pct_5h) if isinstance(pct_5h, (int, float)) else None,
+            "gemini_weekly_pct": float(pct_wk) if isinstance(pct_wk, (int, float)) else None,
+            "reset_5h_iso": a.get("reset_5h_iso"),
+            "reset_5h_minutes": a.get("reset_5h_minutes"),
+            "plan_tier": a.get("tier") or a.get("plan_tier"),
+            "tos_healthy": bool(a.get("tos_healthy", True)),
+            "quota_exhausted": bool(a.get("quota_exhausted", False)),
+            "used_on_nodes": list(a.get("used_on_nodes") or []),
+            "ready_at_iso": a.get("ready_at_iso"),
+            "ready_in_minutes": a.get("ready_in_minutes"),
+        }
+        if active_email and email.lower() == active_email:
+            active_acct = entry
+        if entry["tos_healthy"] and not entry["quota_exhausted"] and eff_pct > 1.0:
+            ready.append(entry)
+
+    ready.sort(key=lambda x: x["remaining_pct"], reverse=True)
+    if active_acct is None and ready:
+        active_acct = ready[0]
+    return active_acct, ready
+
+
+def classify_quota_band(
+    remaining_pct: float | None,
+    *,
+    mode: str = "full",
+    burn_floor_pct: float = 1.0,
+    quota_exhausted: bool = False,
+) -> dict[str, Any]:
+    """Compute wave sizing, fswarm mode, and action for remaining Ultra subscription %."""
+    floor = max(0.5, min(15.0, float(burn_floor_pct)))
+    if quota_exhausted or (remaining_pct is not None and remaining_pct <= floor):
+        return {
+            "band": "zero_host_or_rotate",
+            "max_files_per_wave": 2 if mode == "full" else 0,
+            "fswarm_mode": "zero_host_dag",
+            "external_offload_target_pct": 100,
+            "recommended_action": "drain_complete" if mode == "drain" else "switch_account_or_zero_host",
+            "paid_credit_burn_allowed": False,
+        }
+    if remaining_pct is None:
+        return {"band": "focused_waves", "max_files_per_wave": 4, "fswarm_mode": "hybrid", "external_offload_target_pct": 70, "recommended_action": "continue_host", "paid_credit_burn_allowed": False}
+    if remaining_pct > 20.0:
+        return {"band": "full_throttle", "max_files_per_wave": 8, "fswarm_mode": "hybrid", "external_offload_target_pct": 55, "recommended_action": "continue_host", "paid_credit_burn_allowed": False}
+    if remaining_pct > 6.0:
+        return {"band": "focused_waves", "max_files_per_wave": 4, "fswarm_mode": "hybrid", "external_offload_target_pct": 75, "recommended_action": "continue_host", "paid_credit_burn_allowed": False}
+    return {"band": "topic_closing", "max_files_per_wave": 2, "fswarm_mode": "hybrid", "external_offload_target_pct": 90, "recommended_action": "close_topic_fast", "paid_credit_burn_allowed": False}
+
+
+def evaluate_quota_envelope(
+    *,
+    mode: str = "full",
+    burn_floor_pct: float = 1.0,
+    self_node: str = "",
+    fleet_summary: dict[str, Any] | None = None,
+    local_overview: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Evaluate active Ultra quota envelope across local cache + MCPHub agy-fleet."""
+    topo = detect_local_topology()
+    node = self_node or str(topo.get("self_node") or topo.get("node") or "")
+    fleet = fleet_summary if fleet_summary is not None else _fetch_fleet_quota_summary()
+    local = local_overview if local_overview is not None else collect_quota_overview(timeout=4.0)
+
+    active_acct, ready_accounts = _extract_active_node_info(fleet, node) if fleet else (None, [])
+    if active_acct is not None:
+        rem_pct: float | None = active_acct["remaining_pct"]
+        exhausted, reset_iso, reset_min, plan_tier = bool(active_acct["quota_exhausted"]), active_acct.get("reset_5h_iso"), active_acct.get("reset_5h_minutes"), active_acct.get("plan_tier")
+        source, active_email = "agy_fleet_mcphub", active_acct["email"]
+    else:
+        rem_pct = local.get("lowest_active_pct")
+        if rem_pct is None:
+            rem_pct = local.get("best_available_pct")
+        exhausted, reset_iso, reset_min, plan_tier = (rem_pct is not None and float(rem_pct) <= 0.0), None, None, None
+        source, active_email = "unified_quota_local", ""
+        for a in local.get("accounts") or []:
+            if isinstance(a, dict) and not a.get("tos_blocked") and float(a.get("effective_pct") or 0.0) > 1.0:
+                ready_accounts.append({"email": str(a["email"]), "remaining_pct": float(a["effective_pct"]), "tos_healthy": True, "quota_exhausted": False})
+
+    policy = classify_quota_band(rem_pct, mode=mode, burn_floor_pct=burn_floor_pct, quota_exhausted=exhausted)
+    return {
+        "self_node": node, "source": source, "active_account": active_email, "remaining_pct": rem_pct,
+        "quota_exhausted": exhausted, "reset_5h_iso": reset_iso, "reset_5h_minutes": reset_min,
+        "plan_tier": plan_tier, "ready_accounts_count": len(ready_accounts),
+        "ready_accounts": ready_accounts[:8], "relay_mode": local.get("relay_mode", "off"), **policy,
+    }
+
+
+def try_fleet_account_rotation(
+    self_node: str,
+    ready_accounts: list[dict[str, Any]],
+    *,
+    current_email: str = "",
+) -> dict[str, Any]:
+    candidates = [
+        a for a in ready_accounts
+        if a.get("tos_healthy", True) and not a.get("quota_exhausted", False)
+        and float(a.get("remaining_pct") or 0.0) > 10.0
+        and str(a.get("email") or "").lower() != current_email.lower()
+    ]
+    candidates.sort(key=lambda x: float(x.get("remaining_pct") or 0.0), reverse=True)
+    if candidates:
+        target = candidates[0]
+        try:
+            from mcphub_proxy import call_mcphub_tool
+
+            res = call_mcphub_tool("agy-fleet-agy_fleet_switch_account", {"account_email": target["email"], "node": self_node or "all", "auto_resume": False}, timeout_s=15)
+            if res.get("ok"):
+                return {"ok": True, "method": "agy_fleet_mcphub", "switched_to": target["email"], "remaining_pct": target["remaining_pct"]}
+        except (OSError, ValueError, RuntimeError) as exc:
+            logger.debug("MCPHub account switch failed: %s", exc)
+    fallback = rotate_best_account(self_node or None) if self_node else {"ok": False, "error": "no_ready_account"}
+    return {"ok": bool(fallback.get("ok")), "method": "local_rotate", "detail": fallback}

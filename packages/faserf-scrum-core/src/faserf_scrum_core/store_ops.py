@@ -257,3 +257,37 @@ def promote_release_event(
         "channel": channel or classify_version_channel(version),
         "promoted": promoted,
     }
+
+
+def approve_proposal(
+    store: UnifiedScrumStore,
+    key_or_id: str,
+    *,
+    reviewer: str = "user",
+    note: str = "",
+) -> dict[str, Any]:
+    """Approve a planned proposal/epic into the queued execution lane."""
+    task = store.get_task(key_or_id)
+    if not task:
+        raise ValueError("task_not_found")
+    key = str(task.get("issue_key") or task["task_id"])
+    cur_status = str(task.get("status") or "").lower()
+    if cur_status not in ("backlog", "planned", "paused_quota"):
+        return {"ok": False, "error": f"invalid_status:{cur_status}", "task": task}
+    cur_kind = str(task.get("kind") or "task").lower()
+    new_kind = "feature" if cur_kind == "proposal" else cur_kind
+    labels = sanitize_labels([*(task.get("labels") or []), "enhancement"])
+    labels = set_exclusive_label(labels, "status:", "status:ai-ready")
+    updated = store.upsert_task(
+        {
+            "task_id": task["task_id"],
+            "status": "queued",
+            "kind": new_kind,
+            "labels": labels,
+        }
+    )
+    msg = f"Approved proposal `{key}` for Autopilot queue by `{reviewer}`."
+    if note.strip():
+        msg += f"\n\nNote: {note.strip()}"
+    store.add_comment(key, msg, author=reviewer or "user", visibility="internal", kind="approval")
+    return {"ok": True, "task": store.get_task(str(updated["task_id"])) or updated}

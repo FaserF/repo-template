@@ -116,6 +116,11 @@ EXTRA_COLUMNS: tuple[tuple[str, str, str], ...] = (
     ("fixed_in_stable_version", "TEXT NOT NULL DEFAULT ''", "VARCHAR(64) NOT NULL DEFAULT ''"),
     ("release_url", "TEXT NOT NULL DEFAULT ''", "VARCHAR(512) NOT NULL DEFAULT ''"),
     ("assignee", "TEXT NOT NULL DEFAULT ''", "VARCHAR(128) NOT NULL DEFAULT ''"),
+    # Autopilot proposal / epic specification columns
+    ("complexity_tier", "TEXT NOT NULL DEFAULT ''", "VARCHAR(32) NOT NULL DEFAULT ''"),
+    ("sanity_score", "REAL", "DOUBLE NULL"),
+    ("design_spec_md", "TEXT NOT NULL DEFAULT ''", "MEDIUMTEXT NOT NULL"),
+    ("autopilot_session_id", "TEXT NOT NULL DEFAULT ''", "VARCHAR(64) NOT NULL DEFAULT ''"),
 )
 
 

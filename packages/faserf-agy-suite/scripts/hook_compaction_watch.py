@@ -103,9 +103,21 @@ def evaluate_compaction_watch(payload: dict[str, Any], *, cfg: dict[str, Any] | 
         pass
 
     active_kb = round(active_bytes / 1024)
+    auto_note = ""
+    raw_cid = str(payload.get("conversationId") or "").strip()
+    if gr.get("auto_compact_headless", True) and raw_cid:
+        try:
+            from autopilot_compact import spawn_idle_compact
+
+            preserve = f"Preserve: active conversation {raw_cid}, transcript ~{active_kb} KB, resume via .faserf-swarm/ or .quotanap/handoff.json."
+            sp = spawn_idle_compact(raw_cid, preserve_text=preserve, resume_autopilot=False, cwd=str(payload.get("cwd") or "."))
+            if sp.get("spawned"):
+                auto_note = " Autonomous idle-compact helper scheduled for agy-headless once this turn completes."
+        except Exception as exc:
+            sys.stderr.write(f"[hook_compaction_watch] auto-compact schedule skipped: {exc}\n")
     msg = (
-        f"[faserf-agy-suite][Compaction Checkpoint] Active transcript is ~{active_kb} KB (threshold: {threshold_kb} KB). "
-        "At the end of this step/wave, instruct the user to run /compact from the slash menu and provide a copyable "
+        f"[faserf-agy-suite][Compaction Checkpoint] Active transcript is ~{active_kb} KB (threshold: {threshold_kb} KB)."
+        f"{auto_note} At the end of this step/wave, instruct the user to run /compact from the slash menu and provide a copyable "
         "payload-only block starting with `Preserve: <goal, modified files, active .faserf-swarm/manifest.json, ADRs, next step>` "
         "(never put `/compact` inside the copyable block)."
     )

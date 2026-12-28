@@ -28,6 +28,7 @@ export function createMissionHelpers(esc) {
         <label class="muted"><input type="checkbox" id="gr-cmd" ${gr.command_guard_enabled !== false ? "checked" : ""} /> Cmd Guard</label>
         <label class="muted"><input type="checkbox" id="gr-stop" ${gr.stop_gate_enabled !== false ? "checked" : ""} /> Stop Gate</label>
         <label class="muted"><input type="checkbox" id="gr-cmp" ${gr.compaction_watch_enabled !== false ? "checked" : ""} /> Compaction Watch</label>
+        <label class="muted"><input type="checkbox" id="gr-acmp" ${gr.auto_compact_headless !== false ? "checked" : ""} /> Auto-Compact Headless</label>
         <label class="muted"><input type="checkbox" id="gr-aud" ${gr.post_tool_audit_enabled !== false ? "checked" : ""} /> PostTool Audit</label>
         <label class="muted"><input type="checkbox" id="gr-edit" ${gr.post_edit_guard_enabled !== false ? "checked" : ""} /> Post-Edit Guard</label>
         <label class="muted"><input type="checkbox" id="gr-pc" ${gr.pre_commit_gate_enabled !== false ? "checked" : ""} /> Pre-Commit Gate</label>
@@ -50,10 +51,14 @@ export function createMissionHelpers(esc) {
       return true;
     });
     const ws = mission?.workspace || {};
+    const ap = mission?.autopilot || {};
+    const apBanner = ap.active && ap.session
+      ? `<div class="row"><span><strong>Autopilot:</strong> ${esc(ap.session.mode)} · wave ${esc((ap.session.waves_completed ?? 0) + 1)} · quota ${esc(ap.session.last_quota?.remaining_pct ?? "?")}% (${esc(ap.session.last_quota?.band || "")})</span><span class="pill ok">${esc(ap.remaining_minutes ?? 0)}m left</span></div>`
+      : "";
     const wsBanner = ws.active && ws.manifest
       ? `<div class="row"><span><strong>Active Slice:</strong> ${esc(ws.manifest.slice_id)} (${esc(ws.manifest.status)} · ${esc(ws.manifest.mode)})</span><span class="pill info">${esc(ws.age_hours ?? 0)}h</span></div>`
       : '<div class="muted">No active .faserf-swarm/ plan staged.</div>';
-    return `<div class="card faserf-glass-refractive">${wsBanner}</div>
+    return `<div class="card faserf-glass-refractive">${apBanner}${wsBanner}</div>
       <div class="card faserf-glass-refractive">
         <div class="row"><strong>Unified Board Feed (${posts.length})</strong><span class="actions-inline">
           <select id="mc-src" aria-label="Filter feed source"><option value="" ${!filter.source ? "selected" : ""}>All</option><option value="native" ${filter.source === "native" ? "selected" : ""}>Native</option><option value="fswarm" ${filter.source === "fswarm" ? "selected" : ""}>Fleet</option><option value="reviewer" ${filter.source === "reviewer" ? "selected" : ""}>Reviewers</option><option value="scrum" ${filter.source === "scrum" ? "selected" : ""}>Scrum / HA</option></select>
@@ -121,6 +126,7 @@ export function createMissionHelpers(esc) {
     cfg("gr-cmd", "modules.guardrails.command_guard_enabled", "Command guard updated");
     cfg("gr-stop", "modules.guardrails.stop_gate_enabled", "Stop gate updated");
     cfg("gr-cmp", "modules.guardrails.compaction_watch_enabled", "Compaction watch updated");
+    cfg("gr-acmp", "modules.guardrails.auto_compact_headless", "Headless auto-compact updated");
     cfg("gr-aud", "modules.guardrails.post_tool_audit_enabled", "PostTool audit updated");
     cfg("gr-edit", "modules.guardrails.post_edit_guard_enabled", "Post-edit guard updated");
     cfg("gr-pc", "modules.guardrails.pre_commit_gate_enabled", "Pre-commit gate updated");

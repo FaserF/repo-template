@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Standalone CLI for /autopilot and /quota-burn (delegated from suite_cli.py)."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from autopilot_compact import compact_conversation_when_idle, spawn_idle_compact  # noqa: E402
+from autopilot_engine import (  # noqa: E402
+    complete_autopilot_wave,
+    get_autopilot_status,
+    next_autopilot_wave,
+    start_autopilot,
+    stop_autopilot,
+)
+
+
+def _out(data: dict[str, Any]) -> int:
+    print(json.dumps(data, indent=2, ensure_ascii=False))
+    return 0 if data.get("ok", True) else 1
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="suite_cli.py autopilot", description="Autonomous multi-hour /autopilot & /quota-burn engine")
+    sub = p.add_subparsers(dest="action", required=True)
+
+    st = sub.add_parser("start", help="Start an /autopilot session")
+    st.add_argument("raw_args", nargs="*", help="Inline duration/focus/flags")
+    st.add_argument("--cwd", default=".")
+    st.add_argument("--conv-id", default="")
+    st.add_argument("--dry-run", action="store_true")
+
+    dr = sub.add_parser("drain", help="Start a /quota-burn drain session (stops cleanly at floor %)")
+    dr.add_argument("raw_args", nargs="*", help="Inline focus/flags")
+    dr.add_argument("--cwd", default=".")
+    dr.add_argument("--conv-id", default="")
+    dr.add_argument("--dry-run", action="store_true")
+
+    nx = sub.add_parser("next", help="Select & sanity-gate next wave")
+    nx.add_argument("--cwd", default=".")
+
+    cw = sub.add_parser("complete-wave", help="Finalize active wave")
+    cw.add_argument("--cwd", default=".")
+    cw.add_argument("--outcome", choices=("completed", "failed", "skipped"), default="completed")
+    cw.add_argument("--title", default="")
+    cw.add_argument("--domain", default="")
+    cw.add_argument("--summary", default="")
+    cw.add_argument("--lesson", default="")
+    cw.add_argument("--issue-key", default="")
+    cw.add_argument("--pr-number", type=int, default=0)
+    cw.add_argument("--lens-verdict", default="PASS")
+    cw.add_argument("--spec-file", default="")
+    cw.add_argument("--touched", nargs="*", default=[])
+    cw.add_argument("--untracked", nargs="*", default=[])
+    cw.add_argument("--pinned", action="store_true")
+
+    su = sub.add_parser("status", help="Show active session status")
+    su.add_argument("--cwd", default=".")
+
+    sp = sub.add_parser("stop", help="Stop active session")
+    sp.add_argument("--cwd", default=".")
+    sp.add_argument("--reason", default="user_stopped")
+
+    cp = sub.add_parser("compact", help="Compact an agy-headless conversation autonomously")
+    cp.add_argument("--conv-id", required=True)
+    cp.add_argument("--cwd", default=".")
+    cp.add_argument("--preserve", default="")
+    cp.add_argument("--resume-autopilot", action="store_true")
+    cp.add_argument("--detach", action="store_true")
+    cp.add_argument("--dry-run", action="store_true")
+
+    dm = sub.add_parser("daemon", help="Show single-wave loop snapshot for headless cron/supervisor")
+    dm.add_argument("--cwd", default=".")
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    if args.action == "start":
+        return _out(start_autopilot(args.cwd, " ".join(args.raw_args), conversation_id=args.conv_id, dry_run=args.dry_run))
+    if args.action == "drain":
+        return _out(start_autopilot(args.cwd, "/quota-burn " + " ".join(args.raw_args), conversation_id=args.conv_id, dry_run=args.dry_run))
+    if args.action == "next":
+        return _out(next_autopilot_wave(args.cwd))
+    if args.action == "complete-wave":
+        spec = Path(args.spec_file).read_text(encoding="utf-8") if args.spec_file and Path(args.spec_file).is_file() else ""
+        payload = {
+            "outcome": args.outcome,
+            "title": args.title,
+            "domain": args.domain,
+            "summary": args.summary,
+            "lesson": args.lesson,
+            "issue_key": args.issue_key,
+            "pr_number": args.pr_number or None,
+            "lens_verdict": args.lens_verdict,
+            "design_spec_md": spec,
+            "touched_files": list(args.touched or []),
+            "untracked_files": list(args.untracked or []),
+            "pinned": bool(args.pinned),
+        }
+        return _out(complete_autopilot_wave(args.cwd, payload))
+    if args.action == "status":
+        return _out(get_autopilot_status(args.cwd))
+    if args.action == "stop":
+        return _out(stop_autopilot(args.cwd, reason=args.reason))
+    if args.action == "compact":
+        if args.detach and not args.dry_run:
+            return _out(spawn_idle_compact(args.conv_id, preserve_text=args.preserve, resume_autopilot=args.resume_autopilot, cwd=args.cwd))
+        return _out(compact_conversation_when_idle(args.conv_id, preserve_text=args.preserve, resume_autopilot=args.resume_autopilot, cwd=args.cwd, wait_timeout_s=0, dry_run=args.dry_run))
+    if args.action == "daemon":
+        st = get_autopilot_status(args.cwd)
+        if not st.get("active"):
+            return _out({"ok": True, "action": "idle", "status": st})
+        return _out(next_autopilot_wave(args.cwd))
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
