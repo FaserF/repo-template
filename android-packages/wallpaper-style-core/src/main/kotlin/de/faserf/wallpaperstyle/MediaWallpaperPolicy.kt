@@ -12,20 +12,64 @@ object MediaWallpaperPolicy {
     private const val MIN_FULL_BLEED_DIM_PX = 640
     private const val DEEP_POWER_SAVE_MARGIN = 0.05f
 
+    private val MUSIC_PACKAGE_HINTS = setOf(
+        "spotify", "music", "tidal", "deezer", "soundcloud", "apple.android.music",
+        "bandcamp", "pocketcasts", "antenna", "podcast", "audiobook", "symfonium",
+        "finamp", "subsonic", "navidrome", "feishin", "poweramp", "vlc", "foobar",
+        "plexamp", "ytmusic", "apps.youtube.music", "amazon.mp3", "qobuz",
+    )
+
+    private val VIDEO_PACKAGE_HINTS = setOf(
+        "jellyfin", "plex", "netflix", "disney", "primevideo", "amazon.avod",
+        "hbo", "max", "crunchyroll", "anime", "twitch", "tiktok", "instagram",
+        "kodi", "nova", "mpv", "mxtech", "stremio", "seerr", "cinema",
+    )
+
+    /**
+     * Returns `true` only when [candidate] represents audio/music playback and never
+     * movies, TV series, anime, or general video streams.
+     */
+    fun isMusicCandidate(candidate: MediaWallpaperCandidate): Boolean {
+        return when (candidate.source) {
+            MediaWallpaperSource.INTEGRATED_MUSIC -> true
+            MediaWallpaperSource.INTEGRATED_CINEMA, MediaWallpaperSource.INTEGRATED_VIDEO -> false
+            MediaWallpaperSource.LOCAL_MEDIA_SESSION, MediaWallpaperSource.HA_REMOTE_MEDIA -> {
+                val pkg = candidate.packageName.trim().lowercase()
+                if (pkg.isEmpty()) return candidate.source == MediaWallpaperSource.HA_REMOTE_MEDIA &&
+                    candidate.album.isNotBlank() && candidate.artist.isNotBlank()
+                if (VIDEO_PACKAGE_HINTS.any { pkg.contains(it) }) {
+                    // Allow explicit music companion apps such as plexamp / youtube music / finamp.
+                    MUSIC_PACKAGE_HINTS.any { pkg.contains(it) }
+                } else {
+                    MUSIC_PACKAGE_HINTS.any { pkg.contains(it) }
+                }
+            }
+        }
+    }
+
+    /**
+     * Phone home screen must strictly show the OS/user system wallpaper rather than
+     * auto-injected media, Jellyfin, or Seerr backdrops.
+     */
+    fun shouldShowMediaBackdropOnHome(isPhoneMode: Boolean): Boolean = !isPhoneMode
+
     /**
      * Selects the highest-priority eligible candidate respecting opt-out flags, excluded apps,
-     * and STOP (15s) / PAUSED (5m) grace periods. Returns `null` when normal ambient should show.
+     * optional [musicOnly] lockscreen restriction, and STOP (15s) / PAUSED (5m) grace periods.
+     * Returns `null` when normal ambient should show.
      */
     fun selectActiveCandidate(
         candidates: Collection<MediaWallpaperCandidate>,
         config: MediaWallpaperPolicyConfig,
         nowMs: Long,
+        musicOnly: Boolean = false,
     ): MediaWallpaperCandidate? {
         if (!config.enabled || candidates.isEmpty()) return null
 
         val excludedLower = config.excludedPackages.mapTo(mutableSetOf()) { it.trim().lowercase() }
         val eligible = candidates.filter { candidate ->
             if (candidate.title.isBlank() && candidate.artist.isBlank()) return@filter false
+            if (musicOnly && !isMusicCandidate(candidate)) return@filter false
             if (!config.includeHaRemote && candidate.source == MediaWallpaperSource.HA_REMOTE_MEDIA) return@filter false
             val pkg = candidate.packageName.trim().lowercase()
             if (pkg.isNotEmpty() && pkg in excludedLower) return@filter false

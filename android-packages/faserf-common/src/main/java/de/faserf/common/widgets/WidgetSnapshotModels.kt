@@ -82,11 +82,63 @@ data class WidgetSnapshot(
     val updatedAtEpochMs: Long = 0L,
     val isConfigured: Boolean = true,
     val isStale: Boolean = false,
+    val errorReason: String = "",
+    val cachedFallback: Boolean = false,
     val progressPercent: Int? = null,
     val extraLines: List<String> = emptyList(),
     val category: WidgetCategory = WidgetCategory.INTEGRATIONS,
     val defaultSpan: WidgetSpanHint = WidgetSpanHint.COMPACT,
 )
+
+/** Pure-Kotlin responsive layout & compaction rules shared by Phone Grid & TV Bento widgets. */
+object WidgetPresentationPolicy {
+    /** Marks widgets whose data is already presented permanently by the Phone top SmartSpace header. */
+    fun isRedundantOnPhoneHeader(id: WidgetSnapshotId, topHeaderActive: Boolean = true): Boolean =
+        topHeaderActive && id == WidgetSnapshotId.AT_A_GLANCE
+
+    /**
+     * Computes default `(spanX, spanY)` grid dimensions keeping empty/status widgets slim (`spanY = 1`)
+     * instead of oversized empty boxes.
+     */
+    fun defaultSpanFor(id: WidgetSnapshotId, gridColumns: Int): Pair<Int, Int> {
+        val cols = gridColumns.coerceAtLeast(2)
+        val half = (cols / 2).coerceAtLeast(2)
+        val wide = (cols - 1).coerceAtLeast(half)
+        return when (id) {
+            WidgetSnapshotId.AT_A_GLANCE,
+            WidgetSnapshotId.LIVE_UPDATES,
+            WidgetSnapshotId.MEDIA_NOW_PLAYING,
+            -> cols to 1
+
+            WidgetSnapshotId.HOME_CONTROLS,
+            WidgetSnapshotId.WEATHER,
+            WidgetSnapshotId.CALENDAR,
+            WidgetSnapshotId.DBF_DEPARTURES,
+            WidgetSnapshotId.QUICK_ACTIONS,
+            -> half to 1
+
+            WidgetSnapshotId.JELLYFIN_PICKS -> wide.coerceAtMost(cols) to 1
+            else -> half to 1
+        }
+    }
+
+    /** True when the widget should render as a slim 1-row status/empty card instead of a tall grid box. */
+    fun shouldRenderCompactStatus(snapshot: WidgetSnapshot): Boolean =
+        !snapshot.isConfigured ||
+            snapshot.health == WidgetHealth.UNCONFIGURED ||
+            (snapshot.metrics.isEmpty() && snapshot.extraLines.isEmpty() &&
+                snapshot.health in setOf(WidgetHealth.OFFLINE, WidgetHealth.ERROR, WidgetHealth.LOADING))
+
+    /** True when secondary text badge pills should collapse to a compact dot to protect short titles. */
+    fun shouldCollapseBadgeToDot(cellWidthDp: Int): Boolean = cellWidthDp in 1 until 185
+
+    /** Maximum number of poster cards to show side-by-side without crushing titles. */
+    fun maxMediaPosterCount(cellWidthDp: Int): Int = when {
+        cellWidthDp in 1 until 200 -> 1
+        cellWidthDp in 200 until 320 -> 2
+        else -> 3
+    }
+}
 
 /** Shared pure-Kotlin design tokens for consistent Bento & Glance widget geometry. */
 object WidgetDesignSpec {

@@ -86,6 +86,8 @@ object WidgetSnapshotCache {
             .put("health", snap.health.name)
             .put("updatedAtEpochMs", snap.updatedAtEpochMs)
             .put("isConfigured", snap.isConfigured)
+            .put("errorReason", snap.errorReason)
+            .put("cachedFallback", snap.cachedFallback)
             .put("category", snap.category.name)
             .put("defaultSpan", snap.defaultSpan.name)
         if (snap.progressPercent != null) obj.put("progressPercent", snap.progressPercent)
@@ -173,6 +175,8 @@ object WidgetSnapshotCache {
                 health = health,
                 updatedAtEpochMs = obj.optLong("updatedAtEpochMs", 0L),
                 isConfigured = obj.optBoolean("isConfigured", true),
+                errorReason = obj.optString("errorReason", ""),
+                cachedFallback = obj.optBoolean("cachedFallback", false),
                 progressPercent = if (obj.has("progressPercent")) obj.optInt("progressPercent") else null,
                 extraLines = extras,
                 category = category,

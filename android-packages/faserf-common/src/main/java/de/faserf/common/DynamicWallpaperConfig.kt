@@ -12,8 +12,9 @@ import org.json.JSONObject
  */
 data class DynamicWallpaperSettings(
     val dynamicMediaWallpaperEnabled: Boolean = true,
-    val dynamicMediaLockscreenEnabled: Boolean = true,
-    val dynamicMediaMonetSyncEnabled: Boolean = true,
+    val dynamicMediaLockscreenEnabled: Boolean = false,
+    val dynamicMediaLockscreenMusicOnly: Boolean = true,
+    val dynamicMediaMonetSyncEnabled: Boolean = false,
     val dynamicMediaIncludeHaPlayers: Boolean = true,
     val dynamicMediaExcludedPackages: String = MediaWallpaperPolicyConfig.DEFAULT_EXCLUDED_CSV,
     val screensaverAutoDimEnabled: Boolean = true,
@@ -39,6 +40,7 @@ data class DynamicWallpaperSettings(
 
 val FaserfRuntimeConfig.dynamicMediaWallpaperEnabled: Boolean get() = dynamicWallpaper.dynamicMediaWallpaperEnabled
 val FaserfRuntimeConfig.dynamicMediaLockscreenEnabled: Boolean get() = dynamicWallpaper.dynamicMediaLockscreenEnabled
+val FaserfRuntimeConfig.dynamicMediaLockscreenMusicOnly: Boolean get() = dynamicWallpaper.dynamicMediaLockscreenMusicOnly
 val FaserfRuntimeConfig.dynamicMediaMonetSyncEnabled: Boolean get() = dynamicWallpaper.dynamicMediaMonetSyncEnabled
 val FaserfRuntimeConfig.dynamicMediaIncludeHaPlayers: Boolean get() = dynamicWallpaper.dynamicMediaIncludeHaPlayers
 val FaserfRuntimeConfig.dynamicMediaExcludedPackages: String get() = dynamicWallpaper.dynamicMediaExcludedPackages
@@ -65,9 +67,10 @@ object DynamicWallpaperConfig {
         raw?.trim()?.takeIf { it in VALID_DATE_FORMATS } ?: "dd.MM.yyyy"
 
     val SPECS: List<SettingSpec> = listOf(
-        SettingSpec("dynamic_media_wallpaper_enabled", SettingType.Bool, "true", description = "Adapt screensaver wallpaper to active media artwork/fanart (opt-out)", store = "ecosystem"),
-        SettingSpec("dynamic_media_lockscreen_enabled", SettingType.Bool, "true", description = "Adapt phone lockscreen wallpaper to active media via FLAG_LOCK (opt-out)", store = "ecosystem"),
-        SettingSpec("dynamic_media_monet_sync_enabled", SettingType.Bool, "true", description = "Sync phone Material You accent seed with active media cover (opt-out)", store = "ecosystem"),
+        SettingSpec("dynamic_media_wallpaper_enabled", SettingType.Bool, "true", description = "Adapt TV screensaver wallpaper to active media artwork/fanart (opt-out)", store = "ecosystem"),
+        SettingSpec("dynamic_media_lockscreen_enabled", SettingType.Bool, "false", description = "Adapt phone lockscreen wallpaper to active media via FLAG_LOCK (opt-in)", store = "ecosystem"),
+        SettingSpec("dynamic_media_lockscreen_music_only", SettingType.Bool, "true", description = "Restrict phone lockscreen dynamic artwork strictly to Music playback (never Movies/Series/Anime)", store = "ecosystem"),
+        SettingSpec("dynamic_media_monet_sync_enabled", SettingType.Bool, "false", description = "Sync phone Material You accent seed with active media cover (opt-in)", store = "ecosystem"),
         SettingSpec("dynamic_media_include_ha_players", SettingType.Bool, "true", description = "Include Home Assistant media_player.* entities as fallback source", store = "ecosystem"),
         SettingSpec("dynamic_media_excluded_packages", SettingType.String, MediaWallpaperPolicyConfig.DEFAULT_EXCLUDED_CSV, description = "Comma-separated package names excluded from dynamic media wallpaper", store = "ecosystem"),
         SettingSpec("screensaver_auto_dim_enabled", SettingType.Bool, "true", description = "Progressively dim screensaver to save power (opt-out)", store = "ecosystem"),
@@ -82,8 +85,9 @@ object DynamicWallpaperConfig {
 
     fun load(prefs: SharedPreferences): DynamicWallpaperSettings = DynamicWallpaperSettings(
         dynamicMediaWallpaperEnabled = prefs.getBoolean("dynamic_media_wallpaper_enabled", true),
-        dynamicMediaLockscreenEnabled = prefs.getBoolean("dynamic_media_lockscreen_enabled", true),
-        dynamicMediaMonetSyncEnabled = prefs.getBoolean("dynamic_media_monet_sync_enabled", true),
+        dynamicMediaLockscreenEnabled = prefs.getBoolean("dynamic_media_lockscreen_enabled", false),
+        dynamicMediaLockscreenMusicOnly = prefs.getBoolean("dynamic_media_lockscreen_music_only", true),
+        dynamicMediaMonetSyncEnabled = prefs.getBoolean("dynamic_media_monet_sync_enabled", false),
         dynamicMediaIncludeHaPlayers = prefs.getBoolean("dynamic_media_include_ha_players", true),
         dynamicMediaExcludedPackages = prefs.getString("dynamic_media_excluded_packages", MediaWallpaperPolicyConfig.DEFAULT_EXCLUDED_CSV)
             .orEmpty()
@@ -99,6 +103,7 @@ object DynamicWallpaperConfig {
     fun save(editor: SharedPreferences.Editor, v: DynamicWallpaperSettings): SharedPreferences.Editor = editor
         .putBoolean("dynamic_media_wallpaper_enabled", v.dynamicMediaWallpaperEnabled)
         .putBoolean("dynamic_media_lockscreen_enabled", v.dynamicMediaLockscreenEnabled)
+        .putBoolean("dynamic_media_lockscreen_music_only", v.dynamicMediaLockscreenMusicOnly)
         .putBoolean("dynamic_media_monet_sync_enabled", v.dynamicMediaMonetSyncEnabled)
         .putBoolean("dynamic_media_include_ha_players", v.dynamicMediaIncludeHaPlayers)
         .putString("dynamic_media_excluded_packages", v.dynamicMediaExcludedPackages)
@@ -112,6 +117,7 @@ object DynamicWallpaperConfig {
     fun applyPatch(cur: DynamicWallpaperSettings, obj: JSONObject): DynamicWallpaperSettings = cur.copy(
         dynamicMediaWallpaperEnabled = obj.optBoolean("dynamic_media_wallpaper_enabled", cur.dynamicMediaWallpaperEnabled),
         dynamicMediaLockscreenEnabled = obj.optBoolean("dynamic_media_lockscreen_enabled", cur.dynamicMediaLockscreenEnabled),
+        dynamicMediaLockscreenMusicOnly = obj.optBoolean("dynamic_media_lockscreen_music_only", cur.dynamicMediaLockscreenMusicOnly),
         dynamicMediaMonetSyncEnabled = obj.optBoolean("dynamic_media_monet_sync_enabled", cur.dynamicMediaMonetSyncEnabled),
         dynamicMediaIncludeHaPlayers = obj.optBoolean("dynamic_media_include_ha_players", cur.dynamicMediaIncludeHaPlayers),
         dynamicMediaExcludedPackages = obj.optString("dynamic_media_excluded_packages", cur.dynamicMediaExcludedPackages),
@@ -126,6 +132,7 @@ object DynamicWallpaperConfig {
     fun writeDelta(prev: DynamicWallpaperSettings, next: DynamicWallpaperSettings, b: (String, Boolean, Boolean) -> Unit, i: (String, Int, Int) -> Unit, s: (String, String, String) -> Unit) {
         b("dynamic_media_wallpaper_enabled", prev.dynamicMediaWallpaperEnabled, next.dynamicMediaWallpaperEnabled)
         b("dynamic_media_lockscreen_enabled", prev.dynamicMediaLockscreenEnabled, next.dynamicMediaLockscreenEnabled)
+        b("dynamic_media_lockscreen_music_only", prev.dynamicMediaLockscreenMusicOnly, next.dynamicMediaLockscreenMusicOnly)
         b("dynamic_media_monet_sync_enabled", prev.dynamicMediaMonetSyncEnabled, next.dynamicMediaMonetSyncEnabled)
         b("dynamic_media_include_ha_players", prev.dynamicMediaIncludeHaPlayers, next.dynamicMediaIncludeHaPlayers)
         s("dynamic_media_excluded_packages", prev.dynamicMediaExcludedPackages, next.dynamicMediaExcludedPackages)
@@ -140,6 +147,7 @@ object DynamicWallpaperConfig {
     fun getValue(v: DynamicWallpaperSettings, key: String): Any? = when (key) {
         "dynamic_media_wallpaper_enabled" -> v.dynamicMediaWallpaperEnabled
         "dynamic_media_lockscreen_enabled" -> v.dynamicMediaLockscreenEnabled
+        "dynamic_media_lockscreen_music_only" -> v.dynamicMediaLockscreenMusicOnly
         "dynamic_media_monet_sync_enabled" -> v.dynamicMediaMonetSyncEnabled
         "dynamic_media_include_ha_players" -> v.dynamicMediaIncludeHaPlayers
         "dynamic_media_excluded_packages" -> v.dynamicMediaExcludedPackages
@@ -155,6 +163,7 @@ object DynamicWallpaperConfig {
     fun putIntoJson(v: DynamicWallpaperSettings, out: JSONObject) {
         out.put("dynamic_media_wallpaper_enabled", v.dynamicMediaWallpaperEnabled)
         out.put("dynamic_media_lockscreen_enabled", v.dynamicMediaLockscreenEnabled)
+        out.put("dynamic_media_lockscreen_music_only", v.dynamicMediaLockscreenMusicOnly)
         out.put("dynamic_media_monet_sync_enabled", v.dynamicMediaMonetSyncEnabled)
         out.put("dynamic_media_include_ha_players", v.dynamicMediaIncludeHaPlayers)
         out.put("screensaver_auto_dim_enabled", v.screensaverAutoDimEnabled)

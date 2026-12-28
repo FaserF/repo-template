@@ -208,6 +208,13 @@ export {
 } from "@faserf/ui-core";
 export { BentoKpiCard, type BentoKpiCardProps } from "./BentoKpiCard";
 export { encodeQrMatrix } from "./QrMatrix";
+export { QrCodeSvg, type QrCodeSvgProps } from "./QrCodeSvg";
+export {
+  DeviceAuthDialog,
+  ModalDialog,
+  type DeviceAuthDialogProps,
+  type ModalDialogProps,
+} from "./DeviceAuthDialog";
 export { QrJoinStageCard, type QrJoinSeat, type QrJoinStageCardProps } from "./QrJoinStageCard";
 export { SmartAndroidJoinBanner, isAndroidUserAgent, type SmartAndroidJoinBannerProps } from "./SmartAndroidJoinBanner";
 export { CouchGuestControllerShell, triggerCouchHaptic, type CouchControllerRole, type CouchGuestControllerShellProps } from "./CouchGuestControllerShell";

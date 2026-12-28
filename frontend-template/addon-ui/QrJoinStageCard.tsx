@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-import { useMemo, useState } from "react";
-import { encodeQrMatrix } from "./QrMatrix";
+import { useState } from "react";
+import { QrCodeSvg } from "./QrCodeSvg";
 
 export interface QrJoinSeat {
   seatId: string;
@@ -31,10 +31,7 @@ export function QrJoinStageCard({
   onRotateLink,
 }: QrJoinStageCardProps) {
   const [copied, setCopied] = useState(false);
-  const matrix = useMemo(() => encodeQrMatrix(joinUrl || roomCode), [joinUrl, roomCode]);
-  const quiet = 2;
-  const total = matrix.length + quiet * 2;
-  const px = compact ? 132 : 208;
+  const px = compact ? 132 : 196;
 
   const copyUrl = async () => {
     try {
@@ -52,29 +49,18 @@ export function QrJoinStageCard({
       className="flex flex-wrap items-center gap-5 rounded-3xl border border-[var(--faserf-border)] bg-[var(--faserf-surface)] p-5 shadow-xl"
     >
       <div className="shrink-0 rounded-2xl bg-white p-2 shadow-inner">
-        <svg
-          width={px}
-          height={px}
-          viewBox={`0 0 ${total} ${total}`}
-          role="img"
-          aria-label={`QR code to join room ${roomCode}`}
-          shapeRendering="crispEdges"
-        >
-          <rect width={total} height={total} fill="#ffffff" />
-          {matrix.map((row, r) =>
-            row.map((dark, c) =>
-              dark ? (
-                <rect key={`${r}-${c}`} x={c + quiet} y={r + quiet} width={1} height={1} fill="#0f172a" />
-              ) : null,
-            ),
-          )}
-        </svg>
+        <QrCodeSvg
+          value={joinUrl || roomCode}
+          size={px}
+          quietZone={4}
+          ariaLabel={`QR code to join room ${roomCode}`}
+        />
       </div>
-      <div className="min-w-[200px] flex-1 space-y-2.5">
-        <div className="text-xs font-semibold uppercase tracking-widest text-[var(--faserf-accent-text,#a78bfa)]">
+      <div className="min-w-0 flex-1 space-y-2.5">
+        <div className="whitespace-nowrap text-xs font-semibold uppercase tracking-widest text-[var(--faserf-accent-text,#a78bfa)]">
           {title}
         </div>
-        <div className="font-mono text-4xl font-black tracking-[0.22em] text-[var(--faserf-text)]">
+        <div className="whitespace-nowrap font-mono text-2xl font-black tracking-[0.18em] text-[var(--faserf-text)] sm:text-4xl sm:tracking-[0.22em]">
           {roomCode}
         </div>
         {!compact && <p className="text-xs text-[var(--faserf-text-muted)]">{subtitle}</p>}

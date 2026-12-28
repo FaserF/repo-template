@@ -140,4 +140,65 @@ class MediaWallpaperPolicyTest {
         assertEquals(0.70f, MediaWallpaperPolicy.computeAutoDimmingFactor(10 * 60_000L, custom), 0.001f)
         assertEquals(0.40f, MediaWallpaperPolicy.computeAutoDimmingFactor(20 * 60_000L, custom), 0.001f)
     }
+
+    @Test
+    fun musicOnlyRejectsCinemaSeriesAndVideoAppsAndHomeBackdropBlocksPhone() {
+        val now = 1_000_000L
+        val anime = MediaWallpaperCandidate(
+            title = "Sample Series",
+            artist = "Jellyfin",
+            source = MediaWallpaperSource.INTEGRATED_CINEMA,
+            packageName = "org.jellyfin.androidtv",
+            status = MediaPlaybackStatus.PLAYING,
+            updatedAtMs = now,
+        )
+        val youtubeVideo = MediaWallpaperCandidate(
+            title = "Episode 1",
+            artist = "Channel",
+            source = MediaWallpaperSource.INTEGRATED_VIDEO,
+            packageName = "com.google.android.youtube",
+            status = MediaPlaybackStatus.PLAYING,
+            updatedAtMs = now,
+        )
+        val jellyfinApp = MediaWallpaperCandidate(
+            title = "Sample Anime",
+            artist = "Jellyfin",
+            source = MediaWallpaperSource.LOCAL_MEDIA_SESSION,
+            packageName = "org.jellyfin.mobile",
+            status = MediaPlaybackStatus.PLAYING,
+            updatedAtMs = now,
+        )
+        val spotify = MediaWallpaperCandidate(
+            title = "Track A",
+            artist = "Artist A",
+            source = MediaWallpaperSource.LOCAL_MEDIA_SESSION,
+            packageName = "com.spotify.music",
+            status = MediaPlaybackStatus.PLAYING,
+            updatedAtMs = now - 5_000L,
+        )
+        val finamp = MediaWallpaperCandidate(
+            title = "Track B",
+            artist = "Artist B",
+            source = MediaWallpaperSource.LOCAL_MEDIA_SESSION,
+            packageName = "com.unicornsonlsd.finamp",
+            status = MediaPlaybackStatus.PLAYING,
+            updatedAtMs = now - 2_000L,
+        )
+
+        assertFalse(MediaWallpaperPolicy.isMusicCandidate(anime))
+        assertFalse(MediaWallpaperPolicy.isMusicCandidate(youtubeVideo))
+        assertFalse(MediaWallpaperPolicy.isMusicCandidate(jellyfinApp))
+        assertTrue(MediaWallpaperPolicy.isMusicCandidate(spotify))
+        assertTrue(MediaWallpaperPolicy.isMusicCandidate(finamp))
+
+        assertNull(
+            MediaWallpaperPolicy.selectActiveCandidate(listOf(anime, youtubeVideo, jellyfinApp), defaultPolicy, now, musicOnly = true),
+        )
+        assertEquals(
+            finamp,
+            MediaWallpaperPolicy.selectActiveCandidate(listOf(anime, spotify, finamp), defaultPolicy, now, musicOnly = true),
+        )
+        assertFalse(MediaWallpaperPolicy.shouldShowMediaBackdropOnHome(isPhoneMode = true))
+        assertTrue(MediaWallpaperPolicy.shouldShowMediaBackdropOnHome(isPhoneMode = false))
+    }
 }
