@@ -6,8 +6,8 @@ import json
 from pathlib import Path
 
 import pytest
-
 from faserf_ha_templates.self_update_base import _build_update_entity_name
+
 from scripts import release_packaging
 
 

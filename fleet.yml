@@ -27,6 +27,8 @@ ignored:
     reason: merged into ha-smarthome-launcher
   - name: CUSM
     reason: permanently ignored
+  - name: NexScore
+    reason: archived read-only
   - name: SwitchCraft
     reason: permanently ignored
   - name: ha-komodo
@@ -307,10 +309,6 @@ repos:
     type: python
     eco: app
     language: Python
-  - name: NexScore
-    type: flutter
-    eco: app
-    language: Dart
   - name: Cevlon
     type: android-app
     eco: app
