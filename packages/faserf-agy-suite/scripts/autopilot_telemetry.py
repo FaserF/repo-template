@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import json
 import logging
+import re
+import subprocess
 from collections import Counter, defaultdict
+from pathlib import Path
 from typing import Any
 
 from telemetry_store import (
@@ -370,3 +373,64 @@ def compute_autopilot_stats(events: list[dict[str, Any]]) -> dict[str, Any]:
         },
         "problems": {"total": sum(prob_types.values()), "by_type": [{"problem_type": k, "count": v} for k, v in prob_types.most_common()]},
     }
+
+
+def reconcile_unrecorded_git_waves(repo_root: Any, session: dict[str, Any], now_ts: int) -> dict[str, Any]:
+    """Reconcile unrecorded non-skip-ci git commits made during the session window when waves_completed == 0."""
+    root = Path(repo_root)
+    if int(session.get("waves_completed") or 0) > 0 or int(session.get("waves_failed") or 0) > 0:
+        return {"reconciled": False, "reason": "waves_already_recorded"}
+    if not (root / ".git").exists():
+        return {"reconciled": False, "reason": "not_git_repo"}
+    started_at = int(session.get("started_at") or 0)
+    if started_at <= 0:
+        return {"reconciled": False, "reason": "missing_started_at"}
+    try:
+        res = subprocess.run(
+            ["git", "log", f"--since={started_at}", f"--until={now_ts + 60}", "--format=%H\x1f%s", "--no-merges", "-n", "20"],
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return {"reconciled": False, "reason": "git_log_failed"}
+    if res.returncode != 0 or not res.stdout.strip():
+        return {"reconciled": False, "reason": "no_commits_in_window"}
+    commits: list[tuple[str, str]] = []
+    pr_nums: list[int] = []
+    for line in res.stdout.splitlines():
+        if "\x1f" not in line:
+            continue
+        sha, subj = line.split("\x1f", 1)
+        if "[skip ci]" in subj.lower():
+            continue
+        commits.append((sha.strip()[:12], subj.strip()))
+        for m in re.findall(r"\(#(\d+)\)", subj):
+            num = int(m)
+            if num not in pr_nums:
+                pr_nums.append(num)
+    if not commits:
+        return {"reconciled": False, "reason": "only_skip_ci_commits"}
+    count = min(len(commits), 20)
+    est_saved = count * 1500
+    session["waves_completed"] = count
+    hist = session.setdefault("history", [])
+    for idx, (sha, subj) in enumerate(commits[:count], start=1):
+        hist.append({"wave": idx, "title": f"{subj} ({sha})", "domain": "optimizations", "delivery_mode": "reconciled", "outcome": "completed", "elapsed_ms": 0, "ts": now_ts, "reconciled": True})
+    accumulate_session_stats(session, outcome="completed", elapsed_ms=0, wasted_ms=0, input_tokens=0, output_tokens=0, saved_tokens=est_saved, actions={})
+    record_autopilot_event(
+        "wave_complete",
+        session=session,
+        status="ok",
+        ok=True,
+        backend="git_reconcile",
+        domain="optimizations",
+        saved_tokens=est_saved,
+        is_estimated=True,
+        meta={"reconciled_commits": count, "pr_numbers": pr_nums},
+    )
+    return {"reconciled": True, "commits": count, "pr_numbers": pr_nums}

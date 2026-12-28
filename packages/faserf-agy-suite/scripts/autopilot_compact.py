@@ -83,7 +83,14 @@ def _is_headless_active(conv_id: str) -> bool | None:
             data = json.loads(resp.read().decode("utf-8", errors="replace"))
         for s in (data.get("sessions") if isinstance(data, dict) else None) or []:
             if isinstance(s, dict) and str(s.get("id") or s.get("session_id") or "") == conv_id:
-                return bool(s.get("running") or str(s.get("state") or "").lower() == "running")
+                if s.get("is_running") or s.get("running"):
+                    return True
+                status = str(s.get("status") or "").upper()
+                if status in ("CASCADE_RUN_STATUS_RUNNING", "RUN_STATE_RUNNING", "RUNNING"):
+                    return True
+                if str(s.get("state") or "").lower() == "running":
+                    return True
+                return False
         return None
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
         logger.debug("Local headless API idle check skipped: %s", exc)
@@ -121,26 +128,65 @@ def _transcript_age_s(conv_id: str) -> float | None:
         return None
 
 
+def _parse_compact_stdout_skip(stdout_text: str) -> tuple[bool, str]:
+    low = (stdout_text or "").lower()
+    if "no conversations to compact" in low or "skipping " in low:
+        if "modified in the last" in low:
+            return True, "recently_modified"
+        if "open in another process" in low:
+            return True, "open_in_another_process"
+        return True, "no_conversations_eligible"
+    return False, ""
+
+
 def _run_headless_slash_compact(conv_id: str, cwd: str, preserve_text: str) -> dict[str, Any]:
-    """Trigger native `/compact` via local agy-headless `/api/sdk/run` endpoint."""
-    compact_prompt = f"/compact {preserve_text.strip()[:2400]}" if preserve_text.strip() else "/compact"
-    api_url = f"http://127.0.0.1:{_default_api_port()}/api/sdk/run"
+    """Compact via `/api/sessions/{id}/compact` (409 backoff), falling back to `/answer` `/compact`."""
+    base = f"http://127.0.0.1:{_default_api_port()}"
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
     tok = os.environ.get("AGY_API_TOKEN", "").strip()
     if tok:
         headers["Authorization"] = f"Bearer {tok}"
-    req = urllib.request.Request(
-        api_url,
-        data=json.dumps({"prompt": compact_prompt, "session_id": conv_id, "cwd": cwd}).encode("utf-8"),
+
+    last_err = ""
+    compact_url = f"{base}/api/sessions/{conv_id}/compact"
+    for attempt in range(3):
+        req = urllib.request.Request(compact_url, data=b"{}", headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                raw = resp.read().decode("utf-8", errors="replace")
+                body = json.loads(raw) if raw.strip().startswith("{") else {}
+                stdout_txt = str(body.get("stdout") or "") if isinstance(body, dict) else ""
+                skipped, skip_reason = _parse_compact_stdout_skip(stdout_txt)
+                if 200 <= resp.status < 300 and (not isinstance(body, dict) or body.get("ok", True)):
+                    if skipped:
+                        return {"ok": True, "skipped": True, "skip_reason": skip_reason, "method": "headless_session_compact", "status_code": resp.status, "stdout": stdout_txt[-400:]}
+                    return {"ok": True, "skipped": False, "method": "headless_session_compact", "status_code": resp.status}
+                last_err = str((body.get("error") if isinstance(body, dict) else "") or f"HTTP {resp.status}")[:160]
+                break
+        except urllib.error.HTTPError as exc:
+            last_err = f"HTTP Error {exc.code}: {exc.reason}"[:160]
+            if exc.code == 409 and attempt < 2:
+                time.sleep(4.0)
+                continue
+            break
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+            last_err = str(exc)[:160]
+            break
+
+    compact_prompt = f"/compact {preserve_text.strip()[:2400]}" if preserve_text.strip() else "/compact"
+    ans_req = urllib.request.Request(
+        f"{base}/api/sessions/{conv_id}/answer",
+        data=json.dumps({"text": compact_prompt}).encode("utf-8"),
         headers=headers,
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=25) as resp:
-            ok = 200 <= resp.status < 300
-            return {"ok": ok, "skipped": False, "method": "headless_slash_compact", "status_code": resp.status}
+        with urllib.request.urlopen(ans_req, timeout=25) as resp:
+            if 200 <= resp.status < 300:
+                return {"ok": True, "skipped": False, "method": "headless_answer_compact", "status_code": resp.status}
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        return {"ok": False, "skipped": False, "method": "headless_slash_compact", "error": str(exc)[:180]}
+        last_err = f"{last_err}; answer={str(exc)[:120]}" if last_err else str(exc)[:160]
+    return {"ok": False, "skipped": False, "method": "headless_session_compact", "error": last_err}
 
 
 def _run_cli_compact(conv_id: str, *, dry_run: bool = False) -> dict[str, Any]:
@@ -176,22 +222,24 @@ def _run_cli_compact(conv_id: str, *, dry_run: bool = False) -> dict[str, Any]:
 
 def _resume_autopilot_session(conv_id: str, cwd: str, preserve_text: str) -> dict[str, Any]:
     prompt = "/autopilot resume\n" + (preserve_text.strip()[:2400] if preserve_text.strip() else "Continue from .quotanap/handoff.json.")
-    api_url = f"http://127.0.0.1:{_default_api_port()}/api/sdk/run"
+    base = f"http://127.0.0.1:{_default_api_port()}"
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
     tok = os.environ.get("AGY_API_TOKEN", "").strip()
     if tok:
         headers["Authorization"] = f"Bearer {tok}"
-    req = urllib.request.Request(
-        api_url,
-        data=json.dumps({"prompt": prompt, "session_id": conv_id, "cwd": cwd}).encode("utf-8"),
-        headers=headers,
-        method="POST",
-    )
+    ans_req = urllib.request.Request(f"{base}/api/sessions/{conv_id}/answer", data=json.dumps({"text": prompt}).encode("utf-8"), headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(ans_req, timeout=20) as resp:
+            if 200 <= resp.status < 300:
+                return {"ok": True, "method": "headless_answer_resume", "status_code": resp.status}
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        logger.debug("Local headless answer resume skipped: %s", exc)
+    req = urllib.request.Request(f"{base}/api/sdk/run", data=json.dumps({"prompt": prompt, "session_id": conv_id, "cwd": cwd}).encode("utf-8"), headers=headers, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=20) as resp:
             return {"ok": 200 <= resp.status < 300, "method": "headless_sdk_run", "status_code": resp.status}
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        logger.debug("Local headless resume skipped: %s", exc)
+        logger.debug("Local headless SDK resume skipped: %s", exc)
     ls_base = _ls_base_url(os.environ.get("ANTIGRAVITY_LS_ADDRESS", ""))
     csrf = os.environ.get("ANTIGRAVITY_CSRF_TOKEN", "").strip()
     if ls_base and csrf:

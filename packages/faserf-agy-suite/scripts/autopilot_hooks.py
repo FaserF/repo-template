@@ -27,6 +27,7 @@ from autopilot_engine import (
 from autopilot_git_ci import resolve_gh_binary
 
 logger = logging.getLogger("faserf_agy_suite.autopilot_hooks")
+_DEPLOYED_SUITE_CLI = "python3 ~/.gemini/config/plugins/faserf-agy-suite/scripts/suite_cli.py"
 
 
 _BOOTSTRAP_SOURCE_LABELS: dict[str, str] = {
@@ -71,7 +72,7 @@ def _format_wave_directive(wave: dict[str, Any], session: dict[str, Any], quota:
         f"**Max Files:** `{wave.get('max_files')}`\n"
         f"- **Dirty Tree Rule:** Never stall on pre-existing uncommitted files — stage ONLY explicit wave files, or commit via a clean isolated git worktree under `/root/workspaces/.worktrees/`.\n"
         f"- **Lifecycle:** Analyze -> Implement -> Test -> 3-Lens Blind Check -> Document -> Atomic Commit (`faserf-hermes-agent[bot]`) "
-        f"-> Push -> Safe Dev Deploy -> Record Wave (`suite_cli.py autopilot complete-wave` / MCP `suite_autopilot_complete_wave`).\n"
+        f"-> Push -> Safe Dev Deploy -> Record Wave (`{_DEPLOYED_SUITE_CLI} autopilot complete-wave` / MCP `suite_autopilot_complete_wave`).\n"
         f"- **Proactive Quality Rule:** Do NOT idle or stop early on minor blockers — think outside the box (architecture, security, edge cases, perf, UX, tests, docs) and pivot to the next high-ROI improvement. "
         f"ONLY finish early if there is genuinely NO high-ROI work left after committing & pushing everything cleanly — then report results and offer `/grill-me`.\n"
         f"- **New Feature Rule:** `branch_pr_review` keeps PR open for human review; `board_proposal_only` writes Scrum proposal ONLY."
@@ -224,7 +225,17 @@ def evaluate_autopilot_stop_continuation(
     if not live_discovery:
         active_wave = session.get("active_wave") if isinstance(session.get("active_wave"), dict) else None
         if active_wave:
-            return {"decision": "continue", "reason": _format_wave_directive(active_wave, session, cached_quota)}
+            directive = _format_wave_directive(active_wave, session, cached_quota)
+            started_at = int(active_wave.get("started_at") or 0)
+            wave_age_min = (now - started_at) / 60.0 if started_at > 0 else 0.0
+            if wave_age_min >= 20.0:
+                reminder = (
+                    f"[REMINDER] Active wave #{active_wave.get('wave_number')} has been open {int(wave_age_min)}m — "
+                    f"if already committed/merged, record it immediately via `{_DEPLOYED_SUITE_CLI} autopilot complete-wave --cwd \"{cwd}\" --outcome completed` "
+                    f"before picking the next wave.\n"
+                )
+                directive = reminder + directive
+            return {"decision": "continue", "reason": directive}
         rem_min = max(1, round((deadline - now) / 60.0)) if deadline else 0
         focus = session.get("focus_areas") or []
         focus_txt = f" Focus: `{', '.join(focus)}`." if focus else ""
@@ -233,7 +244,7 @@ def evaluate_autopilot_stop_continuation(
             "reason": (
                 f"[AUTOPILOT CONTINUE · {session.get('session_id')} · {rem_min}m remaining · "
                 f"quota={rem_pct}% ({cached_quota.get('band') or 'cached'})]{focus_txt} "
-                f"Run `suite_autopilot_next` (or `python3 ~/.gemini/config/plugins/faserf-agy-suite/scripts/suite_cli.py autopilot next --cwd \"{cwd}\"`) "
+                f"Run `suite_autopilot_next` (or `{_DEPLOYED_SUITE_CLI} autopilot next --cwd \"{cwd}\"`) "
                 f"to pick the next high-ROI wave, execute it (isolated worktree if tree is dirty), verify, commit & push, and record with `complete-wave`. "
                 f"ONLY stop early if genuinely ZERO high-ROI work remains after pushing everything cleanly — then call `autopilot stop --reason no_roi_candidates_remaining` and offer `/grill-me`."
             ),

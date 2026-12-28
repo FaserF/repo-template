@@ -167,3 +167,114 @@ def test_self_node_quota_cache_timer_cooldown_and_cli_help(tmp_path: Path) -> No
 
     help_txt = suite_cli_parser.build_parser().format_help()
     assert "autopilot" in help_txt and "stats" in help_txt
+
+
+def test_headless_active_detection_compact_answer_resume_reconcile_and_stale_wave(tmp_path: Path) -> None:
+    import io
+    import urllib.error
+
+    import autopilot_compact
+    import autopilot_engine
+    import autopilot_hooks
+
+    class _FakeResp:
+        def __init__(self, status: int, body: dict) -> None:
+            self.status = status
+            self._data = json.dumps(body).encode("utf-8")
+
+        def read(self) -> bytes:
+            return self._data
+
+        def __enter__(self) -> _FakeResp:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+    # 1. _is_headless_active recognizes is_running & CASCADE_RUN_STATUS_RUNNING
+    sess_payload = {
+        "sessions": [
+            {"id": "run-1", "is_running": True, "status": "CASCADE_RUN_STATUS_IDLE"},
+            {"id": "run-2", "is_running": False, "status": "CASCADE_RUN_STATUS_RUNNING"},
+            {"id": "idle-1", "is_running": False, "status": "CASCADE_RUN_STATUS_IDLE"},
+        ]
+    }
+    with (
+        patch.dict(os.environ, {"ANTIGRAVITY_LS_ADDRESS": "", "ANTIGRAVITY_CSRF_TOKEN": ""}),
+        patch("autopilot_compact.urllib.request.urlopen", return_value=_FakeResp(200, sess_payload)),
+    ):
+        assert autopilot_compact._is_headless_active("run-1") is True
+        assert autopilot_compact._is_headless_active("run-2") is True
+        assert autopilot_compact._is_headless_active("idle-1") is False
+        assert autopilot_compact._is_headless_active("missing") is None
+
+    # 2. _run_headless_slash_compact tries /compact, retries on 409, falls back to /answer
+    calls: list[str] = []
+
+    def _fake_compact_open(req: object, timeout: int = 25) -> _FakeResp:
+        url = req.full_url  # type: ignore[attr-defined]
+        calls.append(url)
+        if url.endswith("/compact"):
+            raise urllib.error.HTTPError(url, 409, "Conflict", hdrs=None, fp=io.BytesIO(b"{}"))  # type: ignore[arg-type]
+        return _FakeResp(200, {"ok": True})
+
+    with (
+        patch("autopilot_compact.time.sleep"),
+        patch("autopilot_compact.urllib.request.urlopen", side_effect=_fake_compact_open),
+    ):
+        res = autopilot_compact._run_headless_slash_compact("c1", str(tmp_path), "Preserve: state")
+        assert res["ok"] is True and res["method"] == "headless_answer_compact"
+        assert sum(u.endswith("/api/sessions/c1/compact") for u in calls) == 3
+        assert calls[-1].endswith("/api/sessions/c1/answer")
+
+    # 3. _resume_autopilot_session prefers /api/sessions/{id}/answer
+    resume_urls: list[str] = []
+
+    def _fake_resume_open(req: object, timeout: int = 20) -> _FakeResp:
+        resume_urls.append(req.full_url)  # type: ignore[attr-defined]
+        return _FakeResp(200, {"ok": True})
+
+    with patch("autopilot_compact.urllib.request.urlopen", side_effect=_fake_resume_open):
+        rres = autopilot_compact._resume_autopilot_session("c1", str(tmp_path), "Preserve: state")
+        assert rres["ok"] is True and rres["method"] == "headless_answer_resume"
+        assert resume_urls == [f"http://127.0.0.1:{autopilot_compact._default_api_port()}/api/sessions/c1/answer"]
+
+    # 4. stop_autopilot reconciles unrecorded git commits when waves_completed == 0
+    (tmp_path / ".git").mkdir()
+    now_ts = int(time.time())
+    sess_file = tmp_path / ".faserf-swarm" / "autopilot" / "session.json"
+    sess_file.parent.mkdir(parents=True)
+    sess_file.write_text(
+        json.dumps({"session_id": "ap_rec", "repo_root": str(tmp_path), "repo_name": tmp_path.name, "status": "active", "started_at": now_ts - 1800, "waves_completed": 0, "waves_failed": 0, "allow_telegram": False}),
+        encoding="utf-8",
+    )
+    fake_git = type("CP", (), {"returncode": 0, "stdout": "aaa111222333\x1ffix(core): harden (#67)\nbbb444555666\x1fchore(release): v12.5.2 [skip ci]\nccc777888999\x1ffix(ci): sync (#68)\n"})()
+    with (
+        patch("autopilot_engine.resolve_repo_root", return_value=tmp_path),
+        patch("autopilot_telemetry.subprocess.run", return_value=fake_git),
+        patch("autopilot_telemetry.record_autopilot_event"),
+        patch("autopilot_engine.record_autopilot_event") as mock_stop_ev,
+    ):
+        stopped = autopilot_engine.stop_autopilot(tmp_path, reason="completed")
+        assert stopped["ok"] is True
+        assert stopped["stats"]["waves_completed"] == 2
+        assert len(stopped["session"]["history"]) == 2
+        assert stopped["session"]["history"][0]["reconciled"] is True
+        assert mock_stop_ev.call_args.kwargs["meta"]["reconciled"] is True
+
+    # 5. _format_wave_directive uses absolute deployed CLI path & Stop hook nudges stale active_wave
+    stale_sess = {
+        "status": "active",
+        "session_id": "ap_st",
+        "max_turn_waves": 25,
+        "deadline_ts": now_ts + 3600,
+        "consecutive_no_progress": 0,
+        "stagnation_limit": 3,
+        "repo_name": "repo-template",
+        "active_wave": {"wave_number": 1, "started_at": now_ts - 1800, "delivery_mode": "direct_main", "execution_backend": "subagent", "max_files": 4, "candidate": {"domain": "bugs", "priority": "P1", "title": "Fix bug"}, "sanity": {"complexity_tier": "small", "sanity_score": 0.9}},
+    }
+    with patch("autopilot_hooks.load_autopilot_session", return_value=stale_sess):
+        cont = autopilot_hooks.evaluate_autopilot_stop_continuation({"cwd": str(tmp_path), "executionNum": 1}, suite_cfg={"modules": {"autopilot": {"enabled": True}}})
+        assert cont is not None and cont["decision"] == "continue"
+        assert "[REMINDER]" in cont["reason"] and "30m" in cont["reason"]
+        assert "~/.gemini/config/plugins/faserf-agy-suite/scripts/suite_cli.py" in cont["reason"]

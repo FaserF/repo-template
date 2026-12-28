@@ -26,6 +26,7 @@ from autopilot_secrets import bootstrap_infisical_secrets
 from autopilot_telemetry import (
     accumulate_session_stats,
     extract_wave_tokens,
+    reconcile_unrecorded_git_waves,
     record_autopilot_event,
     summarize_session_stats,
 )
@@ -378,6 +379,7 @@ def stop_autopilot(cwd: str | Path, *, reason: str = "completed") -> dict[str, A
     if not session:
         return {"ok": False, "error": "no_active_session"}
     now_ts = int(time.time())
+    reconciled = reconcile_unrecorded_git_waves(root, session, now_ts)
     session["status"], session["stop_reason"], session["stopped_at"] = "stopped", reason, now_ts
     st_sum = summarize_session_stats(session)
     _save_session(root, session)
@@ -385,7 +387,7 @@ def stop_autopilot(cwd: str | Path, *, reason: str = "completed") -> dict[str, A
         "session_stop", session=session, status="ok", ok=True, backend="autopilot",
         elapsed_ms=max(0, (now_ts - int(session.get("started_at") or now_ts)) * 1000),
         wasted_ms=int(st_sum["total_wasted_ms"]),
-        meta={"stop_reason": reason, "waves_completed": st_sum["waves_completed"], "waves_failed": st_sum["waves_failed"], "quota_burned_pct": st_sum["quota_burned_pct"]},
+        meta={"stop_reason": reason, "waves_completed": st_sum["waves_completed"], "waves_failed": st_sum["waves_failed"], "quota_burned_pct": st_sum["quota_burned_pct"], "reconciled": bool(reconciled.get("reconciled"))},
     )
     write_quotanap_handoff(root, session, completed=(reason in ("completed", "duration_complete", "quota_burn_floor_reached", "no_roi_candidates_remaining")))
     _notify_telegram(f"Autopilot Finished · {root.name}", f"Reason: <code>{reason}</code>\nWaves ok: {st_sum['waves_completed']} · failed: {st_sum['waves_failed']} · skipped: {st_sum['waves_skipped']}\nSaved: ~{st_sum['saved_tokens']} tok · Rollbacks: {st_sum['rollbacks']}", allow=bool(session.get("allow_telegram", True)))
