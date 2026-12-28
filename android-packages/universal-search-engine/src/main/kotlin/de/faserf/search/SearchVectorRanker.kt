@@ -7,7 +7,7 @@ import kotlin.math.sqrt
 /**
  * Lightweight deterministic on-device vector similarity ranker using hashed
  * word tokens + character 3-grams with L2-normalized dense embeddings (64 dims).
- * Zero external dependencies; ideal for fast Android/JVM adaptive search learning.
+ * Embeds both queries AND items for zero-latency semantic overlap scoring on JVM/Android.
  */
 object SearchVectorRanker {
     const val VECTOR_DIMS = 64
@@ -20,7 +20,10 @@ object SearchVectorRanker {
 
         val tokens = TOKEN_SPLIT.split(norm).filter { it.isNotEmpty() }
         for (tok in tokens) {
-            addHashed(vec, "w:$tok", 2.0f)
+            val expanded = CusmSearchScorer.expandTokenSynonyms(tok)
+            for (v in expanded) {
+                addHashed(vec, "w:$v", if (v == tok) 2.0f else 1.2f)
+            }
             if (tok.length >= 3) {
                 for (i in 0..(tok.length - 3)) {
                     addHashed(vec, "g:${tok.substring(i, i + 3)}", 1.0f)
@@ -30,6 +33,26 @@ object SearchVectorRanker {
             }
         }
         return normalize(vec)
+    }
+
+    /** Builds a canonical text signature for embedding any [UniversalSearchItem]. */
+    fun itemSignature(item: UniversalSearchItem): String = buildString {
+        append(item.title)
+        if (item.subtitle.isNotBlank()) append(' ').append(item.subtitle)
+        item.badge?.takeIf { it.isNotBlank() }?.let { append(' ').append(it) }
+        append(' ').append(item.scope.id)
+    }
+
+    /** Computes semantic cosine similarity combining query->item overlap and optional learned centroid. */
+    fun semanticSimilarity(
+        query: String,
+        item: UniversalSearchItem,
+        learnedQueryCentroid: FloatArray? = null,
+    ): Double {
+        val qVec = embed(query)
+        val itemSim = cosineSimilarity(qVec, embed(itemSignature(item)))
+        val centroidSim = cosineSimilarity(qVec, learnedQueryCentroid)
+        return maxOf(itemSim * 0.85, centroidSim)
     }
 
     /** Exponential moving update of an item's learned query centroid vector. */

@@ -53,6 +53,10 @@ object HermesEndpoints {
     const val PWA_APPS = "/api/v1/pwa/apps"
     const val LAUNCHER_INSIGHTS = "/api/v1/launcher/insights"
     const val LAUNCHER_ENRICHMENT = "/api/v1/launcher/enrichment"
+    const val SEARCH_SIGNALS = "/api/v1/search/signals"
+    const val SEARCH_PROFILE = "/api/v1/search/profile"
+    const val SEARCH_SEMANTIC = "/api/v1/search/semantic"
+    const val SCRUM_STATE = "/api/scrum/state"
 }
 
 /**

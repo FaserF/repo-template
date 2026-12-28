@@ -111,6 +111,7 @@ object HaLiveServiceActions {
         hiddenBy: String = "",
         disabledBy: String = "",
         areaOverride: String = "",
+        entityCategory: String = "",
     ): HaLiveEntity? {
         val eid = obj.optString("entity_id")
         val domain = eid.substringBefore('.')
@@ -147,6 +148,7 @@ object HaLiveServiceActions {
             isMuted = isMuted,
             hiddenBy = hiddenBy,
             disabledBy = disabledBy,
+            entityCategory = entityCategory,
             restored = restored,
         )
     }

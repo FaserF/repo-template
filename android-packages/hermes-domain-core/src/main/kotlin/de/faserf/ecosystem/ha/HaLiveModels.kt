@@ -17,6 +17,7 @@ data class HaLiveEntity(
     val isMuted: Boolean = false,
     val hiddenBy: String = "",
     val disabledBy: String = "",
+    val entityCategory: String = "",
     val restored: Boolean = false,
 )
 

@@ -302,7 +302,7 @@ class HaLiveStateRepository(
         for ((eid, entity) in entitiesById) {
             val meta = registryMetaById[eid] ?: continue
             val area = areasById[meta.areaId].orEmpty().ifBlank { entity.areaName }
-            val updated = entity.copy(hiddenBy = meta.hiddenBy, disabledBy = meta.disabledBy, areaName = area)
+            val updated = entity.copy(hiddenBy = meta.hiddenBy, disabledBy = meta.disabledBy, entityCategory = meta.entityCategory, areaName = area)
             if (updated != entity) {
                 entitiesById[eid] = updated
                 changed = true
@@ -321,7 +321,7 @@ class HaLiveStateRepository(
             val eid = obj.optString("entity_id")
             val meta = registryMetaById[eid]
             val area = meta?.areaId?.let { areasById[it].orEmpty() }.orEmpty()
-            val entity = HaLiveServiceActions.parseEntity(obj, meta?.hiddenBy.orEmpty(), meta?.disabledBy.orEmpty(), area) ?: continue
+            val entity = HaLiveServiceActions.parseEntity(obj, meta?.hiddenBy.orEmpty(), meta?.disabledBy.orEmpty(), area, meta?.entityCategory.orEmpty()) ?: continue
             fresh[entity.entityId] = entity
         }
         entitiesById.clear()
@@ -335,7 +335,7 @@ class HaLiveStateRepository(
         if (domain !in SUPPORTED_DOMAINS) return
         val meta = registryMetaById[entityId]
         val area = meta?.areaId?.let { areasById[it].orEmpty() }.orEmpty()
-        val parsed = newStateObj?.let { HaLiveServiceActions.parseEntity(it, meta?.hiddenBy.orEmpty(), meta?.disabledBy.orEmpty(), area) }
+        val parsed = newStateObj?.let { HaLiveServiceActions.parseEntity(it, meta?.hiddenBy.orEmpty(), meta?.disabledBy.orEmpty(), area, meta?.entityCategory.orEmpty()) }
         if (parsed == null) {
             if (entitiesById.remove(entityId) != null) {
                 publishSnapshot(fromCache = false)
