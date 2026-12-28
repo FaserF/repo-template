@@ -79,6 +79,13 @@ def _format_wave_directive(wave: dict[str, Any], session: dict[str, Any], quota:
     )
 
 
+def _invocation_num(payload: dict[str, Any]) -> int:
+    try:
+        return int(payload.get("invocationNum") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
 def handle_pre_invocation_autopilot(
     prompt: str,
     payload: dict[str, Any],
@@ -86,6 +93,10 @@ def handle_pre_invocation_autopilot(
 ) -> str | None:
     """Handle /autopilot and /quota-burn slash commands at PreInvocation."""
     if not is_autopilot_prompt(prompt):
+        return None
+    # Mid-turn tool-return continuations re-read the same USER_INPUT; never replay slash commands
+    # (especially `/autopilot resume`, which would resurrect a freshly stopped session).
+    if _invocation_num(payload) > 0:
         return None
     ap_cfg = merged_autopilot_config(cfg)
     if not ap_cfg.get("enabled", True):
@@ -113,8 +124,7 @@ def handle_pre_invocation_autopilot(
                     _save_session(cwd, existing)
                 except OSError as exc:
                     logger.debug("Conversation ID backfill skipped: %s", exc)
-            if spec["action"] != "resume":
-                return None
+            return None
 
     started = start_autopilot(cwd, prompt, conversation_id=conv_id)
     if not started.get("ok"):
