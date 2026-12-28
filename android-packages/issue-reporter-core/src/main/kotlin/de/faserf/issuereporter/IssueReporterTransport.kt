@@ -27,6 +27,8 @@ data class DeviceFlowPollResult(
 
 interface IssueReporterTransport {
     fun submit(config: IssueReporterConfig, draft: IssueDraft): IssueSubmitResult
+    fun fetchOpenIssues(config: IssueReporterConfig, limit: Int = 25): OpenIssuesResult =
+        OpenIssuesResult(ok = false, issues = emptyList(), error = "Unsupported")
 }
 
 /**
@@ -67,6 +69,99 @@ class HttpIssueReporterTransport(
         }
     }
 
+    override fun fetchOpenIssues(config: IssueReporterConfig, limit: Int): OpenIssuesResult {
+        val safeLimit = limit.coerceIn(1, 50)
+        if (config.authMethod == IssueAuthMethod.HERMES_RELAY && config.relayUrl.isNotBlank()) {
+            val base = normalizeRelayBase(config.relayUrl)
+            val headers = mutableMapOf("Accept" to "application/json")
+            if (config.relayToken.isNotBlank()) {
+                val tok = config.relayToken.trim()
+                headers["Authorization"] = "Bearer $tok"
+                headers["X-Auth-Token"] = tok
+            }
+            val relayRes = runCatching {
+                val url = "$base/open-issues?repo=${enc(config.repo)}&limit=$safeLimit"
+                request("GET", url, headers, null)
+            }.getOrNull()
+            if (relayRes != null && relayRes.code in 200..299) {
+                return parseOpenIssuesJson(relayRes.body)
+            }
+        }
+        return runCatching {
+            val headers = mutableMapOf(
+                "Accept" to "application/vnd.github+json",
+                "X-GitHub-Api-Version" to "2022-11-28",
+                "User-Agent" to "faserf-issue-reporter/${config.appName}",
+            )
+            if (config.githubToken.isNotBlank()) {
+                headers["Authorization"] = "Bearer ${config.githubToken.trim()}"
+            }
+            val res = request("GET", "$githubApiBase/repos/${config.repo}/issues?state=open&per_page=$safeLimit", headers, null)
+            if (res.code !in 200..299) {
+                OpenIssuesResult(ok = false, error = "GitHub HTTP ${res.code}")
+            } else {
+                parseOpenIssuesArray(JSONArray(res.body))
+            }
+        }.getOrElse { err ->
+            OpenIssuesResult(ok = false, error = err.message ?: err::class.java.simpleName)
+        }
+    }
+
+    private fun parseOpenIssuesJson(raw: String): OpenIssuesResult {
+        val root = JSONObject(raw)
+        val arr = root.optJSONArray("issues") ?: return OpenIssuesResult(ok = false, error = root.optString("error", "No issues payload"))
+        return parseOpenIssuesArray(arr, cached = root.optBoolean("cached", false))
+    }
+
+    private fun parseOpenIssuesArray(arr: JSONArray, cached: Boolean = false): OpenIssuesResult {
+        val out = mutableListOf<OpenGitHubIssue>()
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            if (obj.has("pull_request")) continue
+            val labelsArr = obj.optJSONArray("labels")
+            val labels = buildList {
+                if (labelsArr != null) {
+                    for (j in 0 until labelsArr.length()) {
+                        val el = labelsArr.opt(j)
+                        val name = if (el is JSONObject) el.optString("name") else el?.toString().orEmpty()
+                        if (name.isNotBlank()) add(name)
+                    }
+                }
+            }
+            out.add(
+                OpenGitHubIssue(
+                    number = obj.optInt("number"),
+                    title = obj.optString("title"),
+                    htmlUrl = obj.optString("html_url"),
+                    state = obj.optString("state", "open"),
+                    labels = labels,
+                    updatedAt = obj.optString("updated_at"),
+                    comments = obj.optInt("comments"),
+                ),
+            )
+        }
+        return OpenIssuesResult(ok = true, issues = out, cached = cached)
+    }
+
+    private fun normalizeRelayBase(rawUrl: String): String {
+        val clean = rawUrl.trim().trimEnd('/')
+        return when {
+            clean.endsWith("/api/issue-reporter/relay") -> clean.removeSuffix("/relay")
+            clean.endsWith("/relay") -> clean.removeSuffix("/relay")
+            clean.endsWith("/api/issue-reporter") -> clean
+            else -> "$clean/api/issue-reporter"
+        }
+    }
+
+    private fun resolveRelaySubmitUrl(rawUrl: String): String {
+        val clean = rawUrl.trim().trimEnd('/')
+        return when {
+            clean.endsWith("/relay") || clean.endsWith("/issues") -> clean
+            clean.endsWith("/api/issue-reporter") -> "$clean/relay"
+            else -> "$clean/api/issue-reporter/relay"
+        }
+    }
+
     private fun submitViaRelay(config: IssueReporterConfig, draft: IssueDraft): IssueSubmitResult {
         require(config.relayUrl.isNotBlank()) { "Relay URL is required" }
         val payload = JSONObject()
@@ -79,12 +174,17 @@ class HttpIssueReporterTransport(
             .put("source", draft.source)
             .put("mode", config.mode.name)
         val headers = mutableMapOf("Content-Type" to "application/json")
-        if (config.relayToken.isNotBlank()) headers["Authorization"] = "Bearer ${config.relayToken.trim()}"
-        val res = request("POST", config.relayUrl.trim(), headers, payload.toString())
-        if (res.code !in 200..299) {
-            return IssueSubmitResult(IssueSubmitStatus.ERROR, "Relay HTTP ${res.code}", fingerprint = draft.fingerprint, draft = draft)
+        if (config.relayToken.isNotBlank()) {
+            val tok = config.relayToken.trim()
+            headers["Authorization"] = "Bearer $tok"
+            headers["X-Auth-Token"] = tok
         }
+        val res = request("POST", resolveRelaySubmitUrl(config.relayUrl), headers, payload.toString())
         val json = runCatching { JSONObject(res.body) }.getOrNull()
+        if (res.code !in 200..299) {
+            val detail = json?.optString("error")?.takeIf { it.isNotBlank() } ?: json?.optString("detail")?.takeIf { it.isNotBlank() } ?: "Relay HTTP ${res.code}"
+            return IssueSubmitResult(IssueSubmitStatus.ERROR, detail, fingerprint = draft.fingerprint, draft = draft)
+        }
         val url = json?.optString("issue_url")?.takeIf { it.isNotBlank() } ?: json?.optString("html_url")?.takeIf { it.isNotBlank() }
         val num = json?.optInt("issue_number", 0)?.takeIf { it > 0 } ?: json?.optInt("number", 0)?.takeIf { it > 0 }
         val status = if (json?.optBoolean("commented", false) == true) IssueSubmitStatus.COMMENTED else IssueSubmitStatus.SUBMITTED
@@ -147,7 +247,7 @@ class HttpIssueReporterTransport(
         return if (items.length() > 0) items.getJSONObject(0).optInt("number").takeIf { it > 0 } else null
     }
 
-    fun startDeviceFlow(clientId: String, scope: String = "public_repo"): DeviceFlowStart {
+    fun startDeviceFlow(clientId: String = DEFAULT_GITHUB_OAUTH_CLIENT_ID, scope: String = "public_repo"): DeviceFlowStart {
         val form = "client_id=${enc(clientId)}&scope=${enc(scope)}"
         val headers = mapOf("Accept" to "application/json", "Content-Type" to "application/x-www-form-urlencoded")
         val res = request("POST", "$githubBase/login/device/code", headers, form)

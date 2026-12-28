@@ -195,4 +195,14 @@ class PluginManifestAndYamlTest {
         assertEquals(PluginPlatformMode.UNSUPPORTED, fromJson.platformModeFor(PluginPlatform.WINDOWS))
         assertTrue(fromJson.isEnabledForPreset("minimal_standalone"))
     }
+
+    @Test
+    fun `manifest round-trip does not recurse infinitely`() {
+        val manifest = PluginManifest(slug = "sample", name = "Sample", version = "1.0.0")
+        var current = manifest
+        repeat(50) {
+            current = PluginManifest.fromJson(current.toJson())
+        }
+        assertEquals("sample", current.slug)
+    }
 }

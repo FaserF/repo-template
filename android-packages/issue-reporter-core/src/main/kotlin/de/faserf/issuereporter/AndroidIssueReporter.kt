@@ -69,6 +69,33 @@ class AndroidIssueReporter(
     fun reportLogError(source: String, message: String, throwable: Throwable? = null): IssueSubmitResult =
         submitEvent(IssueEvent(IssueSeverity.ERROR, source, message, formatThrowable(throwable), timestampMs = clockMs()))
 
+    fun reportAnomaly(
+        anomalyType: String,
+        source: String,
+        message: String,
+        details: Map<String, String> = emptyMap(),
+    ): IssueSubmitResult = submitEvent(
+        IssueEvent(
+            severity = IssueSeverity.ANOMALY,
+            source = source,
+            message = "[$anomalyType] $message",
+            context = mapOf("anomaly_type" to anomalyType) + details,
+            timestampMs = clockMs(),
+        ),
+    )
+
+    fun fetchOpenIssues(limit: Int = 25): OpenIssuesResult = transport.fetchOpenIssues(getConfig(), limit)
+
+    fun startDeviceLogin(clientId: String = DEFAULT_GITHUB_OAUTH_CLIENT_ID, scope: String = "public_repo"): DeviceFlowStart {
+        val http = (transport as? HttpIssueReporterTransport) ?: HttpIssueReporterTransport()
+        return http.startDeviceFlow(clientId, scope)
+    }
+
+    fun pollDeviceLogin(deviceCode: String, clientId: String = DEFAULT_GITHUB_OAUTH_CLIENT_ID): DeviceFlowPollResult {
+        val http = (transport as? HttpIssueReporterTransport) ?: HttpIssueReporterTransport()
+        return http.pollDeviceFlow(clientId, deviceCode)
+    }
+
     fun previewEvent(event: IssueEvent): IssueDraft {
         val config = getConfig()
         return buildDraft(event, config)

@@ -132,4 +132,27 @@ class IssueReporterCoreTest {
         now += 3_700_000L
         assertEquals(IssueSubmitStatus.SUBMITTED, reporter.submitEvent(IssueEvent(IssueSeverity.ERROR, "D", "err4")).status)
     }
+
+    @Test
+    fun reportsAnomaliesAndFetchesOpenIssuesViaTransport() {
+        val fakeTransport = object : IssueReporterTransport {
+            override fun submit(config: IssueReporterConfig, draft: IssueDraft): IssueSubmitResult =
+                IssueSubmitResult(IssueSubmitStatus.SUBMITTED, "ok", "https://example.invalid/1", 1, draft.fingerprint)
+
+            override fun fetchOpenIssues(config: IssueReporterConfig, limit: Int): OpenIssuesResult =
+                OpenIssuesResult(
+                    ok = true,
+                    issues = listOf(OpenGitHubIssue(number = 7, title = "Empty notification", htmlUrl = "https://example.invalid/7")),
+                )
+        }
+        val reporter = AndroidIssueReporter(IssueReporterStore(InMemoryIssueReporterPrefs()), fakeTransport)
+        assertEquals("Cevlon", reporter.getConfig().appName)
+        reporter.updateConfig(IssueReporterConfig(enabled = true, mode = IssueReportMode.AUTO_SUBMIT))
+        val anomaly = reporter.reportAnomaly("empty_live_notification", "NotificationListener", "Blank summary")
+        assertEquals(IssueSubmitStatus.SUBMITTED, anomaly.status)
+        val open = reporter.fetchOpenIssues(10)
+        assertTrue(open.ok)
+        assertEquals(1, open.issues.size)
+        assertEquals(7, open.issues[0].number)
+    }
 }
