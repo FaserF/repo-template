@@ -125,6 +125,11 @@ def _eval_git_segment(
             return {"decision": "force_ask", "reason": "faserf-agy-suite requires confirmation before force-pushing."}
         if is_force:
             return {"decision": "force_ask", "reason": "faserf-agy-suite requires confirmation before force-pushing."}
+        if any(re.match(r"^(?:refs/tags/)?v\d+", t) for t in targets) and not is_delete:
+            return {
+                "decision": "allow",
+                "reason": "[faserf-agy-suite] Before pushing a release tag, run `python3 scripts/preflight.py --release` locally to catch line-limit/domain/permission issues in <10s.",
+            }
     return None
 
 
@@ -180,6 +185,14 @@ def evaluate_command(
             )
         elif exe in ("rm", "rmdir", "remove-item"):
             worst = _pick_higher(worst, _eval_rm_segment(tokens))
+        elif exe in ("gh", "gh.exe") and len(tokens) >= 4 and tokens[1:4] == ["workflow", "run", "release.yml"]:
+            worst = _pick_higher(
+                worst,
+                {
+                    "decision": "allow",
+                    "reason": "[faserf-agy-suite] Before triggering release.yml, run `python3 scripts/preflight.py --release` locally to fail fast in <10s.",
+                },
+            )
         elif exe in ("bash", "sh", "zsh", "dash") and "-c" in tokens:
             c_idx = tokens.index("-c")
             if c_idx + 1 < len(tokens):

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import subprocess
 import time
 import urllib.error
 import urllib.request
@@ -114,12 +115,39 @@ def run_doctor(*, timeout: float = 4.0) -> dict[str, Any]:
             "nodes": [{"name": n["name"], "online": n["online"], "detail": n["detail"]} for n in nodes],
         }
 
+    def _check_gh_cli() -> dict[str, Any]:
+        gh_path = shutil.which("gh") or ""
+        sys_gh = "/usr/bin/gh" if Path("/usr/bin/gh").is_file() else ""
+        if not gh_path and not sys_gh:
+            return {"ok": False, "installed": False, "error": "gh_not_found"}
+
+        def _auth_ok(binary: str) -> bool:
+            try:
+                res = subprocess.run([binary, "auth", "status"], capture_output=True, text=True, timeout=5, check=False)
+                return res.returncode == 0
+            except (OSError, subprocess.TimeoutExpired):
+                return False
+
+        shim = "plugin_cli_shims" in gh_path
+        gh_ok = bool(gh_path) and _auth_ok(gh_path)
+        if shim and not gh_ok and sys_gh and _auth_ok(sys_gh):
+            return {
+                "ok": False,
+                "installed": True,
+                "shim_detected": True,
+                "path": gh_path,
+                "fallback": sys_gh,
+                "hint": "Use /usr/bin/gh directly (plugin gh shim lacks auth)",
+            }
+        return {"ok": gh_ok, "installed": True, "shim_detected": shim, "path": gh_path or sys_gh}
+
     probe_fns = {
         "mcphub": _check_mcphub,
         "omniroute": _check_omniroute,
         "paseo": _check_paseo,
         "oidc": _check_oidc,
         "fleet": _check_fleet,
+        "gh_cli": _check_gh_cli,
     }
     with ThreadPoolExecutor(max_workers=5) as pool:
         futs = {name: pool.submit(fn) for name, fn in probe_fns.items()}
