@@ -45,7 +45,7 @@ object WaterfallStreamResolver {
         StreamSourceTier.INNERTUBE_DIRECT,
     )
 
-    val REVERA_WATERFALL_ORDER: List<StreamSourceTier> = listOf(
+    val HYBRID_AUDIO_WATERFALL_ORDER: List<StreamSourceTier> = listOf(
         StreamSourceTier.OFFLINE_CACHE,
         StreamSourceTier.JELLYFIN_DIRECT,
         StreamSourceTier.MEDIA_HUB_SERVER,

@@ -8,9 +8,9 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class ReveraWaterfallAndLrclibTest {
+class HybridWaterfallAndLrclibTest {
     @Test
-    fun reveraWaterfallOrderMatchesContract() = runBlocking {
+    fun hybridWaterfallOrderMatchesContract() = runBlocking {
         assertEquals(
             listOf(
                 StreamSourceTier.OFFLINE_CACHE,
@@ -18,11 +18,11 @@ class ReveraWaterfallAndLrclibTest {
                 StreamSourceTier.MEDIA_HUB_SERVER,
                 StreamSourceTier.INNERTUBE_DIRECT,
             ),
-            WaterfallStreamResolver.REVERA_WATERFALL_ORDER,
+            WaterfallStreamResolver.HYBRID_AUDIO_WATERFALL_ORDER,
         )
         val called = mutableListOf<StreamSourceTier>()
         val winner = WaterfallStreamResolver.resolveFirst(
-            order = WaterfallStreamResolver.REVERA_WATERFALL_ORDER,
+            order = WaterfallStreamResolver.HYBRID_AUDIO_WATERFALL_ORDER,
             resolvers = mapOf(
                 StreamSourceTier.OFFLINE_CACHE to { called.add(StreamSourceTier.OFFLINE_CACHE); null },
                 StreamSourceTier.JELLYFIN_DIRECT to { called.add(StreamSourceTier.JELLYFIN_DIRECT); null },
