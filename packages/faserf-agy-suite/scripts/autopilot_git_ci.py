@@ -35,27 +35,55 @@ def _run(cmd: list[str], cwd: Path, *, timeout: int = 30) -> subprocess.Complete
     return subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, check=False)
 
 
+_ORIGIN_SLUG_RE = re.compile(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$", re.I)
+
+
+def _resolve_origin_repo_slug(repo_root: Path) -> str:
+    """Resolve `owner/repo` from git remote `origin` so forks do not query `upstream`."""
+    if not (repo_root / ".git").exists():
+        return ""
+    try:
+        res = subprocess.run(
+            ["git", "remote", "get-url", "origin"],
+            cwd=str(repo_root),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    if res.returncode != 0:
+        return ""
+    match = _ORIGIN_SLUG_RE.search(res.stdout.strip())
+    return match.group(1) if match else ""
+
+
 def inspect_ci_and_pr_feedback(repo_root: Path) -> list[dict[str, Any]]:
     candidates: list[dict[str, Any]] = []
     if not (repo_root / ".git").exists():
         return candidates
     gh = resolve_gh_binary()
+    repo_slug = _resolve_origin_repo_slug(repo_root)
+    repo_args = ["--repo", repo_slug] if repo_slug else []
     try:
-        runs = _run([gh, "run", "list", "--limit", "5", "--json", "databaseId,name,conclusion,headBranch,url"], repo_root, timeout=15)
+        runs = _run([gh, "run", "list", *repo_args, "--limit", "5", "--json", "databaseId,name,conclusion,headBranch,url"], repo_root, timeout=15)
         if runs.returncode == 0 and runs.stdout.strip():
             for r in json.loads(runs.stdout):
                 if str(r.get("conclusion") or "").lower() not in ("failure", "timed_out"):
                     continue
                 rid, log_tail = r.get("databaseId"), ""
                 if rid:
-                    lg = _run([gh, "run", "view", str(rid), "--log-failed"], repo_root, timeout=15)
+                    lg = _run([gh, "run", "view", str(rid), *repo_args, "--log-failed"], repo_root, timeout=15)
                     if lg.returncode == 0:
                         log_tail = lg.stdout[-900:]
                 candidates.append({"id": f"ci:{rid}", "source": "ci_failure", "domain": "bugs", "priority": "P0", "title": f"Fix failing CI workflow: {r.get('name')} ({r.get('headBranch')})", "description": f"Run {r.get('url')}\n\n{log_tail}".strip()[:900], "files": [], "estimated_files": 2, "in_flight": True, "branch": str(r.get("headBranch") or ""), "ci_run_id": rid})
     except (OSError, subprocess.SubprocessError, ValueError) as exc:
         logger.debug("CI run inspection skipped: %s", exc)
     try:
-        prs = _run([gh, "pr", "list", "--state", "open", "--limit", "5", "--json", "number,title,headRefName,reviewDecision,statusCheckRollup,url"], repo_root, timeout=15)
+        prs = _run([gh, "pr", "list", *repo_args, "--state", "open", "--limit", "5", "--json", "number,title,headRefName,reviewDecision,statusCheckRollup,url"], repo_root, timeout=15)
         if prs.returncode == 0 and prs.stdout.strip():
             for p in json.loads(prs.stdout):
                 num = p.get("number")
@@ -78,8 +106,10 @@ def try_automerge_green_pr(repo_root: Path, pr_number: int, *, domain: str, lens
     if not deploy_ok:
         return {"ok": False, "merged": False, "reason": "dev_deploy_not_green"}
     gh = resolve_gh_binary()
+    repo_slug = _resolve_origin_repo_slug(repo_root)
+    repo_args = ["--repo", repo_slug] if repo_slug else []
     try:
-        chk = _run([gh, "pr", "view", str(pr_number), "--json", "statusCheckRollup"], repo_root, timeout=20)
+        chk = _run([gh, "pr", "view", str(pr_number), *repo_args, "--json", "statusCheckRollup"], repo_root, timeout=20)
         if chk.returncode != 0:
             return {"ok": False, "merged": False, "reason": "checks_unavailable"}
         payload = json.loads(chk.stdout or "{}")
@@ -97,7 +127,7 @@ def try_automerge_green_pr(repo_root: Path, pr_number: int, *, domain: str, lens
                 bad.append(str(item.get("name") or item.get("context") or "unknown"))
         if bad:
             return {"ok": False, "merged": False, "reason": f"checks_not_green:{bad[:4]}"}
-        mrg = _run([gh, "pr", "merge", str(pr_number), "--squash", "--delete-branch"], repo_root, timeout=30)
+        mrg = _run([gh, "pr", "merge", str(pr_number), *repo_args, "--squash", "--delete-branch"], repo_root, timeout=30)
         return {"ok": True, "merged": True, "pr_number": pr_number} if mrg.returncode == 0 else {"ok": False, "merged": False, "reason": (mrg.stderr or mrg.stdout).strip()[:200]}
     except (OSError, subprocess.SubprocessError, ValueError) as exc:
         return {"ok": False, "merged": False, "reason": str(exc)[:200]}

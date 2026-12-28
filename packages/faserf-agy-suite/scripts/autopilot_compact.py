@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -188,11 +189,16 @@ def _run_headless_slash_compact(
 
 
 def _resolve_agy_bin() -> str | None:
-    return resolve_agy_bin()
+    return resolve_agy_bin(shutil_mod=shutil)
 
 
 def _run_cli_compact(conv_id: str, *, dry_run: bool = False) -> dict[str, Any]:
-    return run_cli_compact(conv_id, dry_run=dry_run, resolve_bin_fn=_resolve_agy_bin)
+    return run_cli_compact(
+        conv_id,
+        dry_run=dry_run,
+        resolve_bin_fn=_resolve_agy_bin,
+        subprocess_mod=subprocess,
+    )
 
 
 def _resume_autopilot_session(

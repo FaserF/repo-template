@@ -112,9 +112,9 @@ def run_headless_slash_compact(
     }
 
 
-def resolve_agy_bin() -> str | None:
+def resolve_agy_bin(*, shutil_mod: Any = shutil) -> str | None:
     for name in ("agy", "agy-bin"):
-        found = shutil.which(name)
+        found = shutil_mod.which(name)
         if found:
             return found
     for candidate in (
@@ -132,6 +132,7 @@ def run_cli_compact(
     *,
     dry_run: bool = False,
     resolve_bin_fn: Callable[[], str | None] = resolve_agy_bin,
+    subprocess_mod: Any = subprocess,
 ) -> dict[str, Any]:
     agy_bin = resolve_bin_fn()
     if not agy_bin:
@@ -144,7 +145,7 @@ def run_cli_compact(
         conv_id,
     ]
     try:
-        res = subprocess.run(
+        res = subprocess_mod.run(
             cmd,
             capture_output=True,
             text=True,
