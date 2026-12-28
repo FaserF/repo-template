@@ -19,7 +19,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-__version__ = "11.4.0"
+__version__ = "12.5.3"
 
 SKIP_DIRS = {
     ".git",
@@ -112,11 +112,13 @@ def _is_not_implemented_raise(node: ast.Raise) -> bool:
         return False
     if isinstance(exc, ast.Name) and exc.id == "NotImplementedError":
         return True
-    return bool(
+    if (
         isinstance(exc, ast.Call)
         and isinstance(exc.func, ast.Name)
         and exc.func.id == "NotImplementedError"
-    )
+    ):
+        return True
+    return False
 
 
 def _check_handler_raise(
@@ -186,14 +188,43 @@ def check_file(
     try:
         tree = ast.parse(raw, filename=rel_str)
     except SyntaxError as exc:
-        return [
-            HygieneViolation(
-                path=rel_str,
-                line=exc.lineno or 1,
-                rule="syntax-error",
-                message=str(exc.msg),
+        if "multiple exception types must be parenthesized" in (exc.msg or ""):
+            rewritten = re.sub(
+                r"^([ \t]*except\s+)([^():\n]+,[^():\n]+?)(:.*)$",
+                lambda m: f"{m.group(1)}({m.group(2).strip()}){m.group(3)}",
+                raw,
+                flags=re.MULTILINE,
             )
-        ]
+            if rewritten != raw:
+                try:
+                    tree = ast.parse(rewritten, filename=rel_str)
+                except SyntaxError as retry_exc:
+                    return [
+                        HygieneViolation(
+                            path=rel_str,
+                            line=retry_exc.lineno or 1,
+                            rule="syntax-error",
+                            message=str(retry_exc.msg),
+                        )
+                    ]
+            else:
+                return [
+                    HygieneViolation(
+                        path=rel_str,
+                        line=exc.lineno or 1,
+                        rule="syntax-error",
+                        message=str(exc.msg),
+                    )
+                ]
+        else:
+            return [
+                HygieneViolation(
+                    path=rel_str,
+                    line=exc.lineno or 1,
+                    rule="syntax-error",
+                    message=str(exc.msg),
+                )
+            ]
 
     lines = raw.splitlines()
     violations: list[HygieneViolation] = []

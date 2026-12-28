@@ -20,7 +20,7 @@ import shlex
 import sys
 import tempfile
 
-__version__ = "11.5.0"
+__version__ = "12.5.3"
 
 BUILTIN_DOCKER_ARGS = frozenset(
     {
@@ -161,10 +161,10 @@ def scan_dockerfile(path: pathlib.Path, repo_root: pathlib.Path) -> list[str]:
             for src in sources:
                 if _is_dynamic_or_generated(src):
                     continue
-                target = repo_root / src.lstrip("./")
-                if not target.exists():
+                rel = src.lstrip("./")
+                if not (repo_root / rel).exists() and not (path.parent / rel).exists():
                     errors.append(
-                        f"{path}:{ln}: [DOCKER_COPY_MISSING_SRC] COPY source '{src}' does not exist under {repo_root}"
+                        f"{path}:{ln}: [DOCKER_COPY_MISSING_SRC] COPY source '{src}' does not exist under {repo_root} or {path.parent}"
                     )
     return errors
 

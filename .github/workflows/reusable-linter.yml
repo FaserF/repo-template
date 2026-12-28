@@ -150,16 +150,38 @@ jobs:
           path: ~/.cache/actionlint
           key: actionlint-${{ runner.os }}-${{ runner.arch }}-1.7.12
 
+      - name: Verify Preflight-Gate Trailer
+        id: preflight
+        env:
+          ACTOR: ${{ github.actor }}
+          IS_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork == true && 'true' || 'false' }}
+          TPL_REF: ${{ inputs.template_ref || 'v12' }}
+        run: |
+          if [ "${{ inputs.tier }}" = "full" ] || [ "${{ inputs.autofix_pr }}" = "true" ]; then
+            echo "verified=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          PF_CHECK="scripts/check_preflight_trailer.py"
+          if [ ! -f "$PF_CHECK" ]; then
+            curl -fsSL --connect-timeout 10 --max-time 30 --retry 3 --retry-delay 2 \
+              "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/check_preflight_trailer.py" \
+              -o /tmp/check_preflight_trailer.py || { echo "verified=false" >> "$GITHUB_OUTPUT"; exit 0; }
+            PF_CHECK="/tmp/check_preflight_trailer.py"
+          fi
+          FORK_ARG=""; [ "$IS_FORK" = "true" ] && FORK_ARG="--is-fork-pr"
+          python3 "$PF_CHECK" --repo-root . --actor "$ACTOR" $FORK_ARG
+
       - name: UTF-8 & Mojibake Encoding Guard
+        if: steps.preflight.outputs.verified != 'true'
         run: |
           ENC_GUARD="scripts/check_encoding.py"
           if [ ! -f "$ENC_GUARD" ]; then
             curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v12' }}/scripts/check_encoding.py" -o /tmp/check_encoding.py || exit 0
             ENC_GUARD="/tmp/check_encoding.py"
           fi
-          python3 "$ENC_GUARD" --self-test
+          python3 "$ENC_GUARD" --root .
 
       - name: File Line Limit Guard (<= 500 Lines)
+        if: steps.preflight.outputs.verified != 'true'
         run: |
           python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml || python3 -m pip install --quiet --break-system-packages pyyaml
           LIMIT_GUARD="scripts/check_file_line_limit.py"
@@ -214,7 +236,7 @@ jobs:
           fi
 
       - name: Documentation & README Quality Gate
-        if: steps.detect.outputs.has_md == 'true'
+        if: steps.detect.outputs.has_md == 'true' && steps.preflight.outputs.verified != 'true'
         run: |
           SKIP=$(python3 -c 'import pathlib, yaml; p=pathlib.Path(".github/repo-config.yml"); d=yaml.safe_load(p.read_text("utf-8")) if p.is_file() else {}; print("true" if ((d or {}).get("preflight") or {}).get("checks",{}).get("docs_quality") is False else "false")' 2>/dev/null || echo "false")
           [ "$SKIP" = "true" ] && { echo "::notice::Skipping docs quality gate (preflight.checks.docs_quality: false)."; exit 0; }
@@ -262,7 +284,7 @@ jobs:
           fi
 
       - name: Markdown & Docs Linter (markdownlint-cli2)
-        if: steps.detect.outputs.has_md == 'true' && steps.detect.outputs.changed_md == 'true'
+        if: steps.detect.outputs.has_md == 'true' && steps.detect.outputs.changed_md == 'true' && steps.preflight.outputs.verified != 'true'
         run: |
           if ! command -v npx >/dev/null 2>&1; then
             echo "::warning::npx not found on runner; skipping markdownlint-cli2."
@@ -303,7 +325,7 @@ jobs:
           fi
 
       - name: Ruff Format Check (Python)
-        if: steps.detect.outputs.has_python == 'true' && inputs.autofix_pr == false && steps.detect.outputs.has_changed_py == 'true'
+        if: steps.detect.outputs.has_python == 'true' && inputs.autofix_pr == false && steps.detect.outputs.has_changed_py == 'true' && steps.preflight.outputs.verified != 'true'
         continue-on-error: true
         run: |
           if [ -s /tmp/changed_py.list ] && ([ -f .ruff.toml ] || ([ -f pyproject.toml ] && grep -qE '\[tool\.ruff(\.format)?\]' pyproject.toml)); then
@@ -312,7 +334,7 @@ jobs:
           fi
 
       - name: Python AST Hygiene Guard
-        if: steps.detect.outputs.has_python == 'true'
+        if: steps.detect.outputs.has_python == 'true' && steps.preflight.outputs.verified != 'true'
         run: |
           SKIP=$(python3 -c 'import pathlib, yaml; p=pathlib.Path(".github/repo-config.yml"); d=yaml.safe_load(p.read_text("utf-8")) if p.is_file() else {}; print("true" if ((d or {}).get("preflight") or {}).get("checks",{}).get("python_hygiene") is False else "false")' 2>/dev/null || echo "false")
           [ "$SKIP" = "true" ] && { echo "::notice::Skipping Python hygiene (preflight.checks.python_hygiene: false)."; exit 0; }
@@ -346,7 +368,7 @@ jobs:
           fi
 
       - name: Kotlin Safety & KDoc Guard (Diff-Scoped)
-        if: steps.detect.outputs.has_changed_kt == 'true'
+        if: steps.detect.outputs.has_changed_kt == 'true' && steps.preflight.outputs.verified != 'true'
         run: |
           SKIP=$(python3 -c 'import pathlib, yaml; p=pathlib.Path(".github/repo-config.yml"); d=yaml.safe_load(p.read_text("utf-8")) if p.is_file() else {}; print("true" if ((d or {}).get("preflight") or {}).get("checks",{}).get("kotlin_safety") is False else "false")' 2>/dev/null || echo "false")
           [ "$SKIP" = "true" ] && { echo "::notice::Skipping Kotlin safety (preflight.checks.kotlin_safety: false)."; exit 0; }
@@ -361,7 +383,7 @@ jobs:
           PYTHONPATH=/tmp python3 "$KT_GUARD" "${kt_files[@]}"
 
       - name: Dockerfile Hygiene Guard (Diff-Scoped)
-        if: steps.detect.outputs.has_changed_docker == 'true'
+        if: steps.detect.outputs.has_changed_docker == 'true' && steps.preflight.outputs.verified != 'true'
         run: |
           SKIP=$(python3 -c 'import pathlib, yaml; p=pathlib.Path(".github/repo-config.yml"); d=yaml.safe_load(p.read_text("utf-8")) if p.is_file() else {}; print("true" if ((d or {}).get("preflight") or {}).get("checks",{}).get("dockerfile_hygiene") is False else "false")' 2>/dev/null || echo "false")
           [ "$SKIP" = "true" ] && { echo "::notice::Skipping Dockerfile hygiene (preflight.checks.dockerfile_hygiene: false)."; exit 0; }
@@ -406,7 +428,7 @@ jobs:
           "$HOME/.cache/actionlint/actionlint" -pyflakes="" -ignore "create-github-app-token"
 
       - name: ShellCheck (when *.sh present)
-        if: steps.detect.outputs.has_sh == 'true' && inputs.tier != 'short'
+        if: steps.detect.outputs.has_sh == 'true' && inputs.tier != 'short' && steps.preflight.outputs.verified != 'true'
         run: |
           if ! command -v shellcheck >/dev/null 2>&1; then
             (sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck) || true

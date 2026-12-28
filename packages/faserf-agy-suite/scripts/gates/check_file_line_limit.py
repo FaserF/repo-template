@@ -5,13 +5,13 @@ from __future__ import annotations
 
 import argparse
 import json
-import logging
 import os
 import subprocess
+import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-__version__ = "11.4.0"
+__version__ = "12.5.3"
 
 DEFAULT_MAX_LINES = 500
 HARD_MAX_LINES = 500
@@ -48,6 +48,10 @@ AUTO_EXCLUDE_BASENAMES = frozenset(
         "strings.xml",
         "demo-data.json",
         "project_manifest.json",
+        "changelog-cache.json",
+        "subapps_catalog.json",
+        "virtual-subapps.v1.json",
+        "ui-core.js",
     }
 )
 AUTO_EXCLUDE_PREFIXES = ("license", "notice", "third_party", "copying")
@@ -58,6 +62,7 @@ AUTO_EXCLUDE_PATH_FRAGMENTS = (
     "/resources/i18n/",
     "/vendor/",
     "/static/assets/",
+    "/static/dashboard/",
     "/static/panel/",
     "/node_modules/",
     "/dist/",
@@ -357,7 +362,7 @@ def _list_repo_files(repo_root: Path) -> list[str]:
                 if p
             ]
     except OSError as exc:
-        logging.getLogger(__name__).debug("git ls-files fallback to rglob: %s", exc)
+        sys.stderr.write(f"warning: git ls-files failed ({exc}); falling back to directory scan\n")
     out: list[str] = []
     for p in repo_root.rglob("*"):
         if not p.is_file() or any(part in SKIP_DIRS for part in p.parts):

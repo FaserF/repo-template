@@ -293,7 +293,7 @@ repos:
     type: python
     eco: app
     language: Python
-  - name: fabiseitz.de
+  - name: fabiseitz.de  # noqa: privacy (public GitHub repo name)
     type: web
     eco: app
     language: JavaScript
@@ -311,11 +311,13 @@ repos:
     type: flutter
     eco: app
     language: Dart
-  - name: smarthome-launcher
+  - name: Cevlon
     type: android-app
     eco: app
     language: Kotlin
     fork: true
+    legacy_names:
+      - smarthome-launcher
   - name: TCL-Discussion-Telegram
     type: python
     eco: app

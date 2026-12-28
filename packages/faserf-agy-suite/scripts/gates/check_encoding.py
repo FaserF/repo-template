@@ -11,7 +11,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-__version__ = "11.4.0"
+__version__ = "12.5.4"
 
 TEXT_EXTENSIONS = {
     ".md",
@@ -171,10 +171,44 @@ def _format_violations(violations: Iterable[EncodingViolation]) -> list[str]:
     ]
 
 
+def scan_files(root: Path, rel_paths: Iterable[str]) -> list[EncodingViolation]:
+    """Scan an explicit subset of relative paths under root for encoding issues."""
+    violations: list[EncodingViolation] = []
+    for raw_rel in sorted(set(rel_paths)):
+        path = (root / raw_rel).resolve()
+        if not path.is_file():
+            continue
+        try:
+            rel_path = path.relative_to(root.resolve()).as_posix()
+        except ValueError:
+            continue
+        if rel_path in EXCLUDED_FILES:
+            continue
+        if path.suffix.lower() not in TEXT_EXTENSIONS:
+            continue
+        raw = path.read_bytes()
+        if _is_utf16_or_utf32(raw):
+            violations.append(EncodingViolation(rel_path, 0, "utf16-or-utf32-bom", ""))
+            continue
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            violations.append(EncodingViolation(rel_path, 0, "invalid-utf8", ""))
+            continue
+        violations.extend(scan_text(rel_path, text))
+    return violations
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--root", type=Path, default=Path("."), help="Repository root to scan"
+    )
+    parser.add_argument(
+        "--files",
+        nargs="*",
+        default=None,
+        help="Optional subset of relative files to scan",
     )
     parser.add_argument(
         "--self-test",
@@ -186,7 +220,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.self_test:
         _self_test()
 
-    violations = scan_directory(args.root.resolve())
+    root = args.root.resolve()
+    violations = (
+        scan_files(root, args.files) if args.files is not None else scan_directory(root)
+    )
     for line in _format_violations(violations):
         print(line, file=sys.stderr)
     return 1 if violations else 0
