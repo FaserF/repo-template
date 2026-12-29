@@ -27,6 +27,12 @@ class UniversalSearchEngine(
         externalDebounceMs = asyncDebounceMs,
         asyncTimeoutMs = asyncTimeoutMs,
     ),
+    private val zeroQueryAppsProvider: (suspend () -> List<UniversalSearchItem>)? = null,
+    private val isWeekendProvider: () -> Boolean = {
+        val dow = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)
+        dow == java.util.Calendar.SATURDAY || dow == java.util.Calendar.SUNDAY
+    },
+    val pluginRegistry: SearchPluginRegistry? = null,
 ) {
     fun shouldRunExternal(parsed: ParsedSearchQuery, provider: UniversalSearchProvider? = null): Boolean {
         val len = parsed.cleanQuery.trim().length
@@ -42,17 +48,56 @@ class UniversalSearchEngine(
         chipScope: SearchScope = SearchScope.ALL,
     ): Flow<UniversalSearchState> = flow {
         val parsed = SubCommandParser.parse(rawQuery, chipScope)
+        val hour = hourProvider()
+        val isWeekend = isWeekendProvider()
+        val contextMode = pluginRegistry?.resolvePluginContext() ?: contextModeProvider()
+
         if (parsed.showCommandPalette || (parsed.cleanQuery.isEmpty() && !parsed.isExplicitCommand)) {
-            emit(UniversalSearchState(parsed = parsed))
+            val recents = personalizer.recentQueries().take(config.zeroQueryMaxRecents)
+            val predictedApps = if (chipScope == SearchScope.ALL && !parsed.showCommandPalette && zeroQueryAppsProvider != null) {
+                runCatching { zeroQueryAppsProvider.invoke() }
+                    .getOrDefault(emptyList())
+                    .sortedByDescending { item ->
+                        personalizer.zeroQueryScore(item.id, item.scope, hour, isWeekend, contextMode) + (item.baseScore * 0.1)
+                    }
+                    .take(config.zeroQueryMaxApps)
+            } else {
+                emptyList()
+            }
+            emit(
+                UniversalSearchState(
+                    parsed = parsed,
+                    zeroQueryApps = predictedApps,
+                    recentQueries = recents,
+                ),
+            )
             return@flow
         }
 
-        val matchingProviders = providers.filter { provider ->
-            parsed.scope == SearchScope.ALL || provider.scope == parsed.scope
+        val cleanLen = parsed.cleanQuery.trim().length
+        val isShortAppOnly = !parsed.isExplicitCommand &&
+            parsed.scope == SearchScope.ALL &&
+            cleanLen in 1..config.appOnlyMaxQueryLength
+        val allowMathBypass = SmartCalculatorAndConverter.looksLikeMathExpression(parsed.cleanQuery)
+
+        val allProviders = if (pluginRegistry == null) {
+            providers
+        } else {
+            (providers + pluginRegistry.activeProviders()).distinctBy { it.id }
+        }
+        val matchingProviders = allProviders.filter { provider ->
+            if (isShortAppOnly) {
+                provider.scope == SearchScope.APPS || (allowMathBypass && provider.scope == SearchScope.SYSTEM)
+            } else {
+                parsed.scope == SearchScope.ALL || provider.scope == parsed.scope
+            }
         }
         val localProviders = matchingProviders.filter { !it.isAsync }
-        val eligibleAsyncProviders = matchingProviders.filter { it.isAsync && shouldRunExternal(parsed, it) }
-        val hour = hourProvider()
+        val eligibleAsyncProviders = if (isShortAppOnly) {
+            emptyList()
+        } else {
+            matchingProviders.filter { it.isAsync && shouldRunExternal(parsed, it) }
+        }
 
         // Phase A: Instant local hits (no loading spinner when no external provider is eligible!)
         val localItems = collectFrom(localProviders, parsed)
@@ -62,6 +107,7 @@ class UniversalSearchEngine(
                 items = localItems,
                 hour = hour,
                 isLoadingLive = eligibleAsyncProviders.isNotEmpty(),
+                isAppOnlyMode = isShortAppOnly,
             ),
         )
 
@@ -86,6 +132,7 @@ class UniversalSearchEngine(
                 hour = hour,
                 isLoadingLive = false,
                 aiInlineAnswer = aiAnswer,
+                isAppOnlyMode = isShortAppOnly,
             ),
         )
     }
@@ -118,60 +165,114 @@ class UniversalSearchEngine(
         hour: Int,
         isLoadingLive: Boolean,
         aiInlineAnswer: String? = null,
+        isAppOnlyMode: Boolean = false,
     ): UniversalSearchState {
         if (items.isEmpty()) {
-            return UniversalSearchState(parsed = parsed, isLoadingLive = isLoadingLive, aiInlineAnswer = aiInlineAnswer)
+            return UniversalSearchState(
+                parsed = parsed,
+                isLoadingLive = isLoadingLive,
+                aiInlineAnswer = aiInlineAnswer,
+                isAppOnlyMode = isAppOnlyMode,
+            )
         }
-        val contextMode = contextModeProvider()
-        val scored = items.map { item ->
+        val contextMode = pluginRegistry?.resolvePluginContext() ?: contextModeProvider()
+        val deduped = SearchResultDeduplicator.deduplicate(items)
+        val scoredAll = deduped.map { item ->
             val boost = personalizer.boostFor(item, parsed.cleanQuery, hour, contextMode)
             item to (item.baseScore + boost)
         }.sortedByDescending { it.second }
 
+        val allowMathBypass = SmartCalculatorAndConverter.looksLikeMathExpression(parsed.cleanQuery)
+        val scored = scoredAll.filter { (item, score) ->
+            when {
+                isAppOnlyMode && allowMathBypass ->
+                    item.scope == SearchScope.APPS || item.kind == SearchResultKind.CALCULATOR_CONVERTER
+                isAppOnlyMode -> item.scope == SearchScope.APPS
+                parsed.isExplicitCommand -> true
+                item.kind in ALWAYS_VISIBLE_KINDS -> true
+                else -> score >= config.minAbsoluteScoreFloor
+            }
+        }
+        if (scored.isEmpty()) {
+            return UniversalSearchState(
+                parsed = parsed,
+                isLoadingLive = isLoadingLive,
+                aiInlineAnswer = aiInlineAnswer,
+                isAppOnlyMode = isAppOnlyMode,
+            )
+        }
+
         val best = scored.first()
         val isSynthetic = best.first.id.startsWith("music:spotify:") ||
             best.first.id.startsWith("music:ytm:") ||
-            best.first.id.startsWith("store:play:")
+            best.first.id.startsWith("store:play:") ||
+            best.first.kind == SearchResultKind.IN_APP_SEARCH
         val promoteTopHit = !isSynthetic && (
-            best.second >= TOP_HIT_THRESHOLD ||
-                best.first.kind == SearchResultKind.CALCULATOR_CONVERTER ||
-                (parsed.isExplicitCommand && best.second >= EXPLICIT_TOP_HIT_THRESHOLD)
+            best.second >= config.topHitThreshold ||
+                best.first.kind in HERO_KINDS ||
+                (parsed.isExplicitCommand && best.second >= config.explicitTopHitThreshold)
             )
 
         val topHit = if (promoteTopHit) best.first else null
-        val remaining = if (topHit != null) scored.drop(1) else scored
+        val rawRemaining = if (topHit != null) scored.drop(1) else scored
 
-        val sections = remaining
+        val filteredRemaining = if (!parsed.isExplicitCommand && best.second >= config.relativeScoreCutoffAnchor) {
+            val cutoff = best.second * config.relativeScoreCutoffRatio
+            rawRemaining.filter { (item, score) ->
+                item.kind in ALWAYS_VISIBLE_KINDS ||
+                    item.kind == SearchResultKind.APP ||
+                    item.kind == SearchResultKind.IN_APP_SEARCH ||
+                    item.kind == SearchResultKind.GOOGLE_SUGGESTION ||
+                    score >= cutoff
+            }
+        } else {
+            rawRemaining
+        }
+
+        val allSections = filteredRemaining
             .groupBy { it.first.scope }
             .map { (scope, entries) ->
                 val maxItemScore = entries.maxOf { it.second }
                 val secScore = maxItemScore + personalizer.sectionAffinity(scope, hour, contextMode) + sectionBaseWeight(scope)
+                val cap = limitForScope(scope, parsed.isExplicitCommand)
+                val allItems = entries.map { it.first }
                 SearchSectionGroup(
                     scope = scope,
                     title = sectionTitle(scope, germanLabels),
-                    items = entries.map { it.first }.take(limitForScope(scope, parsed.isExplicitCommand)),
+                    items = allItems.take(cap),
                     sectionScore = secScore,
+                    totalAvailableCount = allItems.size,
+                    overflowItems = allItems.drop(cap),
                 )
             }
             .sortedByDescending { it.sectionScore }
 
+        val visibleSections = if (parsed.isExplicitCommand || parsed.scope != SearchScope.ALL) {
+            allSections
+        } else {
+            allSections.take(config.maxVisibleSections)
+        }
+        val hiddenSections = if (parsed.isExplicitCommand || parsed.scope != SearchScope.ALL) {
+            emptyList()
+        } else {
+            allSections.drop(config.maxVisibleSections)
+        }
+
         return UniversalSearchState(
             parsed = parsed,
             topHit = topHit,
-            sections = sections,
+            sections = visibleSections,
+            hiddenSections = hiddenSections,
+            isAppOnlyMode = isAppOnlyMode,
             isLoadingLive = isLoadingLive,
             aiInlineAnswer = aiInlineAnswer,
         )
     }
 
     private fun limitForScope(scope: SearchScope, explicit: Boolean): Int =
-        if (explicit) 20 else when (scope) {
-            SearchScope.APPS -> 12
-            SearchScope.SMART_HOME, SearchScope.MEDIA, SearchScope.MUSIC -> 8
-            SearchScope.SCRUM, SearchScope.HERMES, SearchScope.INTEGRATIONS -> 6
-            SearchScope.SETTINGS -> 6
-            SearchScope.FINANCE, SearchScope.PAPERLESS, SearchScope.STORE -> 6
-            else -> 5
+        if (explicit) config.explicitSectionCap else when (scope) {
+            SearchScope.APPS -> config.appsSectionCap
+            else -> config.defaultSectionCap
         }
 
     private fun sectionBaseWeight(scope: SearchScope): Double = when (scope) {
@@ -185,6 +286,7 @@ class UniversalSearchEngine(
         SearchScope.MEDIA -> 7.5
         SearchScope.MUSIC -> 7.0
         SearchScope.FINANCE, SearchScope.PAPERLESS -> 7.0
+        SearchScope.FILES -> 6.5
         SearchScope.PEOPLE -> 5.0
         SearchScope.STORE -> 4.0
         SearchScope.GOOGLE -> 2.0
@@ -203,6 +305,7 @@ class UniversalSearchEngine(
         SearchScope.MUSIC -> if (german) "Musik Hub" else "Music Hub"
         SearchScope.MEDIA -> if (german) "Medien & Jellyfin" else "Media & Jellyfin"
         SearchScope.STORE -> if (german) "Play Store & Aurora" else "Play Store & Aurora"
+        SearchScope.FILES -> if (german) "Dateien & Downloads" else "Files & Downloads"
         SearchScope.SYSTEM -> if (german) "System & Schnellaktionen" else "System & Quick Actions"
         SearchScope.PEOPLE -> if (german) "Kontakte & Shortcuts" else "People & Shortcuts"
         SearchScope.GOOGLE -> "Google"
@@ -213,5 +316,15 @@ class UniversalSearchEngine(
     companion object {
         const val TOP_HIT_THRESHOLD = 116.0
         const val EXPLICIT_TOP_HIT_THRESHOLD = 80.0
+        private val HERO_KINDS = setOf(
+            SearchResultKind.CALCULATOR_CONVERTER,
+            SearchResultKind.INSTANT_ANSWER,
+            SearchResultKind.DIRECT_URL,
+        )
+        private val ALWAYS_VISIBLE_KINDS = setOf(
+            SearchResultKind.CALCULATOR_CONVERTER,
+            SearchResultKind.INSTANT_ANSWER,
+            SearchResultKind.DIRECT_URL,
+        )
     }
 }

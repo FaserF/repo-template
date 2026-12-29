@@ -24,6 +24,7 @@ enum class SearchScope(
     MUSIC("music", listOf("/m", "/mus", "/song", "/spotify"), "Music", "Musik", "music"),
     MEDIA("media", listOf("/med", "/vid", "/jf", "/seerr", "/tv"), "Media", "Medien", "media"),
     STORE("store", listOf("/play", "/store", "/apk"), "Store", "Store", "store"),
+    FILES("files", listOf("/file", "/files", "/datei", "/dl"), "Files", "Dateien", "document"),
     SYSTEM("system", listOf("/sys", "/cmd", "/os"), "System", "System", "system"),
     PEOPLE("people", listOf("/c", "/tel", "/call"), "People", "Kontakte", "person"),
     GOOGLE("google", listOf("/g", "/web", "/search"), "Google", "Google", "google"),
@@ -58,6 +59,12 @@ enum class SearchResultKind {
     GOOGLE_SUGGESTION,
     PLUGIN_HIT,
     AI_ANSWER,
+    LOCAL_FILE,
+    CALENDAR_EVENT,
+    INSTANT_ANSWER,
+    IN_APP_SEARCH,
+    DIRECT_URL,
+    SYSTEM_SETTING,
 }
 
 data class UniversalSearchEngineConfig(
@@ -66,6 +73,18 @@ data class UniversalSearchEngineConfig(
     val explicitExternalMinQueryLength: Int = 2,
     val explicitExternalDebounceMs: Long = 200L,
     val asyncTimeoutMs: Long = 2_400L,
+    val appOnlyMaxQueryLength: Int = 2,
+    val maxVisibleSections: Int = 4,
+    val defaultSectionCap: Int = 4,
+    val appsSectionCap: Int = 8,
+    val explicitSectionCap: Int = 20,
+    val relativeScoreCutoffRatio: Double = 0.52,
+    val relativeScoreCutoffAnchor: Double = 85.0,
+    val minAbsoluteScoreFloor: Double = 24.0,
+    val zeroQueryMaxApps: Int = 6,
+    val zeroQueryMaxRecents: Int = 5,
+    val topHitThreshold: Double = 116.0,
+    val explicitTopHitThreshold: Double = 80.0,
 )
 
 data class SearchSecondaryAction(
@@ -125,6 +144,8 @@ data class SearchSectionGroup(
     val title: String,
     val items: List<UniversalSearchItem>,
     val sectionScore: Double,
+    val totalAvailableCount: Int = items.size,
+    val overflowItems: List<UniversalSearchItem> = emptyList(),
 )
 
 data class ParsedSearchQuery(
@@ -140,6 +161,10 @@ data class UniversalSearchState(
     val parsed: ParsedSearchQuery = ParsedSearchQuery("", "", SearchScope.ALL, false, false),
     val topHit: UniversalSearchItem? = null,
     val sections: List<SearchSectionGroup> = emptyList(),
+    val hiddenSections: List<SearchSectionGroup> = emptyList(),
+    val zeroQueryApps: List<UniversalSearchItem> = emptyList(),
+    val recentQueries: List<String> = emptyList(),
+    val isAppOnlyMode: Boolean = false,
     val isLoadingLive: Boolean = false,
     val aiInlineAnswer: String? = null,
     val isAiAnswering: Boolean = false,

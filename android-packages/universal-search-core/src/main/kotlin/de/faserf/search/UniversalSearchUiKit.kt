@@ -66,6 +66,7 @@ fun SearchScopeChipRail(
         SearchScope.SETTINGS,
         SearchScope.FINANCE,
         SearchScope.PAPERLESS,
+        SearchScope.FILES,
         SearchScope.STORE,
         SearchScope.SYSTEM,
         SearchScope.AI,

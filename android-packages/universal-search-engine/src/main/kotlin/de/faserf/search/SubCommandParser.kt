@@ -88,11 +88,12 @@ object SubCommandParser {
         )
     }
 
-    fun matchingHints(raw: String): List<SearchCommandHint> {
+    fun matchingHints(raw: String, extraHints: List<SearchCommandHint> = emptyList()): List<SearchCommandHint> {
+        val all = if (extraHints.isEmpty()) commandHints else (commandHints + extraHints).distinctBy { it.command.lowercase(Locale.ROOT) }
         val t = raw.trim().lowercase(Locale.ROOT)
-        if (!t.startsWith("/")) return commandHints
-        if (t == "/") return commandHints
-        return commandHints.filter { hint ->
+        if (!t.startsWith("/")) return all
+        if (t == "/") return all
+        return all.filter { hint ->
             hint.command.startsWith(t) || hint.scope.commandAliases.any { it.startsWith(t) }
         }
     }

@@ -1,0 +1,31 @@
+{
+  "name": "@faserf/universal-search",
+  "version": "12.7.0",
+  "type": "module",
+  "description": "Centralized Pixel-grade Universal Search engine, personalizer, instant answers, and intent router matching FaserF contracts/universal-search-v1.json.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/FaserF/repo-template.git",
+    "directory": "frontend-template/universal-search"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "package.json"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  }
+}

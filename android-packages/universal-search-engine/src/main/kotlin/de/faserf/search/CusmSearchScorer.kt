@@ -218,6 +218,19 @@ object CusmSearchScorer {
         "weather" to listOf("wetter", "forecast"),
     )
 
+    private val extraSynonyms = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+
+    /** Register runtime synonyms contributed by SearchPluginRegistry extensions. */
+    fun registerSynonyms(map: Map<String, List<String>>) {
+        map.forEach { (k, vals) ->
+            val key = k.trim().lowercase(Locale.ROOT)
+            if (key.isEmpty()) return@forEach
+            val cleaned = vals.map { it.trim().lowercase(Locale.ROOT) }.filter { it.isNotEmpty() }
+            if (cleaned.isEmpty()) return@forEach
+            extraSynonyms.merge(key, cleaned) { old, added -> (old + added).distinct() }
+        }
+    }
+
     fun isSmartModeActive(totalInteractions: Int): Boolean =
         totalInteractions >= LEARNING_THRESHOLD
 
@@ -227,6 +240,7 @@ object CusmSearchScorer {
         return buildList {
             add(norm)
             SYNONYMS[norm]?.let(::addAll)
+            extraSynonyms[norm]?.let(::addAll)
         }.distinct()
     }
 

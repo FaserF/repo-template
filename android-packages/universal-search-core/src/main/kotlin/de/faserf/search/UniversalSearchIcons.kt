@@ -9,6 +9,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Blinds
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.CleaningServices
@@ -18,6 +19,7 @@ import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Mail
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.MeetingRoom
 import androidx.compose.material.icons.rounded.MenuBook
@@ -82,6 +84,8 @@ internal object UniversalSearchIcons {
         "sms", "chat" -> Icons.Rounded.Chat
         "shortcut" -> Icons.Rounded.Shortcut
         "map", "maps" -> Icons.Rounded.Map
+        "mail", "gmail" -> Icons.Rounded.Mail
+        "calendar" -> Icons.Rounded.CalendarMonth
         "translate" -> Icons.Rounded.Translate
         "ai", "gemini", "sparkles" -> Icons.Rounded.AutoAwesome
         "open" -> Icons.Rounded.OpenInNew
@@ -106,6 +110,12 @@ internal object UniversalSearchIcons {
             SearchResultKind.CALCULATOR_CONVERTER -> Icons.Rounded.Calculate
             SearchResultKind.CONTACT -> Icons.Rounded.Person
             SearchResultKind.APP_SHORTCUT -> Icons.Rounded.Shortcut
+            SearchResultKind.LOCAL_FILE -> Icons.Rounded.Description
+            SearchResultKind.CALENDAR_EVENT -> Icons.Rounded.CalendarMonth
+            SearchResultKind.INSTANT_ANSWER -> Icons.Rounded.AutoAwesome
+            SearchResultKind.DIRECT_URL -> Icons.Rounded.OpenInNew
+            SearchResultKind.SYSTEM_SETTING -> Icons.Rounded.Settings
+            SearchResultKind.IN_APP_SEARCH -> Icons.Rounded.Search
             SearchResultKind.AI_ANSWER -> Icons.Rounded.AutoAwesome
             else -> Icons.Rounded.Search
         }

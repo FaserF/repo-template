@@ -3,6 +3,7 @@ package de.faserf.search
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Calendar
 import java.util.Locale
 import kotlin.math.exp
 
@@ -19,6 +20,18 @@ enum class SearchTimeBucket {
     }
 }
 
+enum class SearchDayType {
+    WEEKDAY, WEEKEND;
+
+    companion object {
+        fun fromWeekendFlag(isWeekend: Boolean): SearchDayType = if (isWeekend) WEEKEND else WEEKDAY
+        fun current(): SearchDayType {
+            val dow = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
+            return fromWeekendFlag(dow == Calendar.SATURDAY || dow == Calendar.SUNDAY)
+        }
+    }
+}
+
 data class SearchUsageRecord(
     val itemId: String,
     val scopeId: String,
@@ -27,6 +40,9 @@ data class SearchUsageRecord(
     val queryPrefixCounts: Map<String, Int> = emptyMap(),
     val timeBuckets: Map<String, Int> = emptyMap(),
     val contextBuckets: Map<String, Int> = emptyMap(),
+    val exactQueryCounts: Map<String, Int> = emptyMap(),
+    val skipCounts: Map<String, Int> = emptyMap(),
+    val dayTypeBuckets: Map<String, Int> = emptyMap(),
     val queryVector: FloatArray? = null,
 )
 
@@ -38,13 +54,21 @@ interface SearchPersonalizationSync {
         hourOfDay: Int,
         contextMode: UserContextMode = UserContextMode.HOME,
     )
+    fun pushSkipSignalAsync(
+        skippedItemId: String,
+        rawQuery: String,
+        hourOfDay: Int,
+        contextMode: UserContextMode = UserContextMode.HOME,
+    ) {}
     suspend fun pullProfileJson(): String?
 }
 
 /**
  * Adaptive personalization engine tracking:
+ * - Exact query-to-item shortcut learning (e.g. "yt" -> promotes YouTube directly to Top Hit)
  * - Exact query-prefix -> chosen item habit memory
- * - Time-of-day affinity (Smart Home & Media in evening, Scrum/Finance/Docs in morning/day)
+ * - Negative skip/demotion feedback (repeatedly skipping Top Hit demotes it for that query)
+ * - Time-of-day + weekday/weekend affinity + passive UserContextMode
  * - Global frequency with exponential recency decay & Cusm LEARNING_THRESHOLD blend
  * - Zero-latency on-device item + query vector semantic similarity
  * - CRDT bidirectional merge with central Hermes Hub PG18 pgvector profile
@@ -53,6 +77,10 @@ class UniversalSearchPersonalizer(
     private val clockMs: () -> Long = { System.currentTimeMillis() },
     private val onPersist: ((String) -> Unit)? = null,
     var syncAdapter: SearchPersonalizationSync? = null,
+    private val isWeekendProvider: () -> Boolean = {
+        val dow = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
+        dow == Calendar.SATURDAY || dow == Calendar.SUNDAY
+    },
 ) {
     private val lock = Any()
     private val records = LinkedHashMap<String, SearchUsageRecord>()
@@ -68,7 +96,9 @@ class UniversalSearchPersonalizer(
     ) {
         val now = clockMs()
         val prefix = normalizePrefix(rawQuery)
+        val fullQuery = normalizeExactQuery(rawQuery)
         val bucket = SearchTimeBucket.fromHour(hourOfDay).name
+        val dayType = SearchDayType.fromWeekendFlag(isWeekendProvider()).name
         val ctxKey = contextMode.id
         val serialized = synchronized(lock) {
             val prev = records[item.id] ?: SearchUsageRecord(item.id, item.scope.id, 0, now)
@@ -76,8 +106,16 @@ class UniversalSearchPersonalizer(
             if (prefix.length >= 2) {
                 nextPrefixes[prefix] = (nextPrefixes[prefix] ?: 0) + 1
             }
+            val nextExact = prev.exactQueryCounts.toMutableMap()
+            val nextSkips = prev.skipCounts.toMutableMap()
+            if (fullQuery.length >= 2) {
+                nextExact[fullQuery] = (nextExact[fullQuery] ?: 0) + 1
+                nextSkips.remove(fullQuery)
+            }
             val nextBuckets = prev.timeBuckets.toMutableMap()
             nextBuckets[bucket] = (nextBuckets[bucket] ?: 0) + 1
+            val nextDayTypes = prev.dayTypeBuckets.toMutableMap()
+            nextDayTypes[dayType] = (nextDayTypes[dayType] ?: 0) + 1
             val nextContexts = prev.contextBuckets.toMutableMap()
             nextContexts[ctxKey] = (nextContexts[ctxKey] ?: 0) + 1
             val qVec = if (prefix.length >= 2) SearchVectorRanker.embed(rawQuery) else null
@@ -88,6 +126,9 @@ class UniversalSearchPersonalizer(
                 queryPrefixCounts = nextPrefixes,
                 timeBuckets = nextBuckets,
                 contextBuckets = nextContexts,
+                exactQueryCounts = nextExact,
+                skipCounts = nextSkips,
+                dayTypeBuckets = nextDayTypes,
                 queryVector = if (qVec != null) SearchVectorRanker.updateCentroid(prev.queryVector, qVec) else prev.queryVector,
             )
             trimRecordsLocked()
@@ -101,6 +142,30 @@ class UniversalSearchPersonalizer(
         }
         onPersist?.invoke(serialized)
         syncAdapter?.pushSignalAsync(item, rawQuery, hourOfDay, contextMode)
+    }
+
+    /** Negative feedback: demote [skippedItemId] for [rawQuery] when user chose [chosenItemId] instead. */
+    fun recordImpressionSkip(
+        skippedItemId: String,
+        chosenItemId: String,
+        rawQuery: String,
+        hourOfDay: Int = 12,
+        contextMode: UserContextMode = UserContextMode.HOME,
+    ) {
+        if (skippedItemId.isBlank() || skippedItemId == chosenItemId) return
+        val fullQuery = normalizeExactQuery(rawQuery)
+        if (fullQuery.length < 2) return
+        val now = clockMs()
+        val serialized = synchronized(lock) {
+            val prev = records[skippedItemId] ?: SearchUsageRecord(skippedItemId, "", 0, now)
+            val nextSkips = prev.skipCounts.toMutableMap()
+            nextSkips[fullQuery] = ((nextSkips[fullQuery] ?: 0) + 1).coerceAtMost(10)
+            records[skippedItemId] = prev.copy(skipCounts = nextSkips, lastUsedMs = maxOf(prev.lastUsedMs, now))
+            trimRecordsLocked()
+            exportJsonLocked()
+        }
+        onPersist?.invoke(serialized)
+        syncAdapter?.pushSkipSignalAsync(skippedItemId, rawQuery, hourOfDay, contextMode)
     }
 
     suspend fun syncFromRemote(): Boolean {
@@ -119,7 +184,7 @@ class UniversalSearchPersonalizer(
         onPersist?.invoke(serialized)
     }
 
-    /** Returns an adaptive boost in `0.0..60.0` for [item] given [query], [hourOfDay] & [contextMode]. */
+    /** Returns an adaptive boost in `-30.0..60.0` for [item] given [query], [hourOfDay] & [contextMode]. */
     fun boostFor(
         item: UniversalSearchItem,
         query: String,
@@ -128,7 +193,9 @@ class UniversalSearchPersonalizer(
     ): Double {
         val now = clockMs()
         val prefix = normalizePrefix(query)
+        val fullQuery = normalizeExactQuery(query)
         val bucket = SearchTimeBucket.fromHour(hourOfDay)
+        val dayType = SearchDayType.fromWeekendFlag(isWeekendProvider()).name
         val (rec, totalCount) = synchronized(lock) {
             records[item.id] to records.values.sumOf { it.count }
         }
@@ -140,12 +207,23 @@ class UniversalSearchPersonalizer(
             )
             if (itemSim > 0.25) boost += (itemSim * 12.0)
         }
-        if (rec == null) return boost.coerceIn(0.0, 60.0)
+        if (rec == null) return boost.coerceIn(MIN_BOOST, MAX_BOOST)
 
         val ageDays = ((now - rec.lastUsedMs).coerceAtLeast(0L)) / 86_400_000.0
-        val decay = exp(-ageDays / 14.0)
+        val decay = exp(-ageDays / DECAY_HALF_LIFE_DAYS)
         val ramp = if (CusmSearchScorer.isSmartModeActive(totalCount)) 1.0 else (0.55 + 0.45 * (totalCount.toDouble() / CusmSearchScorer.LEARNING_THRESHOLD))
         boost += (rec.count * 2.5).coerceAtMost(14.0) * decay * ramp
+
+        if (fullQuery.length >= 2) {
+            val exactCount = rec.exactQueryCounts[fullQuery] ?: 0
+            if (exactCount >= SHORTCUT_MIN_COUNT) {
+                boost += SHORTCUT_EXACT_BOOST * decay
+            }
+            val skipCount = rec.skipCounts[fullQuery] ?: 0
+            if (skipCount > 0) {
+                boost -= (skipCount * SKIP_DEMOTION_PER_SKIP).coerceAtMost(MAX_SKIP_DEMOTION) * decay
+            }
+        }
 
         if (prefix.length >= 2) {
             val direct = rec.queryPrefixCounts[prefix] ?: 0
@@ -164,9 +242,38 @@ class UniversalSearchPersonalizer(
         }
         val bucketCount = rec.timeBuckets[bucket.name] ?: 0
         boost += (bucketCount * 1.8).coerceAtMost(6.0) * ramp
+        val dayCount = rec.dayTypeBuckets[dayType] ?: 0
+        val otherDayKey = if (dayType == SearchDayType.WEEKEND.name) SearchDayType.WEEKDAY.name else SearchDayType.WEEKEND.name
+        val otherDayCount = rec.dayTypeBuckets[otherDayKey] ?: 0
+        if (dayCount > otherDayCount && dayCount > 0) {
+            boost += ((dayCount - otherDayCount) * 2.0).coerceAtMost(WEEKDAY_WEEKEND_BONUS) * decay
+        }
         val ctxCount = rec.contextBuckets[contextMode.id] ?: 0
         boost += (ctxCount * 3.5).coerceAtMost(14.0) * decay
-        return boost.coerceIn(0.0, 60.0)
+        return boost.coerceIn(MIN_BOOST, MAX_BOOST)
+    }
+
+    /** Zero-query prediction score for personalized app/shortcut start screen. */
+    fun zeroQueryScore(
+        itemId: String,
+        scope: SearchScope,
+        hourOfDay: Int = 12,
+        isWeekend: Boolean = isWeekendProvider(),
+        contextMode: UserContextMode = UserContextMode.HOME,
+    ): Double {
+        val now = clockMs()
+        val bucket = SearchTimeBucket.fromHour(hourOfDay)
+        val dayType = SearchDayType.fromWeekendFlag(isWeekend).name
+        val rec = synchronized(lock) { records[itemId] }
+        var score = timePrior(scope, bucket) + UserContextClassifier.scopePrior(scope, contextMode) * 0.5
+        if (rec == null) return score
+        val ageDays = ((now - rec.lastUsedMs).coerceAtLeast(0L)) / 86_400_000.0
+        val decay = exp(-ageDays / DECAY_HALF_LIFE_DAYS)
+        score += (rec.count * 4.0).coerceAtMost(40.0) * decay
+        score += ((rec.timeBuckets[bucket.name] ?: 0) * 3.0).coerceAtMost(18.0) * decay
+        score += ((rec.dayTypeBuckets[dayType] ?: 0) * 2.0).coerceAtMost(10.0) * decay
+        score += ((rec.contextBuckets[contextMode.id] ?: 0) * 3.5).coerceAtMost(16.0) * decay
+        return score
     }
 
     fun sectionAffinity(
@@ -220,6 +327,12 @@ class UniversalSearchPersonalizer(
                         remote.timeBuckets.forEach { (k, v) -> mergedBuckets[k] = maxOf(mergedBuckets[k] ?: 0, v) }
                         val mergedContexts = LinkedHashMap(local.contextBuckets)
                         remote.contextBuckets.forEach { (k, v) -> mergedContexts[k] = maxOf(mergedContexts[k] ?: 0, v) }
+                        val mergedExact = LinkedHashMap(local.exactQueryCounts)
+                        remote.exactQueryCounts.forEach { (k, v) -> mergedExact[k] = maxOf(mergedExact[k] ?: 0, v) }
+                        val mergedSkips = LinkedHashMap(local.skipCounts)
+                        remote.skipCounts.forEach { (k, v) -> mergedSkips[k] = maxOf(mergedSkips[k] ?: 0, v) }
+                        val mergedDayTypes = LinkedHashMap(local.dayTypeBuckets)
+                        remote.dayTypeBuckets.forEach { (k, v) -> mergedDayTypes[k] = maxOf(mergedDayTypes[k] ?: 0, v) }
                         val mergedVec = when {
                             remote.queryVector == null -> local.queryVector
                             local.queryVector == null -> remote.queryVector
@@ -232,6 +345,9 @@ class UniversalSearchPersonalizer(
                             queryPrefixCounts = mergedPrefixes,
                             timeBuckets = mergedBuckets,
                             contextBuckets = mergedContexts,
+                            exactQueryCounts = mergedExact,
+                            skipCounts = mergedSkips,
+                            dayTypeBuckets = mergedDayTypes,
                             queryVector = mergedVec,
                         )
                     }
@@ -265,6 +381,9 @@ class UniversalSearchPersonalizer(
                 queryPrefixCounts = jsonToIntMap(o.optJSONObject("q")),
                 timeBuckets = jsonToIntMap(o.optJSONObject("b")),
                 contextBuckets = jsonToIntMap(o.optJSONObject("ctx")),
+                exactQueryCounts = jsonToIntMap(o.optJSONObject("eq")),
+                skipCounts = jsonToIntMap(o.optJSONObject("sk")),
+                dayTypeBuckets = jsonToIntMap(o.optJSONObject("dw")),
                 queryVector = jsonToFloatArray(o.optJSONArray("v")),
             )
         }
@@ -290,6 +409,9 @@ class UniversalSearchPersonalizer(
     private fun normalizePrefix(raw: String): String =
         raw.trim().lowercase(Locale.ROOT).take(12)
 
+    private fun normalizeExactQuery(raw: String): String =
+        raw.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ").take(48)
+
     private fun trimRecordsLocked() {
         if (records.size <= MAX_RECORDS) return
         val dropCount = records.size - MAX_RECORDS
@@ -310,6 +432,9 @@ class UniversalSearchPersonalizer(
                 .put("q", JSONObject(r.queryPrefixCounts))
                 .put("b", JSONObject(r.timeBuckets))
                 .put("ctx", JSONObject(r.contextBuckets))
+                .put("eq", JSONObject(r.exactQueryCounts))
+                .put("sk", JSONObject(r.skipCounts))
+                .put("dw", JSONObject(r.dayTypeBuckets))
             if (r.queryVector != null) {
                 obj.put("v", JSONArray(SearchVectorRanker.toCompactList(r.queryVector)))
             }
@@ -337,7 +462,15 @@ class UniversalSearchPersonalizer(
     }
 
     companion object {
-        private const val MAX_RECORDS = 180
-        private const val MAX_RECENT_QUERIES = 10
+        private const val MAX_RECORDS = 240
+        private const val MAX_RECENT_QUERIES = 12
+        private const val DECAY_HALF_LIFE_DAYS = 14.0
+        private const val MIN_BOOST = -30.0
+        private const val MAX_BOOST = 60.0
+        private const val SHORTCUT_EXACT_BOOST = 38.0
+        private const val SHORTCUT_MIN_COUNT = 2
+        private const val SKIP_DEMOTION_PER_SKIP = 7.5
+        private const val MAX_SKIP_DEMOTION = 30.0
+        private const val WEEKDAY_WEEKEND_BONUS = 6.0
     }
 }

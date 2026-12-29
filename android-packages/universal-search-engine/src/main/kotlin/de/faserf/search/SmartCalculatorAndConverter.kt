@@ -3,6 +3,9 @@ package de.faserf.search
 
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.pow
 
@@ -33,9 +36,92 @@ object SmartCalculatorAndConverter {
 
     private val fmt = DecimalFormat("#,##0.####", DecimalFormatSymbols(Locale.GERMANY))
 
+    private val directUrlPattern = Regex(
+        """^(?:https?://\S+|localhost:\d{2,5}(?:/\S*)?|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|de|org|net|io|dev|app|ai|eu|co|uk|ch|at|gov|edu|tv|me)(?:/\S*)?)$""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private val worldClockPattern = Regex(
+        """^(?:time|clock|zeit|uhrzeit)\s+(?:in|im)\s+(.+)$""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private val cityTimezones = mapOf(
+        "berlin" to "Europe/Berlin",
+        "munich" to "Europe/Berlin",
+        "münchen" to "Europe/Berlin",
+        "hamburg" to "Europe/Berlin",
+        "vienna" to "Europe/Vienna",
+        "wien" to "Europe/Vienna",
+        "zurich" to "Europe/Zurich",
+        "zürich" to "Europe/Zurich",
+        "london" to "Europe/London",
+        "paris" to "Europe/Paris",
+        "madrid" to "Europe/Madrid",
+        "rome" to "Europe/Rome",
+        "rom" to "Europe/Rome",
+        "amsterdam" to "Europe/Amsterdam",
+        "new york" to "America/New_York",
+        "nyc" to "America/New_York",
+        "los angeles" to "America/Los_Angeles",
+        "la" to "America/Los_Angeles",
+        "san francisco" to "America/Los_Angeles",
+        "chicago" to "America/Chicago",
+        "toronto" to "America/Toronto",
+        "tokyo" to "Asia/Tokyo",
+        "tokio" to "Asia/Tokyo",
+        "seoul" to "Asia/Seoul",
+        "singapore" to "Asia/Singapore",
+        "dubai" to "Asia/Dubai",
+        "sydney" to "Australia/Sydney",
+        "utc" to "UTC",
+    )
+
+    /** Fast check allowing math expressions (e.g. `2+2`) to bypass short-query app-only gating. */
+    fun looksLikeMathExpression(rawQuery: String): Boolean {
+        val q = rawQuery.trim().replace(',', '.').replace('×', '*').replace('÷', '/')
+        if (q.length < 2) return false
+        if (unitPattern.matches(q)) return true
+        return q.any { it.isDigit() } &&
+            q.any { it in "+-*/%^" } &&
+            q.all { it.isDigit() || it in "+-*/%^(). " }
+    }
+
+    /** Detects a direct URL (`https://...`, `localhost:8080`, `github.com`) and returns a normalized URL. */
+    fun parseDirectUrl(rawQuery: String): String? {
+        val q = rawQuery.trim()
+        if (q.length < 4 || q.contains(' ')) return null
+        if (!directUrlPattern.matches(q)) return null
+        return if (q.startsWith("http://", ignoreCase = true) || q.startsWith("https://", ignoreCase = true)) {
+            q
+        } else if (q.startsWith("localhost:", ignoreCase = true)) {
+            "http://$q"
+        } else {
+            "https://$q"
+        }
+    }
+
+    /** Offline world-clock answer for `time in <city>` / `zeit in <city>`. */
+    fun evaluateWorldClock(rawQuery: String, german: Boolean = true): QuickCalcResult? {
+        val match = worldClockPattern.matchEntire(rawQuery.trim()) ?: return null
+        val cityRaw = match.groupValues[1].trim().lowercase(Locale.ROOT)
+        val zoneIdStr = cityTimezones[cityRaw]
+            ?: ZoneId.getAvailableZoneIds().firstOrNull { it.lowercase(Locale.ROOT).endsWith("/${cityRaw.replace(' ', '_')}") }
+            ?: return null
+        val zone = runCatching { ZoneId.of(zoneIdStr) }.getOrNull() ?: return null
+        val now = ZonedDateTime.now(zone)
+        val timeFmt = DateTimeFormatter.ofPattern("HH:mm", if (german) Locale.GERMANY else Locale.US)
+        val dateFmt = DateTimeFormatter.ofPattern("EEE, dd.MM.", if (german) Locale.GERMANY else Locale.US)
+        val timeStr = now.format(timeFmt)
+        val cityLabel = cityRaw.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }
+        val subtitle = "$cityLabel · ${now.format(dateFmt)} · $zoneIdStr"
+        return QuickCalcResult(rawQuery.trim(), timeStr, timeStr, subtitle)
+    }
+
     fun evaluate(rawQuery: String): QuickCalcResult? {
         val q = rawQuery.trim()
         if (q.length < 2) return null
+        evaluateWorldClock(q)?.let { return it }
         convertUnits(q)?.let { return it }
         val normalized = q.replace(',', '.').replace('×', '*').replace('÷', '/')
         if (!normalized.any { it in "+-*/%^" }) return null

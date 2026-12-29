@@ -1,0 +1,153 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "faserf.universal-search.v1",
+  "description": "Cross-platform single source of truth for Pixel-grade Universal Search thresholds, ranking, personalization, instant answers, and in-app deep search targets.",
+  "shortQuery": {
+    "appOnlyMaxLength": 2,
+    "fullLocalMinLength": 3,
+    "externalMinLength": 4,
+    "explicitExternalMinLength": 2,
+    "externalDebounceMs": 280,
+    "explicitDebounceMs": 200,
+    "asyncTimeoutMs": 2400,
+    "allowMathOnShortQuery": true,
+    "allowExplicitSlashOnShortQuery": true
+  },
+  "ranking": {
+    "topHitThreshold": 116.0,
+    "explicitTopHitThreshold": 80.0,
+    "relativeScoreCutoffRatio": 0.52,
+    "relativeScoreCutoffAnchor": 85.0,
+    "minAbsoluteScoreFloor": 24.0,
+    "maxVisibleSections": 4,
+    "defaultSectionCap": 4,
+    "appsSectionCap": 8,
+    "explicitSectionCap": 20
+  },
+  "personalization": {
+    "decayHalfLifeDays": 14.0,
+    "minBoost": -30.0,
+    "maxBoost": 60.0,
+    "shortcutExactBoost": 38.0,
+    "shortcutMinCount": 2,
+    "skipDemotionPerSkip": 7.5,
+    "maxSkipDemotion": 30.0,
+    "weekdayWeekendBonus": 6.0,
+    "zeroQueryMaxApps": 6,
+    "zeroQueryMaxRecents": 5,
+    "maxStoredRecords": 240,
+    "maxRecentQueries": 12
+  },
+  "instantAnswers": {
+    "cacheTtlMs": 900000,
+    "httpTimeoutMs": 1800,
+    "providers": [
+      "open-meteo",
+      "frankfurter",
+      "dictionaryapi",
+      "google-suggest"
+    ]
+  },
+  "inAppDeepSearch": [
+    {
+      "id": "youtube",
+      "labelEn": "YouTube",
+      "labelDe": "YouTube",
+      "androidPackage": "com.google.android.youtube",
+      "urlTemplate": "https://www.youtube.com/results?search_query={query}",
+      "iconKey": "media"
+    },
+    {
+      "id": "maps",
+      "labelEn": "Google Maps",
+      "labelDe": "Google Maps",
+      "androidPackage": "com.google.android.apps.maps",
+      "urlTemplate": "https://www.google.com/maps/search/{query}",
+      "iconKey": "map"
+    },
+    {
+      "id": "spotify",
+      "labelEn": "Spotify",
+      "labelDe": "Spotify",
+      "androidPackage": "com.spotify.music",
+      "urlTemplate": "https://open.spotify.com/search/{query}",
+      "iconKey": "music"
+    },
+    {
+      "id": "play_store",
+      "labelEn": "Play Store",
+      "labelDe": "Play Store",
+      "androidPackage": "com.android.vending",
+      "urlTemplate": "https://play.google.com/store/search?q={query}&c=apps",
+      "iconKey": "store"
+    },
+    {
+      "id": "chrome",
+      "labelEn": "Chrome",
+      "labelDe": "Chrome",
+      "androidPackage": "com.android.chrome",
+      "urlTemplate": "https://www.google.com/search?q={query}",
+      "iconKey": "google"
+    },
+    {
+      "id": "whatsapp",
+      "labelEn": "WhatsApp",
+      "labelDe": "WhatsApp",
+      "androidPackage": "com.whatsapp",
+      "urlTemplate": "https://wa.me/?text={query}",
+      "iconKey": "chat"
+    },
+    {
+      "id": "contacts",
+      "labelEn": "Contacts",
+      "labelDe": "Kontakte",
+      "androidPackage": "com.google.android.contacts",
+      "urlTemplate": "https://contacts.google.com/search/{query}",
+      "iconKey": "person"
+    },
+    {
+      "id": "gmail",
+      "labelEn": "Gmail",
+      "labelDe": "Gmail",
+      "androidPackage": "com.google.android.gm",
+      "urlTemplate": "https://mail.google.com/mail/u/0/#search/{query}",
+      "iconKey": "mail"
+    },
+    {
+      "id": "calendar",
+      "labelEn": "Calendar",
+      "labelDe": "Kalender",
+      "androidPackage": "com.google.android.calendar",
+      "urlTemplate": "https://calendar.google.com/calendar/u/0/r/search?q={query}",
+      "iconKey": "calendar"
+    }
+  ],
+  "pluginExtension": {
+    "facet": "search_provider",
+    "corePluginSlug": "universal-search",
+    "sourcePluginPrefix": "search-source-",
+    "actions": [
+      "search.query",
+      "search.reindex",
+      "search.register_provider",
+      "search.toggle_provider",
+      "search.clear_history"
+    ],
+    "events": [
+      "cevlon.search_indexed",
+      "cevlon.search_provider_registered"
+    ],
+    "manifestFields": {
+      "pluginSlug": "Plugin slug matching config.yaml slug",
+      "displayName": "Human-readable provider name shown in settings",
+      "enabledByDefault": "Boolean default toggle state",
+      "scopes": "List of SearchScope ids contributed by this plugin",
+      "commands": "List of custom slash command definitions ({command, scope, labelEn, labelDe})",
+      "deepSearchTargets": "List of In-App Deep Search chip definitions ({id, labelEn, labelDe, urlTemplate, iconKey})",
+      "synonyms": "Map of token -> synonym list merged into bilingual fuzzy scorer",
+      "supportsInstantAnswers": "Boolean indicating plugin provides instant answer hero cards",
+      "priority": "Integer 0..100 ordering weight",
+      "queryAction": "Optional plugin action name invoked for live queries"
+    }
+  }
+}
