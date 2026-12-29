@@ -303,6 +303,14 @@ class BuildQueueManager:
                 "-v", f"{HOST_ANDROID_SDK}:/opt/android-sdk",
                 "-v", f"{HOST_GRADLE_CACHE}:/opt/gradle-cache",
             ])
+            sibling_rt = Path(CONTAINER_GITHUB_PREFIX) / "repo-template"
+            if (sibling_rt / "android-packages" / "settings.gradle.kts").is_file():
+                host_rt = f"{HOST_GITHUB_DIR}/repo-template"
+                cmd.extend([
+                    "-v", f"{host_rt}:/repo-template",
+                    "-e", "REPO_TEMPLATE_PACKAGES_DIR=/repo-template/android-packages",
+                    "-e", "REPO_TEMPLATE_DESKTOP_PACKAGES_DIR=/repo-template/desktop-packages",
+                ])
         elif job.runner_type == "jellyfin":
             cmd.extend(["-v", f"{HOST_NUGET_CACHE}:/opt/nuget-cache"])
         for k, v in job.env.items():
