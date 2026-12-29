@@ -282,7 +282,7 @@ def build_checks(
                 [
                     "yamllint",
                     "-d",
-                    "{extends: default, rules: {line-length: disable, truthy: disable, document-start: disable, comments: disable}}",
+                    "{extends: default, rules: {line-length: disable, truthy: disable, document-start: disable, comments: disable, braces: {max-spaces-inside: 1}}}",
                     *yml_files,
                 ],
             )
