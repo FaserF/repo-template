@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.cast.receivers
 
-import com.sun.net.httpserver.HttpExchange
-import com.sun.net.httpserver.HttpServer
 import java.io.Closeable
 import java.net.DatagramPacket
 import java.net.Inet4Address
@@ -34,15 +32,14 @@ class DlnaDmrReceiver(
         Thread(r, "dlna-dmr-rx").apply { isDaemon = true }
     }
 
-    @Volatile private var httpServer: HttpServer? = null
+    @Volatile private var httpServer: MiniHttpServer? = null
     @Volatile private var ssdpSocket: MulticastSocket? = null
     @Volatile var boundPort: Int = 0
         private set
 
     fun start() {
         if (!running.compareAndSet(false, true)) return
-        val srv = HttpServer.create(InetSocketAddress(InetAddress.getByName("0.0.0.0"), httpPort), 0)
-        srv.executor = executor
+        val srv = MiniHttpServer(httpPort, executor)
         srv.createContext("/dmr/description.xml") { ex -> respondXml(ex, buildDeviceXml(deviceName, udn)) }
         srv.createContext("/dmr/avtransport.xml") { ex -> respondXml(ex, AV_TRANSPORT_SCPD) }
         srv.createContext("/dmr/rendering.xml") { ex -> respondXml(ex, RENDERING_SCPD) }
@@ -50,21 +47,21 @@ class DlnaDmrReceiver(
         srv.createContext("/dmr/control/rendering") { ex -> handleSoap(ex, isRendering = true) }
         srv.start()
         httpServer = srv
-        boundPort = srv.address.port
+        boundPort = srv.localPort
         if (enableSsdp) executor.execute(::runSsdpLoop)
     }
 
     override fun close() {
         if (!running.compareAndSet(true, false)) return
         runCatching { ssdpSocket?.close() }
-        runCatching { httpServer?.stop(0) }
+        runCatching { httpServer?.stop() }
         executor.shutdownNow()
     }
 
-    private fun handleSoap(ex: HttpExchange, isRendering: Boolean) {
-        val soapAction = ex.requestHeaders.getFirst("SOAPACTION").orEmpty().trim('"')
+    private fun handleSoap(ex: MiniHttpExchange, isRendering: Boolean) {
+        val soapAction = ex.header("SOAPACTION").trim('"')
         val actionName = soapAction.substringAfter('#').ifBlank { if (isRendering) "GetVolume" else "GetTransportInfo" }
-        val body = ex.requestBody.readBytes().toString(StandardCharsets.UTF_8)
+        val body = ex.body.toString(StandardCharsets.UTF_8)
         val parsed = try {
             parseSoapRequest(actionName, body)
         } catch (e: IllegalArgumentException) {
@@ -107,11 +104,9 @@ class DlnaDmrReceiver(
         }
     }
 
-    private fun respondXml(ex: HttpExchange, xml: String, status: Int = 200) {
+    private fun respondXml(ex: MiniHttpExchange, xml: String, status: Int = 200) {
         val bytes = xml.toByteArray(StandardCharsets.UTF_8)
-        ex.responseHeaders.set("Content-Type", "text/xml; charset=utf-8")
-        ex.sendResponseHeaders(status, bytes.size.toLong())
-        ex.responseBody.use { it.write(bytes) }
+        ex.send(status, "text/xml; charset=utf-8", bytes)
     }
 
     data class ParsedSoap(val action: String, val event: IncomingExternalCastEvent?)

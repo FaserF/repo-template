@@ -179,6 +179,30 @@ def _check_composite_actions(repo_root: Path) -> list[str]:
     return issues
 
 
+_FORBIDDEN_ANDROID_JDK_IMPORT_RE = re.compile(
+    r"^\s*import\s+(?:com\.sun\.|java\.net\.http\.|java\.awt\.|javax\.swing\.)[^\s]*",
+    re.MULTILINE,
+)
+
+
+def _check_android_package_jdk_imports(repo_root: Path) -> list[str]:
+    pkg_dir = repo_root / "android-packages"
+    if not pkg_dir.is_dir():
+        return []
+    issues: list[str] = []
+    for kt_file in sorted(pkg_dir.glob("*/src/main/**/*.kt")):
+        rel = kt_file.relative_to(repo_root).as_posix()
+        try:
+            text = kt_file.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        for m in _FORBIDDEN_ANDROID_JDK_IMPORT_RE.finditer(text):
+            issues.append(
+                f"{rel}: desktop-only JDK import forbidden in Android-consumed package: {m.group(0).strip()}"
+            )
+    return issues
+
+
 def run_fast_preflight(repo_root: Path, *, max_lines: int = MAX_FILE_LINES) -> tuple[bool, list[str]]:
     """Run all fast deterministic release invariants and return (ok, issues)."""
     issues: list[str] = []
@@ -193,6 +217,7 @@ def run_fast_preflight(repo_root: Path, *, max_lines: int = MAX_FILE_LINES) -> t
     issues.extend(_check_ha_domain_alignment(repo_root))
     issues.extend(_check_release_permissions(repo_root))
     issues.extend(_check_composite_actions(repo_root))
+    issues.extend(_check_android_package_jdk_imports(repo_root))
     return (len(issues) == 0), issues
 
 

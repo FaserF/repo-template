@@ -104,3 +104,24 @@ def test_fast_preflight_catches_bad_composite_action(tmp_path: Path) -> None:
     assert not ok
     assert any("disallowed context expression" in msg for msg in issues)
     assert any("without explicit 'shell'" in msg for msg in issues)
+
+
+def test_fast_preflight_catches_desktop_jdk_imports_in_android_packages(tmp_path: Path) -> None:
+    bad_dir = tmp_path / "android-packages" / "cast-core" / "src" / "main" / "kotlin" / "pkg"
+    bad_dir.mkdir(parents=True)
+    bad_kt = bad_dir / "Bad.kt"
+    bad_kt.write_text(
+        "package pkg\n"
+        "import com.sun.net.httpserver.HttpServer\n"
+        "import java.net.http.HttpClient\n",
+        encoding="utf-8",
+    )
+    _init_git(tmp_path)
+    ok, issues = release_fast_preflight.run_fast_preflight(tmp_path)
+    assert not ok
+    assert any("com.sun.net.httpserver.HttpServer" in msg for msg in issues)
+    assert any("java.net.http.HttpClient" in msg for msg in issues)
+
+    bad_kt.write_text("package pkg\nimport java.net.HttpURLConnection\n", encoding="utf-8")
+    ok_clean, issues_clean = release_fast_preflight.run_fast_preflight(tmp_path)
+    assert ok_clean, issues_clean

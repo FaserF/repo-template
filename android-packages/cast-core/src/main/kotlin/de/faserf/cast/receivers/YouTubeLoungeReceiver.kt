@@ -1,21 +1,18 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.cast.receivers
 
-import com.sun.net.httpserver.HttpExchange
-import com.sun.net.httpserver.HttpServer
+import java.io.BufferedReader
 import java.io.Closeable
+import java.io.InputStreamReader
 import java.net.DatagramPacket
+import java.net.HttpURLConnection
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.MulticastSocket
 import java.net.NetworkInterface
-import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
+import java.net.URL
 import java.nio.charset.StandardCharsets
-import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -46,12 +43,9 @@ class YouTubeLoungeReceiver(
     private val executor = Executors.newCachedThreadPool { r ->
         Thread(r, "yt-lounge-rx").apply { isDaemon = true }
     }
-    private val httpClient = HttpClient.newBuilder()
-        .connectTimeout(Duration.ofSeconds(10))
-        .build()
     private val ridCounter = AtomicInteger(2)
 
-    @Volatile private var httpServer: HttpServer? = null
+    @Volatile private var httpServer: MiniHttpServer? = null
     @Volatile private var ssdpSocket: MulticastSocket? = null
     @Volatile var boundPort: Int = 0
         private set
@@ -71,13 +65,12 @@ class YouTubeLoungeReceiver(
         if (screenId.isBlank()) {
             screenId = UUID.randomUUID().toString()
         }
-        val srv = HttpServer.create(InetSocketAddress(InetAddress.getByName("0.0.0.0"), httpPort), 0)
-        srv.executor = executor
+        val srv = MiniHttpServer(httpPort, executor)
         srv.createContext("/ssdp/device-desc.xml") { ex -> handleDeviceDesc(ex) }
         srv.createContext("/apps/YouTube") { ex -> handleDialYouTube(ex) }
         srv.start()
         httpServer = srv
-        boundPort = srv.address.port
+        boundPort = srv.localPort
 
         if (enableSsdp) executor.execute(::runSsdpLoop)
         if (enableCloudLounge) executor.execute(::runLoungeLoop)
@@ -131,7 +124,7 @@ class YouTubeLoungeReceiver(
         if (!running.compareAndSet(true, false)) return
         status = status.copy(connected = false)
         runCatching { ssdpSocket?.close() }
-        runCatching { httpServer?.stop(0) }
+        runCatching { httpServer?.stop() }
         executor.shutdownNow()
     }
 
@@ -142,7 +135,7 @@ class YouTubeLoungeReceiver(
         onScreenIdAllocated(official)
     }
 
-    private fun handleDeviceDesc(ex: HttpExchange) {
+    private fun handleDeviceDesc(ex: MiniHttpExchange) {
         val base = "http://${resolveLanIp()}:$boundPort"
         val xml = """
             <?xml version="1.0"?>
@@ -159,16 +152,13 @@ class YouTubeLoungeReceiver(
             </root>
         """.trimIndent()
         val bytes = xml.toByteArray(StandardCharsets.UTF_8)
-        ex.responseHeaders.set("Content-Type", "text/xml; charset=utf-8")
-        ex.responseHeaders.set("Application-URL", "$base/apps/")
-        ex.sendResponseHeaders(200, bytes.size.toLong())
-        ex.responseBody.use { it.write(bytes) }
+        ex.send(200, "text/xml; charset=utf-8", bytes, mapOf("Application-URL" to "$base/apps/"))
     }
 
-    private fun handleDialYouTube(ex: HttpExchange) {
-        when (ex.requestMethod.uppercase()) {
+    private fun handleDialYouTube(ex: MiniHttpExchange) {
+        when (ex.method.uppercase()) {
             "POST" -> {
-                val body = ex.requestBody.readBytes().toString(StandardCharsets.UTF_8)
+                val body = ex.body.toString(StandardCharsets.UTF_8)
                 val pairingCode = YouTubeLoungeProtocol.extractQueryParam(body, "pairingCode")
                 if (pairingCode.isNotBlank()) {
                     executor.execute { registerDialPairingCode(pairingCode) }
@@ -181,14 +171,11 @@ class YouTubeLoungeReceiver(
                     )
                 }
                 val base = "http://${resolveLanIp()}:$boundPort"
-                ex.responseHeaders.set("Location", "$base/apps/YouTube/run")
-                ex.sendResponseHeaders(201, -1)
-                ex.close()
+                ex.send(201, extraHeaders = mapOf("Location" to "$base/apps/YouTube/run"))
             }
             "DELETE" -> {
                 callback.onExternalCastEvent(IncomingExternalCastEvent.Stop("youtube_lounge"))
-                ex.sendResponseHeaders(200, -1)
-                ex.close()
+                ex.send(200)
             }
             else -> {
                 val xml = """
@@ -203,9 +190,7 @@ class YouTubeLoungeReceiver(
                     </service>
                 """.trimIndent()
                 val bytes = xml.toByteArray(StandardCharsets.UTF_8)
-                ex.responseHeaders.set("Content-Type", "text/xml; charset=utf-8")
-                ex.sendResponseHeaders(200, bytes.size.toLong())
-                ex.responseBody.use { it.write(bytes) }
+                ex.send(200, "text/xml; charset=utf-8", bytes)
             }
         }
     }
@@ -266,28 +251,33 @@ class YouTubeLoungeReceiver(
                 while (running.get()) {
                     val rpcUrl = "$BIND_URL?device=LOUNGE_SCREEN&RID=rpc&SID=${YouTubeLoungeProtocol.enc(tokens.sid)}" +
                         "&gsessionid=${YouTubeLoungeProtocol.enc(tokens.gsessionId)}&CI=0&TYPE=xmlhttp&AID=$aid&VER=8"
-                    val req = HttpRequest.newBuilder(URI.create(rpcUrl))
-                        .timeout(Duration.ofSeconds(65))
-                        .GET()
-                        .build()
-                    val resp = httpClient.send(req, HttpResponse.BodyHandlers.ofLines())
-                    if (resp.statusCode() !in 200..299) break
-                    val chunk = StringBuilder()
-                    resp.body().use { lines ->
-                        lines.forEach { line ->
-                            chunk.append(line).append('\n')
-                            if (line.trim().endsWith("]")) {
-                                val text = chunk.toString()
-                                chunk.clear()
-                                aid = YouTubeLoungeProtocol.extractMaxAid(text, aid)
-                                dispatchRawLounge(text)
+                    val conn = (URL(rpcUrl).openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 10_000
+                        readTimeout = 65_000
+                    }
+                    try {
+                        if (conn.responseCode !in 200..299) break
+                        val chunk = StringBuilder()
+                        BufferedReader(InputStreamReader(conn.inputStream, StandardCharsets.UTF_8)).use { reader ->
+                            while (running.get()) {
+                                val line = reader.readLine() ?: break
+                                chunk.append(line).append('\n')
+                                if (line.trim().endsWith("]")) {
+                                    val text = chunk.toString()
+                                    chunk.clear()
+                                    aid = YouTubeLoungeProtocol.extractMaxAid(text, aid)
+                                    dispatchRawLounge(text)
+                                }
                             }
                         }
-                    }
-                    if (chunk.isNotEmpty()) {
-                        val rem = chunk.toString()
-                        aid = YouTubeLoungeProtocol.extractMaxAid(rem, aid)
-                        dispatchRawLounge(rem)
+                        if (chunk.isNotEmpty()) {
+                            val rem = chunk.toString()
+                            aid = YouTubeLoungeProtocol.extractMaxAid(rem, aid)
+                            dispatchRawLounge(rem)
+                        }
+                    } finally {
+                        conn.disconnect()
                     }
                 }
                 true
@@ -309,12 +299,17 @@ class YouTubeLoungeReceiver(
     }
 
     private fun generateOfficialScreenId(): String? = runCatching {
-        val req = HttpRequest.newBuilder(URI.create("https://www.youtube.com/api/lounge/pairing/generate_screen_id"))
-            .timeout(Duration.ofSeconds(10))
-            .GET()
-            .build()
-        val resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
-        resp.body().trim().takeIf { resp.statusCode() in 200..299 && it.isNotBlank() }
+        val conn = (URL("https://www.youtube.com/api/lounge/pairing/generate_screen_id").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 10_000
+            readTimeout = 10_000
+        }
+        try {
+            if (conn.responseCode !in 200..299) return@runCatching null
+            conn.inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }.trim().takeIf { it.isNotBlank() }
+        } finally {
+            conn.disconnect()
+        }
     }.getOrNull()
 
     private fun fetchLoungeToken(): String? = runCatching {
@@ -347,13 +342,20 @@ class YouTubeLoungeReceiver(
     }
 
     private fun postForm(url: String, formBody: String): String {
-        val req = HttpRequest.newBuilder(URI.create(url))
-            .timeout(Duration.ofSeconds(15))
-            .header("Content-Type", "application/x-www-form-urlencoded")
-            .POST(HttpRequest.BodyPublishers.ofString(formBody))
-            .build()
-        val resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
-        return if (resp.statusCode() in 200..299) resp.body() else ""
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            connectTimeout = 10_000
+            readTimeout = 15_000
+            setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+        }
+        try {
+            conn.outputStream.use { it.write(formBody.toByteArray(StandardCharsets.UTF_8)) }
+            if (conn.responseCode !in 200..299) return ""
+            return conn.inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+        } finally {
+            conn.disconnect()
+        }
     }
 
     companion object {
