@@ -12,7 +12,7 @@ from typing import Any
 
 import yaml
 
-__version__ = "12.5.5"
+__version__ = "12.5.6"
 
 AUTO_START_MARKER = "<!-- ha-docs:auto-start -->"
 AUTO_END_MARKER = "<!-- ha-docs:auto-end -->"

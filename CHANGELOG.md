@@ -9,6 +9,12 @@
 - **faserf-common:** Add `WidgetStyleModels` (`WidgetTileConfigCodec`), `WidgetStructuredCache` (atomic UTF-8 disk cache), `WidgetSnapshotId.CUSTOM_METRIC`, `DirectPublisherRssCatalog` (direct DE/EN feeds with zero Google News wrappers), and `NewsImageEnricher` (`og:image`/`twitter:image`).
 - **compose-designsystem:** Add Android 18-style `MonochromeIconSynthesizer` (pure ARGB foreground extraction for icons lacking `<monochrome>`) and `DynamicCalendarIconRenderer`.
 
+## 12.5.6 (2026-12-28)
+
+### ✨ New Features
+
+- **faserf-common:** Add SeerrWallpaperDiagnostics and bounded retry policy for wallpaper carousel ([29df9a4b](https://github.com/FaserF/repo-template/commit/29df9a4b))
+
 ## 12.5.5 (2026-12-28)
 
 ### ✨ New Features

@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-__version__ = "12.5.5"
+__version__ = "12.5.6"
 
 IGNORE_DIRS = {
     ".git",

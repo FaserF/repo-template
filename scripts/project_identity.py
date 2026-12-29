@@ -9,7 +9,7 @@ from collections import deque
 from pathlib import Path
 from typing import Any
 
-__version__ = "12.5.5"
+__version__ = "12.5.6"
 
 IDENTITY_FILENAME = "app-identity.json"
 _SEMVER_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)")
