@@ -11,11 +11,9 @@ inputs:
     required: false
     default: "'platforms;android-37.1' 'build-tools;37.0.0'"
   sdk_cache_paths:
-    description: "Newline-separated paths to cache under ANDROID_SDK_ROOT"
+    description: "Newline-separated paths to cache under ANDROID_SDK_ROOT (defaults to platforms/android-37.1 and build-tools/37.0.0)"
     required: false
-    default: |
-      ${{ env.ANDROID_SDK_ROOT }}/platforms/android-37.1
-      ${{ env.ANDROID_SDK_ROOT }}/build-tools/37.0.0
+    default: ""
   sdk_cache_key:
     description: "Cache key for actions/cache"
     required: false
@@ -49,11 +47,30 @@ runs:
           sudo chown -R "$(id -u):$(id -g)" "$ANDROID_SDK_ROOT" || true
         fi
 
+    - name: Resolve Android SDK cache paths
+      id: resolve-sdk-cache
+      shell: bash
+      env:
+        INPUT_PATHS: ${{ inputs.sdk_cache_paths }}
+      run: |
+        set -euo pipefail
+        SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+        {
+          echo "paths<<EOF"
+          if [ -n "${INPUT_PATHS}" ]; then
+            printf '%s\n' "${INPUT_PATHS}"
+          else
+            echo "${SDK_ROOT}/platforms/android-37.1"
+            echo "${SDK_ROOT}/build-tools/37.0.0"
+          fi
+          echo "EOF"
+        } >> "$GITHUB_OUTPUT"
+
     - name: Cache Android SDK packages
       id: sdk-cache
       uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
       with:
-        path: ${{ inputs.sdk_cache_paths }}
+        path: ${{ steps.resolve-sdk-cache.outputs.paths }}
         key: ${{ inputs.sdk_cache_key }}
 
     - name: Install Android SDK packages

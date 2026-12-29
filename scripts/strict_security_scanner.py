@@ -277,7 +277,15 @@ class _HardeningVisitor(ast.NodeVisitor):
         elif isinstance(node.func, ast.Attribute):
             name = node.func.attr
 
-        if name in ("eval", "exec"):
+        is_builtin_eval = (
+            isinstance(node.func, ast.Name) and node.func.id in ("eval", "exec")
+        ) or (
+            isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "builtins"
+            and node.func.attr in ("eval", "exec")
+        )
+        if is_builtin_eval:
             self._add(node, f"Disallowed dynamic call: {name}()")
         if name == "load" and isinstance(node.func, ast.Attribute):
             if isinstance(node.func.value, ast.Name) and node.func.value.id == "yaml":

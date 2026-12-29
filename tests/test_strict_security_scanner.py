@@ -61,3 +61,22 @@ def test_check_npm_audit_recursive_high_only(tmp_path: Path, monkeypatch) -> Non
     findings = sss.check_npm_audit(tmp_path)
     assert {f["module"] for f in findings} == {"bad-high", "bad-crit"}
     assert all(f["file"] == "web/package-lock.json" for f in findings)
+
+
+def test_check_ast_hardening_eval_scope(tmp_path: Path) -> None:
+    sample = tmp_path / "sample.py"
+    sample.write_text(
+        "import builtins\n"
+        "def f(ctx, model):\n"
+        "    ctx.eval('1+1')\n"
+        "    model.eval()\n"
+        "    eval('1+1')\n"
+        "    builtins.eval('1+1')\n"
+        "    exec('pass')\n"
+        "    builtins.exec('pass')\n",
+        encoding="utf-8",
+    )
+    findings = sss.check_ast_hardening(tmp_path)
+    lines = sorted(f["line"] for f in findings)
+    assert lines == [5, 6, 7, 8]
+    assert all("Disallowed dynamic call:" in f["message"] for f in findings)
