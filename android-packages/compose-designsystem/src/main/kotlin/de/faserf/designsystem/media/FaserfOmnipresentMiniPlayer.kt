@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,7 +36,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -53,92 +53,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.designsystem.theme.LocalFaserfEcosystemLook
-
-enum class NowPlayingSource {
-    NONE,
-    MUSIC,
-    VIDEO,
-    CINEMA,
-    SYSTEM_MEDIA,
-    REMOTE_DEVICE,
-}
-
-enum class MiniPlayerPresentation {
-    TV_TOP_PILL,
-    PHONE_DOCK_ISLAND,
-    OVERLAY_BAR,
-}
-
-/**
- * Single cross-surface playback envelope unifying Music Hub, Video Hub, Cinema `:player`,
- * and platform `MediaSession` playback.
- */
-@Immutable
-data class NowPlayingEnvelope(
-    val source: NowPlayingSource = NowPlayingSource.NONE,
-    val title: String = "",
-    val subtitle: String = "",
-    val artworkUrl: String = "",
-    val isPlaying: Boolean = false,
-    val positionMs: Long = 0L,
-    val durationMs: Long = 0L,
-    val mediaId: String = "",
-    val streamUrl: String = "",
-    val packageName: String = "",
-    val canSwitchAudioVideo: Boolean = false,
-    val canSkipPrev: Boolean = false,
-    val canSkipNext: Boolean = false,
-    val isRetained: Boolean = false,
-    val canDismiss: Boolean = false,
-    val sessionFingerprint: String = "",
-    val controlKind: MediaControlKind = MediaControlKind.MUSIC,
-    val targetDeviceId: String = "",
-    val targetDeviceName: String = "",
-    val targetDeviceKind: TargetDeviceKind = TargetDeviceKind.LOCAL,
-    val appLabel: String = "",
-    val canSeek: Boolean = true,
-    val canHandoff: Boolean = false,
-    val handoffHint: String = "",
-    val volumePercent: Int? = null,
-    val isMuted: Boolean = false,
-    val playbackSpeed: Float = 1.0f,
-) {
-    val isActive: Boolean get() = source != NowPlayingSource.NONE && (title.isNotBlank() || source == NowPlayingSource.REMOTE_DEVICE)
-
-    val progressFraction: Float
-        get() = if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
-
-    val sourceLabel: String
-        get() = when (source) {
-            NowPlayingSource.MUSIC -> "Music"
-            NowPlayingSource.VIDEO -> "Video"
-            NowPlayingSource.CINEMA -> "Cinema"
-            NowPlayingSource.SYSTEM_MEDIA -> "Media"
-            NowPlayingSource.REMOTE_DEVICE -> targetDeviceName.ifBlank { "TV" }
-            NowPlayingSource.NONE -> ""
-        }
-
-    companion object {
-        val Empty = NowPlayingEnvelope()
-    }
-}
-
-/**
- * Priority resolver for [NowPlayingEnvelope]:
- * 1. Actively playing source wins in order: CINEMA -> VIDEO -> MUSIC -> SYSTEM_MEDIA.
- * 2. Otherwise paused source wins in order: MUSIC -> VIDEO -> CINEMA -> SYSTEM_MEDIA.
- */
-fun resolveNowPlayingEnvelope(
-    music: NowPlayingEnvelope? = null,
-    video: NowPlayingEnvelope? = null,
-    cinema: NowPlayingEnvelope? = null,
-    systemMedia: NowPlayingEnvelope? = null,
-): NowPlayingEnvelope {
-    val candidates = listOfNotNull(cinema, video, music, systemMedia).filter { it.isActive }
-    candidates.firstOrNull { it.isPlaying }?.let { return it }
-    val pausedOrder = listOfNotNull(music, video, cinema, systemMedia).filter { it.isActive }
-    return pausedOrder.firstOrNull() ?: NowPlayingEnvelope.Empty
-}
 
 /**
  * Unified omnipresent Mini-Player supporting TV top bar pill, Phone dock island, and overlay bar.
@@ -251,10 +165,13 @@ private fun TvTopPillPlayer(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                val isWide = envelope.controlKind.isWidescreenArtwork()
+                val isLive = envelope.controlKind == MediaControlKind.LIVE_TV
                 Box(
                     modifier = Modifier
-                        .size(26.dp)
-                        .clip(CircleShape)
+                        .width(if (isWide) 36.dp else 26.dp)
+                        .height(if (isWide) 22.dp else 26.dp)
+                        .clip(if (isWide) RoundedCornerShape(6.dp) else CircleShape)
                         .background(cs.primaryContainer),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -270,11 +187,13 @@ private fun TvTopPillPlayer(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (envelope.subtitle.isNotBlank()) {
+                    val sub = if (isLive) "LIVE" else envelope.subtitle
+                    if (sub.isNotBlank()) {
                         Text(
-                            text = envelope.subtitle,
-                            color = cs.onSurfaceVariant,
+                            text = sub,
+                            color = if (isLive) androidx.compose.ui.graphics.Color(0xFFEF4444) else cs.onSurfaceVariant,
                             fontSize = 9.5.sp,
+                            fontWeight = if (isLive) FontWeight.Bold else FontWeight.Normal,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -350,6 +269,8 @@ private fun PhoneDockIslandPlayer(
             .then(swipeMod),
     ) {
         Column {
+            val isWide = envelope.controlKind.isWidescreenArtwork()
+            val isLive = envelope.controlKind == MediaControlKind.LIVE_TV
             MiniPlayerTopContextRow(
                 envelope = envelope,
                 availableTargetsCount = availableTargetsCount,
@@ -367,8 +288,9 @@ private fun PhoneDockIslandPlayer(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(11.dp))
+                        .width(if (isWide) 56.dp else 44.dp)
+                        .height(if (isWide) 36.dp else 44.dp)
+                        .clip(RoundedCornerShape(if (isWide) 9.dp else 11.dp))
                         .background(cs.surfaceContainerHighest),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -384,10 +306,20 @@ private fun PhoneDockIslandPlayer(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    val baseSub = envelope.subtitle.ifBlank { envelope.appLabel.ifBlank { envelope.sourceLabel } }
+                    val rem = if (!isLive && (isWide || envelope.controlKind == MediaControlKind.PODCAST) && envelope.durationMs > 0L) {
+                        formatRemainingDuration(envelope.durationMs, envelope.positionMs)
+                    } else ""
+                    val fullSub = when {
+                        isLive -> listOf("LIVE", baseSub).filter { it.isNotBlank() }.joinToString(" · ")
+                        rem.isNotBlank() -> listOf(baseSub, rem).filter { it.isNotBlank() }.joinToString(" · ")
+                        else -> baseSub
+                    }
                     Text(
-                        text = envelope.subtitle.ifBlank { envelope.appLabel.ifBlank { envelope.sourceLabel } },
-                        color = cs.onSurfaceVariant,
+                        text = fullSub,
+                        color = if (isLive) androidx.compose.ui.graphics.Color(0xFFEF4444) else cs.onSurfaceVariant,
                         fontSize = 11.sp,
+                        fontWeight = if (isLive) FontWeight.SemiBold else FontWeight.Normal,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -406,7 +338,14 @@ private fun PhoneDockIslandPlayer(
                     onDismiss = onDismiss,
                 )
             }
-            if (envelope.durationMs > 0L) {
+            if (isLive) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .background(androidx.compose.ui.graphics.Color(0xFFEF4444).copy(alpha = 0.8f)),
+                )
+            } else if (envelope.durationMs > 0L) {
                 LinearProgressIndicator(
                     progress = { envelope.progressFraction },
                     modifier = Modifier
@@ -486,6 +425,7 @@ private fun envelopeIcon(envelope: NowPlayingEnvelope): ImageVector = when (enve
         MediaControlKind.MOVIE_SERIES -> Icons.Rounded.Movie
         MediaControlKind.VIDEO_YT -> Icons.Rounded.SmartDisplay
         MediaControlKind.PODCAST -> Icons.Rounded.Podcasts
+        MediaControlKind.LIVE_TV -> Icons.Rounded.Tv
         MediaControlKind.TV_REMOTE_GENERIC -> Icons.Rounded.Tv
         MediaControlKind.MUSIC -> if (envelope.source == NowPlayingSource.REMOTE_DEVICE) Icons.Rounded.Tv else Icons.Rounded.MusicNote
     }

@@ -5,7 +5,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,20 +15,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Podcasts
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.SmartDisplay
-import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -42,23 +34,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import de.faserf.designsystem.dpad.faserfFocus
 
 /**
- * D-Pad-first Now Playing card shared by:
+ * D-Pad-first adaptive Now Playing card shared by:
  * - Android TV **Split Hero Stage** (left card matching HeroCarouselRow height)
  * - Compact **Continue Watching** lead card (`compact = true`) when Hero Carousel is hidden
  */
@@ -73,6 +63,10 @@ fun FaserfHeroNowPlayingCard(
     onSkipPrevious: (() -> Unit)? = null,
     onSkipNext: (() -> Unit)? = null,
     onDismiss: (() -> Unit)? = null,
+    onSeekDelta: ((Long) -> Unit)? = null,
+    onCycleSpeed: (() -> Unit)? = null,
+    onOpenHandoff: (() -> Unit)? = null,
+    onSwitchAudioVideo: (() -> Unit)? = null,
     backdropSlot: (@Composable () -> Unit)? = null,
     artworkSlot: (@Composable () -> Unit)? = null,
     accentColor: Color = MaterialTheme.colorScheme.primary,
@@ -88,24 +82,41 @@ fun FaserfHeroNowPlayingCard(
         animationSpec = tween(180),
         label = "heroMediaCardScale",
     )
+    val isLive = envelope.controlKind == MediaControlKind.LIVE_TV
+    val isWide = envelope.controlKind.isWidescreenArtwork()
+    val sourceLbl = envelope.appLabel.ifBlank { envelope.sourceLabel.ifBlank { "Media" } }
     val badgeText = when {
-        envelope.isPlaying -> envelope.sourceLabel.ifBlank { "Playing" }.uppercase()
-        envelope.isRetained -> "${envelope.sourceLabel.ifBlank { "Media" }} · PAUSED".uppercase()
-        else -> "${envelope.sourceLabel.ifBlank { "Media" }} · PAUSED".uppercase()
+        isLive -> "LIVE · $sourceLbl".uppercase()
+        envelope.isPlaying -> sourceLbl.uppercase()
+        else -> "$sourceLbl · PAUSED".uppercase()
     }
-    val progress = if (envelope.durationMs > 0L) {
+    val badgeDotColor = if (isLive) Color(0xFFEF4444) else accentColor
+    val progress = if (envelope.durationMs > 0L && !isLive) {
         (livePositionMs.toFloat() / envelope.durationMs.toFloat()).coerceIn(0f, 1f)
-    } else envelope.progressFraction
+    } else 0f
+
+    val openBtnFocus = remember { FocusRequester() }
+    val handoffBtnFocus = remember { FocusRequester() }
+    val dismissBtnFocus = remember { FocusRequester() }
+    val playBtnFocus = remember { FocusRequester() }
+    val leftActionFocus = remember { FocusRequester() }
+    val rightActionFocus = remember { FocusRequester() }
+    val showHandoff = onOpenHandoff != null && envelope.canHandoff && !compact
+    val showDismiss = onDismiss != null && envelope.canDismiss
 
     Box(
         modifier = modifier
             .height(cardHeight)
             .let { m -> if (focusScale > 1.001f) m.graphicsLayer { scaleX = focusScale; scaleY = focusScale } else m }
             .clip(shape)
-            .background(Color(0xFF070D1B))
+            .background(
+                Brush.linearGradient(
+                    listOf(accentColor.copy(alpha = 0.24f), Color(0xFF070D1B), Color(0xFF0B1222)),
+                ),
+            )
             .border(
                 width = if (isCardFocused) 2.dp else 1.dp,
-                color = if (isCardFocused) Color.White.copy(alpha = 0.94f) else Color.White.copy(alpha = 0.14f),
+                color = if (isCardFocused) Color.White.copy(alpha = 0.94f) else accentColor.copy(alpha = 0.26f),
                 shape = shape,
             )
             .onFocusChanged { isCardFocused = it.hasFocus },
@@ -142,7 +153,7 @@ fun FaserfHeroNowPlayingCard(
                 .padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 10.dp else 14.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            // Top badge + optional Dismiss / Open
+            // Top badge + explicit D-Pad utility row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -151,18 +162,27 @@ fun FaserfHeroNowPlayingCard(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(Color(0x66060B17))
-                        .border(0.75.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(999.dp))
+                        .background(if (isLive) Color(0x88450A0A) else Color(0x66060B17))
+                        .border(0.75.dp, if (isLive) Color(0xAAEF4444) else Color.White.copy(alpha = 0.24f), RoundedCornerShape(999.dp))
                         .padding(horizontal = 8.dp, vertical = 3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = heroCardEnvelopeIcon(envelope),
-                        contentDescription = null,
-                        tint = accentColor,
-                        modifier = Modifier.size(11.dp),
-                    )
+                    if (isLive) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(badgeDotColor),
+                        )
+                    } else {
+                        Icon(
+                            imageVector = heroCardEnvelopeIcon(envelope),
+                            contentDescription = null,
+                            tint = accentColor,
+                            modifier = Modifier.size(11.dp),
+                        )
+                    }
                     Text(
                         text = badgeText,
                         color = Color.White,
@@ -174,42 +194,82 @@ fun FaserfHeroNowPlayingCard(
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     HeroCardIconBtn(
                         icon = Icons.AutoMirrored.Rounded.OpenInNew,
-                        desc = "Open ${envelope.sourceLabel.ifBlank { "player" }}",
+                        desc = "Open $sourceLbl",
                         size = if (compact) 26.dp else 30.dp,
                         iconSize = if (compact) 14.dp else 15.dp,
                         accent = accentColor,
-                        modifier = openFocusModifier,
+                        modifier = openFocusModifier
+                            .focusRequester(openBtnFocus)
+                            .focusProperties {
+                                down = playBtnFocus
+                                if (showHandoff) right = handoffBtnFocus else if (showDismiss) right = dismissBtnFocus
+                            },
                         onClick = onOpenPlayer,
                     )
-                    if (onDismiss != null && envelope.canDismiss) {
+                    if (showHandoff) {
+                        HeroCardIconBtn(
+                            icon = Icons.Rounded.Cast,
+                            desc = "Cast or handoff",
+                            size = 30.dp,
+                            iconSize = 15.dp,
+                            accent = accentColor,
+                            modifier = Modifier
+                                .focusRequester(handoffBtnFocus)
+                                .focusProperties {
+                                    down = playBtnFocus
+                                    left = openBtnFocus
+                                    if (showDismiss) right = dismissBtnFocus
+                                },
+                            onClick = { onOpenHandoff?.invoke() },
+                        )
+                    }
+                    if (showDismiss) {
                         HeroCardIconBtn(
                             icon = Icons.Rounded.Close,
                             desc = "Dismiss media card",
                             size = if (compact) 26.dp else 30.dp,
                             iconSize = if (compact) 14.dp else 15.dp,
                             accent = Color(0xFFF87171),
-                            onClick = onDismiss,
+                            modifier = Modifier
+                                .focusRequester(dismissBtnFocus)
+                                .focusProperties {
+                                    down = playBtnFocus
+                                    left = if (showHandoff) handoffBtnFocus else openBtnFocus
+                                },
+                            onClick = { onDismiss?.invoke() },
                         )
                     }
                 }
             }
 
-            // Artwork + Title + Subtitle
+            // Adaptive artwork (16:9 for Video/Movie/Live TV, 1:1 for Music/Podcast) + Title + Subtitle
+            val artWidth = when {
+                isWide && compact -> 68.dp
+                isWide -> 96.dp
+                compact -> 46.dp
+                else -> 64.dp
+            }
+            val artHeight = when {
+                isWide && compact -> 40.dp
+                isWide -> 54.dp
+                compact -> 46.dp
+                else -> 64.dp
+            }
+            val artCorner = if (isWide) 10.dp else if (compact) 10.dp else 14.dp
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(role = Role.Button, onClick = onOpenPlayer)
                     .padding(vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
                     modifier = Modifier
-                        .size(if (compact) 46.dp else 64.dp)
-                        .clip(RoundedCornerShape(if (compact) 10.dp else 14.dp))
+                        .width(artWidth)
+                        .height(artHeight)
+                        .clip(RoundedCornerShape(artCorner))
                         .background(Color(0xFF162036))
-                        .border(0.75.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(if (compact) 10.dp else 14.dp)),
+                        .border(0.75.dp, accentColor.copy(alpha = if (isWide) 0.25f else 0.42f), RoundedCornerShape(artCorner)),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (artworkSlot != null) artworkSlot()
@@ -236,9 +296,19 @@ fun FaserfHeroNowPlayingCard(
                 }
             }
 
-            // Progress bar + inline D-Pad transport controls
+            // Progress bar / LIVE indicator + adaptive D-Pad transport row
             Column(verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)) {
-                if (envelope.durationMs > 0L) {
+                if (isLive) {
+                    if (!compact) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFEF4444)))
+                            Text("LIVE", color = Color(0xFFFCA5A5), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                } else if (envelope.durationMs > 0L) {
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         LinearProgressIndicator(
                             progress = { progress },
@@ -250,9 +320,14 @@ fun FaserfHeroNowPlayingCard(
                             trackColor = Color.White.copy(alpha = 0.18f),
                         )
                         if (!compact) {
+                            val rightLabel = if (isWide || envelope.controlKind == MediaControlKind.PODCAST) {
+                                formatRemainingDuration(envelope.durationMs, livePositionMs)
+                            } else {
+                                formatHeroDurationMs(envelope.durationMs)
+                            }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(formatDurationMs(livePositionMs), color = Color(0xFF9FB0C8), fontSize = 10.sp)
-                                Text(formatDurationMs(envelope.durationMs), color = Color(0xFF9FB0C8), fontSize = 10.sp)
+                                Text(formatHeroDurationMs(livePositionMs), color = Color(0xFF9FB0C8), fontSize = 10.sp)
+                                Text(rightLabel, color = Color(0xFF9FB0C8), fontSize = 10.sp)
                             }
                         }
                     }
@@ -260,98 +335,23 @@ fun FaserfHeroNowPlayingCard(
                     Spacer(Modifier.height(2.dp))
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (onSkipPrevious != null && envelope.canSkipPrev) {
-                        HeroCardIconBtn(
-                            icon = Icons.Rounded.SkipPrevious,
-                            desc = "Previous track",
-                            size = if (compact) 32.dp else 38.dp,
-                            iconSize = if (compact) 18.dp else 21.dp,
-                            accent = accentColor,
-                            onClick = onSkipPrevious,
-                        )
-                    }
-                    Box(
-                        modifier = playFocusModifier
-                            .size(if (compact) 36.dp else 44.dp)
-                            .clip(CircleShape)
-                            .background(accentColor)
-                            .faserfFocus(shape = CircleShape, accent = Color.White)
-                            .clickable(role = Role.Button, onClick = onTogglePlayPause)
-                            .semantics {
-                                contentDescription = if (envelope.isPlaying) "Pause" else "Resume playback"
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = if (envelope.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = null,
-                            tint = Color(0xFF070C18),
-                            modifier = Modifier.size(if (compact) 20.dp else 24.dp),
-                        )
-                    }
-                    if (onSkipNext != null && envelope.canSkipNext) {
-                        HeroCardIconBtn(
-                            icon = Icons.Rounded.SkipNext,
-                            desc = "Next track",
-                            size = if (compact) 32.dp else 38.dp,
-                            iconSize = if (compact) 18.dp else 21.dp,
-                            accent = accentColor,
-                            onClick = onSkipNext,
-                        )
-                    }
-                }
+                HeroCardTransportRow(
+                    envelope = envelope,
+                    compact = compact,
+                    accentColor = accentColor,
+                    playFocusModifier = playFocusModifier,
+                    playBtnFocus = playBtnFocus,
+                    leftActionFocus = leftActionFocus,
+                    rightActionFocus = rightActionFocus,
+                    openBtnFocus = openBtnFocus,
+                    onTogglePlayPause = onTogglePlayPause,
+                    onSkipPrevious = onSkipPrevious,
+                    onSkipNext = onSkipNext,
+                    onSeekDelta = onSeekDelta,
+                    onCycleSpeed = onCycleSpeed,
+                    onSwitchAudioVideo = onSwitchAudioVideo,
+                )
             }
         }
     }
-}
-
-@Composable
-private fun HeroCardIconBtn(
-    icon: ImageVector,
-    desc: String,
-    size: Dp,
-    iconSize: Dp,
-    accent: Color,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(Color(0x52060B17))
-            .border(0.75.dp, Color.White.copy(alpha = 0.22f), CircleShape)
-            .faserfFocus(shape = CircleShape, accent = accent)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = desc },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(iconSize))
-    }
-}
-
-private fun heroCardEnvelopeIcon(envelope: NowPlayingEnvelope): ImageVector = when (envelope.source) {
-    NowPlayingSource.CINEMA -> Icons.Rounded.Movie
-    NowPlayingSource.VIDEO -> Icons.Rounded.SmartDisplay
-    NowPlayingSource.SYSTEM_MEDIA, NowPlayingSource.REMOTE_DEVICE -> when (envelope.controlKind) {
-        MediaControlKind.MOVIE_SERIES -> Icons.Rounded.Movie
-        MediaControlKind.VIDEO_YT -> Icons.Rounded.SmartDisplay
-        MediaControlKind.PODCAST -> Icons.Rounded.Podcasts
-        MediaControlKind.TV_REMOTE_GENERIC -> Icons.Rounded.Tv
-        MediaControlKind.MUSIC -> if (envelope.source == NowPlayingSource.REMOTE_DEVICE) Icons.Rounded.Tv else Icons.Rounded.MusicNote
-    }
-    NowPlayingSource.MUSIC, NowPlayingSource.NONE -> Icons.Rounded.MusicNote
-}
-
-private fun formatDurationMs(ms: Long): String {
-    val totalSec = (ms / 1000L).coerceAtLeast(0L)
-    val h = totalSec / 3600L
-    val m = (totalSec % 3600L) / 60L
-    val s = totalSec % 60L
-    return if (h > 0L) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
 }

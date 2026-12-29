@@ -270,6 +270,19 @@ internal fun AdaptiveMiniPlayerActions(
                     }
                 }
             }
+            MediaControlKind.LIVE_TV -> {
+                if (onSkipPrevious != null) {
+                    IconButton(onClick = onSkipPrevious, modifier = Modifier.size(30.dp)) {
+                        Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous channel", tint = cs.onSurface, modifier = Modifier.size(17.dp))
+                    }
+                }
+                PlayPauseCircleButton(isPlaying = envelope.isPlaying, onClick = onTogglePlayPause)
+                if (onSkipNext != null) {
+                    IconButton(onClick = onSkipNext, modifier = Modifier.size(30.dp)) {
+                        Icon(Icons.Rounded.SkipNext, contentDescription = "Next channel", tint = cs.onSurface, modifier = Modifier.size(17.dp))
+                    }
+                }
+            }
             MediaControlKind.TV_REMOTE_GENERIC -> {
                 if (onVolumeStep != null) {
                     IconButton(onClick = { onVolumeStep(-1) }, modifier = Modifier.size(30.dp)) {

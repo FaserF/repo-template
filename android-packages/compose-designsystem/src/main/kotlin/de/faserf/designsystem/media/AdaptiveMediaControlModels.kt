@@ -10,8 +10,15 @@ enum class MediaControlKind {
     VIDEO_YT,
     MOVIE_SERIES,
     PODCAST,
+    LIVE_TV,
     TV_REMOTE_GENERIC,
 }
+
+/** True when artwork should render in 16:9 widescreen format (Video, Movie/Series, Live TV). */
+fun MediaControlKind.isWidescreenArtwork(): Boolean =
+    this == MediaControlKind.VIDEO_YT ||
+        this == MediaControlKind.MOVIE_SERIES ||
+        this == MediaControlKind.LIVE_TV
 
 /**
  * Device class targeted by a [NowPlayingEnvelope].
@@ -79,6 +86,15 @@ private val MOVIE_SERIES_PACKAGES = setOf(
     "com.zattoo.player",
 )
 
+private val LIVE_TV_PACKAGES = setOf(
+    "de.waipu.tv",
+    "com.zattoo.player",
+    "ar.tvplayer.tv",
+    "com.nst.iptvsmarters",
+    "com.nst.iptvsmarterstvbox",
+    "de.telekom.entertaintv.tv",
+)
+
 private const val LONG_FORM_DURATION_MS = 25L * 60_000L
 
 /**
@@ -90,10 +106,14 @@ fun classifyMediaControlKind(
     title: String = "",
     subtitle: String = "",
     durationMs: Long = 0L,
+    isLive: Boolean = false,
 ): MediaControlKind {
     val pkg = packageName.trim().lowercase()
     val meta = "$title $subtitle".lowercase()
 
+    if (isLive || pkg in LIVE_TV_PACKAGES || (durationMs <= 0L && (meta.contains("live tv") || meta.contains("live-tv") || meta.contains("livestream")))) {
+        return MediaControlKind.LIVE_TV
+    }
     if (pkg in PODCAST_PACKAGES || meta.contains("podcast") || meta.contains("hörbuch") || meta.contains("audiobook")) {
         return MediaControlKind.PODCAST
     }
@@ -168,5 +188,20 @@ fun formatPlaybackSpeed(speed: Float): String {
     return when {
         rounded == rounded.toInt().toFloat() -> "${rounded.toInt()}x"
         else -> "${rounded}x"
+    }
+}
+
+/**
+ * Formats remaining duration concisely (e.g. `-24m`, `-1h 12m`, `-45s`).
+ */
+fun formatRemainingDuration(durationMs: Long, positionMs: Long): String {
+    if (durationMs <= 0L) return ""
+    val remSec = ((durationMs - positionMs).coerceAtLeast(0L)) / 1000L
+    val h = remSec / 3600L
+    val m = (remSec % 3600L) / 60L
+    return when {
+        h > 0L -> "-${h}h ${m}m"
+        m > 0L -> "-${m}m"
+        else -> "-${remSec}s"
     }
 }
