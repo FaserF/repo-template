@@ -25,4 +25,6 @@
     <string name="settings_about_link_code">Link Code</string>
     <string name="settings_remote_confirm">Confirm</string>
     <string name="settings_remote_cancel">Cancel</string>
+    <string name="settings_action_clear">Clear</string>
+    <string name="settings_list_add_item">Add item</string>
 </resources>
