@@ -72,7 +72,7 @@ on:
         type: string
         default: "phone"
       emulator_api_level:
-        description: "Optional API level override for KVM fallback (defaults: 35 for phone, 34 for tv)"
+        description: "Optional API level override for KVM fallback (defaults: 35 for phone, 36 for tv)"
         type: string
         default: ""
       enable_emulator_fallback:
@@ -141,7 +141,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ${{ env.ANDROID_SDK_ROOT }}/system-images
-          key: android-sysimg-${{ inputs.device_profile }}-${{ inputs.emulator_api_level || (inputs.device_profile == 'tv' && '34' || '35') }}-x86_64
+          key: android-sysimg-${{ inputs.device_profile }}-${{ inputs.emulator_api_level || (inputs.device_profile == 'tv' && '36' || '35') }}-x86_64
 
       - name: Setup Python & faserf-ctl
         if: ${{ inputs.ctl_flows_dir != '' || inputs.common_flows_dir != '' }}

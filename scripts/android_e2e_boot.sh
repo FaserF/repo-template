@@ -18,7 +18,7 @@ BACKEND="none"
 
 if [ -z "$EMULATOR_API_LEVEL" ]; then
   if [ "$DEVICE_PROFILE" = "tv" ]; then
-    EMULATOR_API_LEVEL="34"
+    EMULATOR_API_LEVEL="36"
   else
     EMULATOR_API_LEVEL="35"
   fi
