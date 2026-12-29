@@ -21,7 +21,7 @@ on:
         default: "37.1"
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.repository }}-${{ github.ref }}
+  group: reusable-android-maven-publish-${{ github.workflow }}-${{ github.repository }}-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:

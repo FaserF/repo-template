@@ -203,6 +203,25 @@ def _check_android_package_jdk_imports(repo_root: Path) -> list[str]:
     return issues
 
 
+
+_REUSABLE_GROUP_RE = re.compile(r"^concurrency:\s*\n\s*group:\s*(.+)", re.MULTILINE)
+
+
+def _check_reusable_concurrency_groups(repo_root: Path) -> list[str]:
+    wf_dir = repo_root / ".github" / "workflows"
+    if not wf_dir.is_dir():
+        return []
+    issues: list[str] = []
+    for wf in sorted(wf_dir.glob("reusable-*.yml")):
+        text = wf.read_text(encoding="utf-8", errors="replace")
+        m = _REUSABLE_GROUP_RE.search(text)
+        if m and m.group(1).strip().startswith("${{"):
+            issues.append(
+                f"{wf.relative_to(repo_root).as_posix()}: concurrency.group lacks workflow-unique prefix ({m.group(1).strip()})"
+            )
+    return issues
+
+
 def run_fast_preflight(repo_root: Path, *, max_lines: int = MAX_FILE_LINES) -> tuple[bool, list[str]]:
     """Run all fast deterministic release invariants and return (ok, issues)."""
     issues: list[str] = []
@@ -218,6 +237,7 @@ def run_fast_preflight(repo_root: Path, *, max_lines: int = MAX_FILE_LINES) -> t
     issues.extend(_check_release_permissions(repo_root))
     issues.extend(_check_composite_actions(repo_root))
     issues.extend(_check_android_package_jdk_imports(repo_root))
+    issues.extend(_check_reusable_concurrency_groups(repo_root))
     return (len(issues) == 0), issues
 
 

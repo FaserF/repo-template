@@ -31,7 +31,7 @@ on:
       is_latest: { description: "Whether this is the latest stable release", value: "${{ jobs.release.outputs.is_latest }}" }
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.repository }}-${{ github.ref }}
+  group: reusable-release-${{ github.workflow }}-${{ github.repository }}-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:

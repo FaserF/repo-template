@@ -125,3 +125,30 @@ def test_fast_preflight_catches_desktop_jdk_imports_in_android_packages(tmp_path
     bad_kt.write_text("package pkg\nimport java.net.HttpURLConnection\n", encoding="utf-8")
     ok_clean, issues_clean = release_fast_preflight.run_fast_preflight(tmp_path)
     assert ok_clean, issues_clean
+
+
+def test_fast_preflight_catches_unprefixed_reusable_concurrency_group(tmp_path: Path) -> None:
+    wf_dir = tmp_path / ".github" / "workflows"
+    wf_dir.mkdir(parents=True)
+    wf = wf_dir / "reusable-foo.yml"
+    wf.write_text(
+        "name: Foo\n"
+        "concurrency:\n"
+        "  group: ${{ github.workflow }}-${{ github.repository }}-${{ github.ref }}\n"
+        "  cancel-in-progress: true\n",
+        encoding="utf-8",
+    )
+    _init_git(tmp_path)
+    ok, issues = release_fast_preflight.run_fast_preflight(tmp_path)
+    assert not ok
+    assert any("reusable-foo.yml" in msg and "prefix" in msg for msg in issues)
+
+    wf.write_text(
+        "name: Foo\n"
+        "concurrency:\n"
+        "  group: reusable-foo-${{ github.workflow }}-${{ github.repository }}-${{ github.ref }}\n"
+        "  cancel-in-progress: true\n",
+        encoding="utf-8",
+    )
+    ok_clean, issues_clean = release_fast_preflight.run_fast_preflight(tmp_path)
+    assert ok_clean, issues_clean

@@ -35,7 +35,7 @@ on:
         value: ${{ inputs.artifact_name }}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.repository }}-${{ github.ref }}
+  group: reusable-desktop-build-${{ github.workflow }}-${{ github.repository }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
