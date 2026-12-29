@@ -120,7 +120,7 @@ on:
         required: false
 
 concurrency:
-  group: android-apk-${{ github.workflow }}-${{ inputs.project_dir }}-${{ github.ref }}
+  group: android-apk-${{ github.workflow }}-${{ inputs.project_dir }}-${{ inputs.artifact_name }}-${{ github.ref }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') && github.event_name != 'release' }}
 
 permissions:
@@ -177,10 +177,6 @@ jobs:
           distribution: temurin
           java-version: ${{ inputs.java_version }}
 
-      - name: Setup Android SDK
-        if: ${{ inputs.sdk_packages != '' }}
-        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
-
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
         with:
           gradle-version: ${{ inputs.gradle_version }}
@@ -192,11 +188,19 @@ jobs:
           SDK_PACKAGES: ${{ inputs.sdk_packages }}
         run: |
           set -euo pipefail
-          if [ "$(uname -s)" = "Linux" ] && [ -n "${ANDROID_SDK_ROOT:-}" ] && [ -d "$ANDROID_SDK_ROOT" ]; then
-            sudo chown -R "$(id -u):$(id -g)" "$ANDROID_SDK_ROOT" || true
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          if [ "$(uname -s)" = "Linux" ] && [ -d "$SDK_ROOT" ]; then
+            sudo chown -R "$(id -u):$(id -g)" "$SDK_ROOT" || true
           fi
-          yes | sdkmanager --licenses >/dev/null || true
-          eval "sdkmanager ${SDK_PACKAGES}"
+          SDKMGR="$(command -v sdkmanager || find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [ -z "$SDKMGR" ]; then
+            echo "::error::sdkmanager not found under $SDK_ROOT"
+            exit 1
+          fi
+          yes | "$SDKMGR" --licenses >/dev/null || true
+          eval "\"$SDKMGR\" ${SDK_PACKAGES}"
 
       - name: Decode Android Release Keystore
         env:
