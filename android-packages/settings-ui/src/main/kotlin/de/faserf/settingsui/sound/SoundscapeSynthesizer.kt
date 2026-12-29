@@ -98,6 +98,8 @@ object SoundscapeSynthesizer {
             SoundCue.CONFIRM_OPEN -> MarimbaParams(369.99, 145, 22.0, 11.0)  // F#4
             SoundCue.BACK_DISMISS -> MarimbaParams(220.00, 105, 30.0, 10.0)  // A3
             SoundCue.TOGGLE_CHIME -> MarimbaParams(440.00, 125, 26.0, 9.5)   // A4
+            SoundCue.REJECT_THUD -> return synthesizeRejectThud(145.0)
+            SoundCue.EDGE_BUMP -> MarimbaParams(174.61, 48, 62.0, 5.0)       // Soft muted F3 bump
         }
         val n = sampleCount(durationMs)
         val out = DoubleArray(n)
@@ -116,11 +118,14 @@ object SoundscapeSynthesizer {
     private fun synthesizeRaindrop(cue: SoundCue, stepIndex: Int): DoubleArray {
         val noteIdx = abs(stepIndex) % PENTATONIC_HZ.size
         val baseHz = PENTATONIC_HZ[noteIdx]
+        if (cue == SoundCue.REJECT_THUD) return synthesizeRejectThud(165.0)
         val durationMs = when (cue) {
             SoundCue.NAV_MOVE -> 105
             SoundCue.CONFIRM_OPEN -> 155
             SoundCue.BACK_DISMISS -> 100
             SoundCue.TOGGLE_CHIME -> 130
+            SoundCue.EDGE_BUMP -> 48
+            SoundCue.REJECT_THUD -> error("handled above")
         }
         val n = sampleCount(durationMs)
         val out = DoubleArray(n)
@@ -137,7 +142,9 @@ object SoundscapeSynthesizer {
                 SoundCue.CONFIRM_OPEN -> 783.99 * glide // G5
                 SoundCue.BACK_DISMISS -> 587.33 * glide // D5
                 SoundCue.TOGGLE_CHIME -> 880.00 * glide // A5
+                SoundCue.EDGE_BUMP -> 261.63 * glide    // C4 soft glass tap
                 SoundCue.NAV_MOVE -> baseHz * glide
+                SoundCue.REJECT_THUD -> error("handled above")
             }
             phase += TWO_PI * instFreq / SAMPLE_RATE_HZ
             val env = raisedCosineAttack(t, 0.006) * exp(-28.0 * t) * tailFade(i, n)
@@ -165,11 +172,13 @@ object SoundscapeSynthesizer {
             }
             return applyOnePoleLowPass(applyOnePoleLowPass(out, alpha = 0.14), alpha = 0.18)
         }
+        if (cue == SoundCue.REJECT_THUD) return synthesizeRejectThud(130.0)
         val (freqHz, durationMs, decay) = when (cue) {
             SoundCue.CONFIRM_OPEN -> Triple(396.0, 165, 16.0)
             SoundCue.BACK_DISMISS -> Triple(264.0, 85, 32.0)
             SoundCue.TOGGLE_CHIME -> Triple(528.0, 140, 20.0)
-            SoundCue.NAV_MOVE -> error("handled above")
+            SoundCue.EDGE_BUMP -> Triple(196.0, 44, 68.0)
+            SoundCue.NAV_MOVE, SoundCue.REJECT_THUD -> error("handled above")
         }
         val n = sampleCount(durationMs)
         val out = DoubleArray(n)
@@ -182,6 +191,24 @@ object SoundscapeSynthesizer {
             out[i] = env * bell
         }
         return applyOnePoleLowPass(out, alpha = 0.28)
+    }
+
+    private fun synthesizeRejectThud(baseHz: Double): DoubleArray {
+        val n = sampleCount(120)
+        val out = DoubleArray(n)
+        val secondStart = sampleCount(52)
+        for (i in 0 until n) {
+            val t = i.toDouble() / SAMPLE_RATE_HZ
+            val env1 = raisedCosineAttack(t, 0.004) * exp(-55.0 * t)
+            var s = 0.72 * env1 * (sin(TWO_PI * baseHz * t) + 0.25 * sin(TWO_PI * (baseHz * 0.72) * t))
+            if (i >= secondStart) {
+                val t2 = (i - secondStart).toDouble() / SAMPLE_RATE_HZ
+                val env2 = raisedCosineAttack(t2, 0.004) * exp(-48.0 * t2)
+                s += 0.90 * env2 * (sin(TWO_PI * (baseHz * 0.84) * t2) + 0.22 * sin(TWO_PI * (baseHz * 0.56) * t2))
+            }
+            out[i] = s * tailFade(i, n, fadeSamples = 200)
+        }
+        return applyOnePoleLowPass(out, alpha = 0.20)
     }
 
     private fun normalizeToPcm16(samples: DoubleArray): ShortArray {

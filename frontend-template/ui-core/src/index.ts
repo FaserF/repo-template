@@ -7,6 +7,7 @@ export * from "./ambient-ribbon";
 export * from "./ambient-feed";
 export * from "./spoiler-veil";
 export * from "./motion";
+export * from "./motion-qol";
 export * from "./spatial-depth";
 export * from "./redactor";
 export * from "./media-connector";

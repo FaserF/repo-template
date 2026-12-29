@@ -102,10 +102,9 @@ fun CountBadgePill(
             .padding(horizontal = 4.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(
+        de.faserf.designsystem.motion.RollingNumberText(
             text = label,
-            maxLines = 1,
-            softWrap = false,
+            color = contentColor,
             style = TextStyle(
                 color = contentColor,
                 fontSize = 10.sp,

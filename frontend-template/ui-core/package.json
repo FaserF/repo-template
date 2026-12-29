@@ -43,6 +43,10 @@
       "types": "./dist/motion.d.ts",
       "import": "./dist/motion.js"
     },
+    "./motion-qol": {
+      "types": "./dist/motion-qol.d.ts",
+      "import": "./dist/motion-qol.js"
+    },
     "./media-connector": {
       "types": "./dist/media-connector.d.ts",
       "import": "./dist/media-connector.js"

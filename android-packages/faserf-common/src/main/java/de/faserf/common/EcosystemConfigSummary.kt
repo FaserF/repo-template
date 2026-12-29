@@ -31,6 +31,7 @@ fun FaserfRuntimeConfig.toRedactedSummaryJson(): JSONObject = JSONObject().apply
     put("local_adb_enabled", c.localAdbEnabled)
     put("use_ha_webview_dream", c.useHaWebViewDream)
     put("spatial_depth_mode", c.spatialDepthMode)
+    put("motion_mode", c.motionMode)
     put("launcher_tile_hidden", c.launcherTileHidden)
     put("form_factor_override", c.formFactorOverride)
     put("ai_assistant_provider", c.aiAssistantProvider)

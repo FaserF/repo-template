@@ -37,6 +37,8 @@ enum class SoundCue {
     CONFIRM_OPEN,
     BACK_DISMISS,
     TOGGLE_CHIME,
+    REJECT_THUD,
+    EDGE_BUMP,
 }
 
 /**

@@ -1,8 +1,23 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.designsystem.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import android.view.HapticFeedbackConstants
+import androidx.compose.ui.platform.LocalView
+import de.faserf.designsystem.motion.EmptyBackspaceImeInterceptor
+import de.faserf.designsystem.motion.emptyBackspaceKeyDetector
+import de.faserf.designsystem.motion.rejectShake
+import de.faserf.designsystem.motion.rememberEffectiveMotionMode
+import de.faserf.designsystem.motion.rememberRejectShakeState
+import de.faserf.tokens.FaserfMotionMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -72,8 +87,21 @@ fun FaserfGlassSearchBar(
     inputTestTag: String? = null,
     clearTestTag: String? = null,
     leadingIcon: (@Composable () -> Unit)? = null,
+    onRejectFeedback: (() -> Unit)? = null,
+    enableEmptyBackspaceShake: Boolean = true,
     trailingActions: @Composable RowScope.() -> Unit = {},
 ) {
+    val view = LocalView.current
+    val motionMode = rememberEffectiveMotionMode()
+    val shakeState = rememberRejectShakeState()
+    val triggerReject: () -> Unit = {
+        shakeState.trigger(motionMode)
+        if (onRejectFeedback != null) {
+            onRejectFeedback()
+        } else {
+            view.performHapticFeedback(HapticFeedbackConstants.REJECT)
+        }
+    }
     val isDark = LocalFaserfIsDark.current
     val isOled = LocalFaserfIsOled.current
     val scheme = MaterialTheme.colorScheme
@@ -98,6 +126,7 @@ fun FaserfGlassSearchBar(
     val containerModifier = Modifier
         .fillMaxWidth()
         .height(FaserfSearchBarHeight)
+        .rejectShake(shakeState, motionMode)
         .clip(SearchPillShape)
         .background(bgColor, SearchPillShape)
         .border(width = 1.dp, color = borderColor, shape = SearchPillShape)
@@ -155,7 +184,12 @@ fun FaserfGlassSearchBar(
             }
             trailingActions()
             val showClear = query.isNotEmpty() || onClearOrClose != null
-            if (showClear && !isLoading) {
+            val functional = FaserfMotionMode.allowsFunctionalFeedback(motionMode)
+            AnimatedVisibility(
+                visible = showClear && !isLoading,
+                enter = if (!functional) fadeIn(snap()) else scaleIn(spring(dampingRatio = 0.60f, stiffness = 620f), initialScale = 0.55f) + fadeIn(tween(110)),
+                exit = if (!functional) fadeOut(snap()) else scaleOut(tween(100), targetScale = 0.55f) + fadeOut(tween(100)),
+            ) {
                 val clearModifier = Modifier
                     .size(36.dp)
                     .let { m -> if (clearTestTag != null) m.testTag(clearTestTag) else m }
@@ -181,21 +215,45 @@ fun FaserfGlassSearchBar(
             innerContent(null)
         }
     } else {
-        BasicTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            singleLine = true,
-            textStyle = TextStyle(color = textColor, fontSize = 15.sp),
-            cursorBrush = SolidColor(accentColor),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
-            modifier = modifier
-                .fillMaxWidth()
-                .height(FaserfSearchBarHeight)
-                .let { m -> if (focusRequester != null) m.focusRequester(focusRequester) else m }
-                .let { m -> if (inputTestTag != null) m.testTag(inputTestTag) else m }
-                .onFocusChanged { focusState -> isFocused = focusState.isFocused },
-            decorationBox = { inner -> innerContent(inner) },
-        )
+        val textFieldContent: @Composable () -> Unit = {
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = TextStyle(color = textColor, fontSize = 15.sp),
+                cursorBrush = SolidColor(accentColor),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(
+                    onSearch = {
+                        if (query.isBlank() && enableEmptyBackspaceShake) triggerReject()
+                        else onSubmit()
+                    },
+                ),
+                modifier = modifier
+                    .fillMaxWidth()
+                    .height(FaserfSearchBarHeight)
+                    .let { m -> if (focusRequester != null) m.focusRequester(focusRequester) else m }
+                    .let { m -> if (inputTestTag != null) m.testTag(inputTestTag) else m }
+                    .let { m ->
+                        if (enableEmptyBackspaceShake) {
+                            m.emptyBackspaceKeyDetector(
+                                isEmpty = { query.isEmpty() },
+                                onEmptyBackspace = triggerReject,
+                            )
+                        } else m
+                    }
+                    .onFocusChanged { focusState -> isFocused = focusState.isFocused },
+                decorationBox = { inner -> innerContent(inner) },
+            )
+        }
+        if (enableEmptyBackspaceShake) {
+            EmptyBackspaceImeInterceptor(
+                isEmpty = { query.isEmpty() },
+                onEmptyBackspace = triggerReject,
+                content = textFieldContent,
+            )
+        } else {
+            textFieldContent()
+        }
     }
 }
