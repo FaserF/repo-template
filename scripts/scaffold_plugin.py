@@ -9,7 +9,7 @@ from pathlib import Path
 
 from plugin_defaults import SLUG_RE
 
-__version__ = "12.6.5"
+__version__ = "12.6.6"
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates" / "launcher-plugin"
 
 

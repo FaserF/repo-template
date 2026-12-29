@@ -46,7 +46,7 @@ except ModuleNotFoundError:
         soft_fail,
     )
 
-__version__ = "12.6.5"
+__version__ = "12.6.6"
 
 MARKER = _gh.MARKER
 SECRET_RULES = _gh.SECRET_RULES

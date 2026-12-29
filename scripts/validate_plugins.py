@@ -33,7 +33,7 @@ PLACEHOLDER_DOC_RE = re.compile(r"(\bTODO\b|\bTBD\b|\{\{[^}]+\}\})")
 SETUP_HEADING_RE = re.compile(r"^##\s+.*(setup|prerequisite|install|requirement)", re.IGNORECASE)
 DETAIL_HEADING_RE = re.compile(r"^##\s+.*(config|option|usage|secret|quick\s*start|feature|hook)", re.IGNORECASE)
 SUPPORTED_SCHEMA_VERSION = "2.1"
-__version__ = "12.6.5"
+__version__ = "12.6.6"
 VALID_KINDS = frozenset({
     "virtual_app", "audio_provider", "media_provider",
     "interface", "system_feature", "hybrid", "autonomous_assistant",

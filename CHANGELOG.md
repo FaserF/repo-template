@@ -1,5 +1,32 @@
 # Changelog
 
+## 12.6.6 (2026-12-29)
+
+### ✨ New Features
+
+- **media:** Centralize deep-link engine, stream auth/url policy, hero/chip UI, and freshness policy ([47b8179e](https://github.com/FaserF/repo-template/commit/47b8179e))
+- **logging,ha,android:** Centralize single-handler logging, typed errors, non-polling HA self-update, and R8 notify keep rules ([16bace9e](https://github.com/FaserF/repo-template/commit/16bace9e))
+- **wellbeing:** Unify calm-first v2 eye care, reminders, settings UI, and fix updater click-through ([056bae4d](https://github.com/FaserF/repo-template/commit/056bae4d))
+- **tv-channels,streaming:** Centralize plugin shelf channels, hide 3p previews by default, fix Disney+ 404 ([395912a7](https://github.com/FaserF/repo-template/commit/395912a7))
+- **android:** Add cold-start snapshots, idle dim -15% policy, dpad guard, session memory & at-a-glance primitives ([bb5b1c4c](https://github.com/FaserF/repo-template/commit/bb5b1c4c))
+- **search:** Centralize Pixel-grade universal search and HA-style SearchPluginRegistry (v12.7.0) ([f40d8969](https://github.com/FaserF/repo-template/commit/f40d8969))
+- **faserf-ctl:** Add multi-signal ADB UI crawler subcommand ([a6753051](https://github.com/FaserF/repo-template/commit/a6753051))
+- **android:** Refined liquid glass, charset decoder, collapsing settings search, and trampoline-free notify actions ([f34465ec](https://github.com/FaserF/repo-template/commit/f34465ec))
+- **android:** Centralize Shizuku/root auto-detection and show Auto-Grant feedback ([38bb6451](https://github.com/FaserF/repo-template/commit/38bb6451))
+
+### 🐛 Bug Fixes
+
+- **ha-templates:** Expose should_poll on zero-dep UpdateEntity fallback stub ([5d861815](https://github.com/FaserF/repo-template/commit/5d861815))
+- **designsystem:** Prevent Hero media card scroll shift and fix D-Pad button controls ([56be40f3](https://github.com/FaserF/repo-template/commit/56be40f3))
+- **build-runners:** Mount /repo-template rw for Gradle composite build outputs ([fa0e6e43](https://github.com/FaserF/repo-template/commit/fa0e6e43))
+- **build-runners:** Mount GitHub workspaces ro and forward GitHub Packages auth into builders ([e03328fc](https://github.com/FaserF/repo-template/commit/e03328fc))
+
+### 🔧 Maintenance
+
+- **frontend-template:** Sync package-lock.json with universal-search workspace ([c6e0d2ac](https://github.com/FaserF/repo-template/commit/c6e0d2ac))
+- **version:** Downgrade manual bump before automated release ([1c5225e0](https://github.com/FaserF/repo-template/commit/1c5225e0))
+- **pages-template:** Sync @faserf/tokens lockfile to 12.6.5 ([fd5fb236](https://github.com/FaserF/repo-template/commit/fd5fb236))
+
 ## 12.6.5 (2026-12-29)
 
 ### 🐛 Bug Fixes

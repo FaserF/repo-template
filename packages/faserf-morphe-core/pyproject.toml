@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "faserf-morphe-core"
-version = "12.6.5"
+version = "12.6.6"
 description = "Reusable, de-personalized Morphe/ReVanced APK patching, signing, incremental planning, private storage publishing, F-Droid/AutoMorph catalog generation, and generic fleet deployment library"
 readme = "README.md"
 license = "MIT"
