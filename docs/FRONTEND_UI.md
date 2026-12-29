@@ -1,5 +1,5 @@
 ---
-title: Universal Frontend UI Kits (v12.6.2)
+title: Universal Frontend UI Kits (v12.6.3)
 sidebar:
   label: Frontend UI Kits
 ---
