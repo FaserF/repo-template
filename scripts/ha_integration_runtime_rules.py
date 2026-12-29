@@ -13,6 +13,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+__version__ = "12.6.5"
+
 
 def _is_update_entity_base(base: ast.expr) -> bool:
     if isinstance(base, ast.Name):
