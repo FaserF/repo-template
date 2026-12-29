@@ -10,7 +10,7 @@ from typing import Any
 
 import yaml
 
-__version__ = "12.6.0"
+__version__ = "12.6.1"
 
 _ECOSYSTEM_CONNECTOR_HINTS: tuple[tuple[str, str, str], ...] = (
     (

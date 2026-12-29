@@ -1,5 +1,11 @@
 # Changelog
 
+## 12.6.1 (2026-12-29)
+
+### 🔄 CI / CD
+
+- **ci:** Resolve env in setup-android-gradle step and narrow ast-hardening eval check ([00a3f5c4](https://github.com/FaserF/repo-template/commit/00a3f5c4))
+
 ## 12.6.0 (2026-12-29)
 
 ### ✨ New Features
