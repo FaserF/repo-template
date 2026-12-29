@@ -9,15 +9,15 @@ inputs:
   sdk_packages:
     description: "Space-separated sdkmanager package specs"
     required: false
-    default: "'platforms;android-37.1' 'build-tools;37.0.0'"
+    default: "'platforms;android-37.2' 'platforms;android-37.1' 'build-tools;37.0.0'"
   sdk_cache_paths:
-    description: "Newline-separated paths to cache under ANDROID_SDK_ROOT (defaults to platforms/android-37.1 and build-tools/37.0.0)"
+    description: "Newline-separated paths to cache under ANDROID_SDK_ROOT (defaults to platforms/android-37.2, platforms/android-37.1, and build-tools/37.0.0)"
     required: false
     default: ""
   sdk_cache_key:
     description: "Cache key for actions/cache"
     required: false
-    default: "android-sdk-37.1-bt-37.0.0-v1"
+    default: "android-sdk-37.2-37.1-bt-37.0.0-v1"
   gradle_cache_read_only:
     description: "Whether Gradle cache is read-only"
     required: false
@@ -63,6 +63,7 @@ runs:
           if [ -n "${INPUT_PATHS}" ]; then
             printf '%s\n' "${INPUT_PATHS}"
           else
+            echo "${SDK_ROOT}/platforms/android-37.2"
             echo "${SDK_ROOT}/platforms/android-37.1"
             echo "${SDK_ROOT}/build-tools/37.0.0"
           fi

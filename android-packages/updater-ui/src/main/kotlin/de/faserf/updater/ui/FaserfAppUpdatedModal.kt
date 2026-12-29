@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.updater.ui
 
-import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -58,6 +58,8 @@ import androidx.compose.ui.unit.sp
 import de.faserf.automation.AutomationPermissionId
 import de.faserf.automation.PermissionDeltaReport
 import de.faserf.designsystem.dpad.faserfFocus
+import de.faserf.designsystem.motion.PredictiveBackSlideHandler
+import de.faserf.designsystem.motion.predictiveBackSlide
 import de.faserf.settingsui.FaserfPermissionGuideCard
 import de.faserf.updater.ChangelogEntry
 import de.faserf.updater.VersionPrecedence
@@ -88,7 +90,8 @@ fun FaserfAppUpdatedModal(
     accessibilityComponent: String = "",
     notificationListenerComponent: String = "",
 ) {
-    BackHandler(onBack = onDismiss)
+    val backSlide = remember { Animatable(0f) }
+    PredictiveBackSlideHandler(progress = backSlide, enabled = true, onBack = onDismiss)
     val primaryFocus = remember { FocusRequester() }
     LaunchedEffect(isTv) {
         if (isTv) {
@@ -180,7 +183,7 @@ fun FaserfAppUpdatedModal(
         FaserfUpdateBottomSheet(
             canDismiss = true,
             onDismiss = onDismiss,
-            modifier = modifier,
+            modifier = modifier.predictiveBackSlide(backSlide),
             topPeekPadding = 56.dp,
             maxHeight = 760.dp,
             headerContent = {

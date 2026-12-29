@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.ecosystem.platform
 
+import android.app.Activity
+import android.app.ActivityManager
 import android.app.ActivityOptions
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
@@ -16,6 +19,8 @@ import android.view.Surface
 import android.view.View
 import android.view.Window
 import android.view.WindowManager
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import androidx.core.view.HapticFeedbackConstantsCompat
 
 /**
@@ -126,6 +131,59 @@ object Android18PlatformCompat {
             window.colorMode = ActivityInfo.COLOR_MODE_HDR
             true
         }.getOrDefault(false)
+    }
+
+    /**
+     * Android 17 mandatory large-screen adaptivity: only lock landscape on true TV hardware;
+     * phones, tablets, foldables, App Bubbles, and desktop freeform windows stay adaptive.
+     */
+    fun applyAdaptiveOrientation(activity: Activity, isTvHardware: Boolean) {
+        val target = if (isTvHardware) {
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+        runCatching { activity.requestedOrientation = target }
+    }
+
+    /** Detects Android 15–18 desktop windowing / freeform mode. */
+    fun isDesktopWindowingMode(context: Context): Boolean {
+        val cfg = context.resources.configuration
+        return (cfg.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_DESK
+    }
+
+    /** Checks low-RAM / cgroup v2 soft memory budget hints (Android 17/18). */
+    fun isLowRamOrCgroupConstrained(context: Context): Boolean {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return false
+        if (am.isLowRamDevice) return true
+        return runCatching {
+            val mem = ActivityManager.MemoryInfo()
+            am.getMemoryInfo(mem)
+            mem.lowMemory || (mem.totalMem > 0L && mem.availMem.toFloat() / mem.totalMem.toFloat() < 0.14f)
+        }.getOrDefault(false)
+    }
+
+    /**
+     * Registers a non-consuming system navigation observer callback on API 36/37+
+     * (`OnBackInvokedDispatcher.PRIORITY_SYSTEM_NAVIGATION_OBSERVER`) via reflection so apps
+     * can persist state or emit telemetry on OS Back-to-Home without blocking predictive back.
+     */
+    fun registerSystemBackObserver(
+        activity: Activity,
+        onSystemBackObserved: () -> Unit,
+    ): AutoCloseable {
+        if (Build.VERSION.SDK_INT < 36) return AutoCloseable {}
+        return runCatching {
+            val dispatcher: OnBackInvokedDispatcher = activity.onBackInvokedDispatcher
+            val priorityField = dispatcher.javaClass.fields.firstOrNull { it.name == "PRIORITY_SYSTEM_NAVIGATION_OBSERVER" }
+                ?: OnBackInvokedDispatcher::class.java.getField("PRIORITY_SYSTEM_NAVIGATION_OBSERVER")
+            val priority = priorityField.getInt(null)
+            val callback = OnBackInvokedCallback { onSystemBackObserved() }
+            dispatcher.registerOnBackInvokedCallback(priority, callback)
+            AutoCloseable {
+                runCatching { dispatcher.unregisterOnBackInvokedCallback(callback) }
+            }
+        }.getOrElse { AutoCloseable {} }
     }
 
     object OemHaptics {

@@ -3,8 +3,9 @@ package de.faserf.settingsui
 
 import android.os.Build
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -63,9 +64,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.faserf.designsystem.motion.PredictiveLayerPeekContainer
+import de.faserf.designsystem.motion.rememberPredictiveBackScrubState
 import de.faserf.designsystem.tokens.FaserfShapes
 import de.faserf.designsystem.tokens.FaserfTypography
-import kotlinx.coroutines.CancellationException
 
 /**
  * Pixel Android 17 Expressive Settings shell.
@@ -86,6 +88,7 @@ fun Pixel11ProSettingsShell(
     initialEntryId: String? = null,
     overrideColorScheme: androidx.compose.material3.ColorScheme? = null,
     customSlotRenderer: @Composable (slotKey: String) -> Unit = {},
+    interceptRootExit: Boolean = false,
     onExitRoot: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -127,6 +130,7 @@ fun Pixel11ProSettingsShell(
             initialSectionId = initialSectionId,
             initialEntryId = initialEntryId,
             customSlotRenderer = customSlotRenderer,
+            interceptRootExit = interceptRootExit,
             onExitRoot = onExitRoot,
         )
     }
@@ -142,6 +146,7 @@ private fun Pixel11ProSettingsContent(
     initialSectionId: String? = null,
     initialEntryId: String? = null,
     customSlotRenderer: @Composable (slotKey: String) -> Unit = {},
+    interceptRootExit: Boolean = false,
     onExitRoot: (() -> Unit)? = null,
 ) {
     var navStack by remember(initialSectionId, initialEntryId) {
@@ -167,38 +172,107 @@ private fun Pixel11ProSettingsContent(
     }
     var searchQuery by remember { mutableStateOf("") }
     var activeChoice by remember { mutableStateOf<SettingsEntry.SingleChoice?>(null) }
-    var backProgress by remember { mutableFloatStateOf(0f) }
+    var poppedByGesture by remember { mutableStateOf(false) }
 
     val orderedSections = remember(schema) { schema.orderedForPhone() }
     val resolvedFrame = remember(schema, navStack) { navStack.resolveCurrent(schema) }
+    val parentFrame = remember(schema, navStack) { SettingsBackPolicy.parentFrameFor(schema, navStack) }
     val searchResults = remember(schema, searchQuery) {
         SettingsSearchEngine.search(schema, searchQuery, SettingsFormFactor.PHONE)
     }
-
-    PredictiveBackHandler(enabled = !navStack.isAtRoot) { progressFlow ->
-        try {
-            progressFlow.collect { event -> backProgress = event.progress }
-            navStack = navStack.pop().first
-        } catch (e: CancellationException) {
-            backProgress = 0f
-            throw e
-        } finally {
-            backProgress = 0f
+    val backAction = SettingsBackPolicy.resolveAction(searchQuery, navStack.frames.size)
+    val scrubState = rememberPredictiveBackScrubState(
+        enabled = backAction != SettingsBackAction.DELEGATE_EXIT,
+    ) {
+        when (backAction) {
+            SettingsBackAction.CLEAR_SEARCH -> {
+                poppedByGesture = true
+                searchQuery = ""
+            }
+            SettingsBackAction.POP_FRAME -> {
+                poppedByGesture = true
+                navStack = navStack.pop().first
+            }
+            SettingsBackAction.DELEGATE_EXIT -> Unit
         }
     }
-    BackHandler(enabled = navStack.isAtRoot && onExitRoot != null) { onExitRoot?.invoke() }
+    BackHandler(enabled = interceptRootExit && backAction == SettingsBackAction.DELEGATE_EXIT && onExitRoot != null) {
+        onExitRoot?.invoke()
+    }
 
     val subBarBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+
+    val renderFrameBody: @Composable (SettingsNavFrame?) -> Unit = { frame ->
+        if (frame == null) {
+            val visibleCategories = remember(orderedSections) {
+                orderedSections.filter { section ->
+                    section.groups.any { group ->
+                        group.entries.any { it.isVisibleOn(SettingsFormFactor.PHONE) }
+                    }
+                }
+            }
+            val grouped = remember(visibleCategories) {
+                visibleCategories.groupBy { SettingsIconsAndPalette.inferCategoryGroup(it) }
+            }
+            LazyColumn(
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(SettingsSegmentedShapeSpec.GROUP_GAP_DP.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                grouped.forEach { (groupKey, sectionsInGroup) ->
+                    item(key = "cat_group_$groupKey") {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(SettingsSegmentedShapeSpec.ITEM_GAP_DP.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            sectionsInGroup.forEachIndexed { index, section ->
+                                PixelCategoryCard(
+                                    section = section,
+                                    shape = SettingsIconsAndPalette.segmentedShape(index, sectionsInGroup.size),
+                                    isDark = isDark,
+                                    onClick = {
+                                        poppedByGesture = false
+                                        navStack = navStack.pushSection(section)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            LazyColumn(
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(SettingsSegmentedShapeSpec.GROUP_GAP_DP.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                frame.groups.forEach { group ->
+                    val visibleEntries = group.entries.filter { it.isVisibleOn(SettingsFormFactor.PHONE) }
+                    if (visibleEntries.isNotEmpty()) {
+                        item(key = "group_${frame.id}_${group.id}") {
+                            PixelSegmentedSection(
+                                title = group.title,
+                                entries = visibleEntries,
+                                isDark = isDark,
+                                isCommunityPlugin = group.isCommunityPlugin,
+                                onOpenSubPage = { page ->
+                                    poppedByGesture = false
+                                    navStack = navStack.pushSubPage(page)
+                                },
+                                onOpenChoice = { activeChoice = it },
+                                customSlotRenderer = customSlotRenderer,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     Scaffold(
         modifier = modifier
             .fillMaxSize()
-            .then(if (!navStack.isAtRoot) Modifier.nestedScroll(subBarBehavior.nestedScrollConnection) else Modifier)
-            .graphicsLayer {
-                val scale = 1f - (backProgress * 0.04f)
-                scaleX = scale
-                scaleY = scale
-            },
+            .then(if (!navStack.isAtRoot) Modifier.nestedScroll(subBarBehavior.nestedScrollConnection) else Modifier),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         topBar = {
             if (navStack.isAtRoot) {
@@ -253,7 +327,10 @@ private fun Pixel11ProSettingsContent(
                         )
                     },
                     navigationIcon = {
-                        IconButton(onClick = { navStack = navStack.pop().first }) {
+                        IconButton(onClick = {
+                            poppedByGesture = false
+                            navStack = navStack.pop().first
+                        }) {
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
                         }
                     },
@@ -272,81 +349,57 @@ private fun Pixel11ProSettingsContent(
                 .padding(innerPadding),
         ) {
             AnimatedContent(
-                targetState = Pair(searchQuery.isNotBlank(), resolvedFrame),
-                contentKey = { (searching, frame) -> "$searching:${frame?.id}" },
+                targetState = Triple(searchQuery.isNotBlank(), resolvedFrame, navStack.frames.size),
+                contentKey = { (searching, frame, _) -> "$searching:${frame?.id}" },
                 transitionSpec = {
-                    (fadeIn() + slideInHorizontally { it / 6 }) togetherWith
-                        (fadeOut() + slideOutHorizontally { -it / 6 })
+                    if (poppedByGesture) {
+                        poppedByGesture = false
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else if (SettingsBackPolicy.isForwardTransition(initialState.third, targetState.third)) {
+                        (fadeIn() + slideInHorizontally { it / 5 }) togetherWith
+                            (fadeOut() + slideOutHorizontally { -it / 5 })
+                    } else {
+                        (fadeIn() + slideInHorizontally { -it / 5 }) togetherWith
+                            (fadeOut() + slideOutHorizontally { it / 5 })
+                    }
                 },
                 label = "pixel_settings_content",
                 modifier = Modifier.weight(1f),
-            ) { (searching, activeFrame) ->
-                if (searching) {
-                    PixelSearchResultsList(
-                        results = searchResults,
-                        isDark = isDark,
-                        onOpenSubPage = { page ->
-                            searchQuery = ""
-                            navStack = navStack.pushSubPage(page)
-                        },
-                        onOpenChoice = { activeChoice = it },
-                        customSlotRenderer = customSlotRenderer,
-                    )
-                } else if (activeFrame == null) {
-                    val visibleCategories = remember(orderedSections) {
-                        orderedSections.filter { section ->
-                            section.groups.any { group ->
-                                group.entries.any { it.isVisibleOn(SettingsFormFactor.PHONE) }
-                            }
+            ) { (searching, activeFrame, _) ->
+                val activePeekProgress = if (backAction != SettingsBackAction.DELEGATE_EXIT) scrubState.progress else 0f
+                val peekUnderneath: (@Composable () -> Unit)? = when (backAction) {
+                    SettingsBackAction.CLEAR_SEARCH -> ({
+                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest)) {
+                            renderFrameBody(resolvedFrame)
                         }
-                    }
-                    val grouped = remember(visibleCategories) {
-                        visibleCategories.groupBy { SettingsIconsAndPalette.inferCategoryGroup(it) }
-                    }
-                    LazyColumn(
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
-                        verticalArrangement = Arrangement.spacedBy(SettingsSegmentedShapeSpec.GROUP_GAP_DP.dp),
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        grouped.forEach { (groupKey, sectionsInGroup) ->
-                            item(key = "cat_group_$groupKey") {
-                                Column(
-                                    verticalArrangement = Arrangement.spacedBy(SettingsSegmentedShapeSpec.ITEM_GAP_DP.dp),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    sectionsInGroup.forEachIndexed { index, section ->
-                                        PixelCategoryCard(
-                                            section = section,
-                                            shape = SettingsIconsAndPalette.segmentedShape(index, sectionsInGroup.size),
-                                            isDark = isDark,
-                                            onClick = { navStack = navStack.pushSection(section) },
-                                        )
-                                    }
-                                }
-                            }
+                    })
+                    SettingsBackAction.POP_FRAME -> ({
+                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest)) {
+                            renderFrameBody(parentFrame)
                         }
-                    }
-                } else {
-                    LazyColumn(
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
-                        verticalArrangement = Arrangement.spacedBy(SettingsSegmentedShapeSpec.GROUP_GAP_DP.dp),
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        activeFrame.groups.forEach { group ->
-                            val visibleEntries = group.entries.filter { it.isVisibleOn(SettingsFormFactor.PHONE) }
-                            if (visibleEntries.isNotEmpty()) {
-                                item(key = "group_${activeFrame.id}_${group.id}") {
-                                    PixelSegmentedSection(
-                                        title = group.title,
-                                        entries = visibleEntries,
-                                        isDark = isDark,
-                                        isCommunityPlugin = group.isCommunityPlugin,
-                                        onOpenSubPage = { page -> navStack = navStack.pushSubPage(page) },
-                                        onOpenChoice = { activeChoice = it },
-                                        customSlotRenderer = customSlotRenderer,
-                                    )
-                                }
-                            }
+                    })
+                    SettingsBackAction.DELEGATE_EXIT -> null
+                }
+                PredictiveLayerPeekContainer(
+                    progress = activePeekProgress,
+                    swipeEdge = scrubState.swipeEdge,
+                    underneathContent = peekUnderneath,
+                ) {
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest)) {
+                        if (searching) {
+                            PixelSearchResultsList(
+                                results = searchResults,
+                                isDark = isDark,
+                                onOpenSubPage = { page ->
+                                    poppedByGesture = false
+                                    searchQuery = ""
+                                    navStack = navStack.pushSubPage(page)
+                                },
+                                onOpenChoice = { activeChoice = it },
+                                customSlotRenderer = customSlotRenderer,
+                            )
+                        } else {
+                            renderFrameBody(activeFrame)
                         }
                     }
                 }

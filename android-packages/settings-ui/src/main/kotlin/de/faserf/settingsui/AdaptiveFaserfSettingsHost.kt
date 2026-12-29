@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -47,9 +46,10 @@ import androidx.compose.ui.unit.dp
 import de.faserf.designsystem.adaptive.AdaptiveViewportMetrics
 import de.faserf.designsystem.adaptive.FoldableHingePosture
 import de.faserf.designsystem.adaptive.rememberAdaptiveViewportMetrics
+import de.faserf.designsystem.motion.PredictiveLayerPeekContainer
+import de.faserf.designsystem.motion.rememberPredictiveBackScrubState
 import de.faserf.designsystem.tokens.FaserfShapes
 import de.faserf.designsystem.tokens.FaserfTypography
-import kotlinx.coroutines.CancellationException
 
 /**
  * Single universal entrypoint selecting:
@@ -70,6 +70,7 @@ fun AdaptiveFaserfSettingsHost(
     oled: Boolean = false,
     overrideColorScheme: androidx.compose.material3.ColorScheme? = null,
     customSlotRenderer: @Composable (slotKey: String) -> Unit = {},
+    interceptRootExit: Boolean = false,
     onExit: (() -> Unit)? = null,
 ) {
     if (isTv) {
@@ -123,6 +124,7 @@ fun AdaptiveFaserfSettingsHost(
                 initialEntryId = initialEntryId,
                 modifier = modifier,
                 customSlotRenderer = customSlotRenderer,
+                interceptRootExit = interceptRootExit,
                 onExit = onExit,
             )
         }
@@ -138,6 +140,7 @@ fun AdaptiveFaserfSettingsHost(
             initialEntryId = initialEntryId,
             overrideColorScheme = overrideColorScheme,
             customSlotRenderer = customSlotRenderer,
+            interceptRootExit = interceptRootExit,
             onExitRoot = onExit,
         )
     }
@@ -153,6 +156,7 @@ private fun AdaptiveTwoPaneSettingsContent(
     initialEntryId: String? = null,
     modifier: Modifier = Modifier,
     customSlotRenderer: @Composable (slotKey: String) -> Unit = {},
+    interceptRootExit: Boolean = false,
     onExit: (() -> Unit)? = null,
 ) {
     val orderedSections = remember(schema) { schema.orderedForPhone() }
@@ -181,20 +185,13 @@ private fun AdaptiveTwoPaneSettingsContent(
         mutableStateOf(initial)
     }
     var activeChoice by remember { mutableStateOf<SettingsEntry.SingleChoice?>(null) }
-    var backProgress by remember { mutableFloatStateOf(0f) }
 
     val canPopSubPage = detailStack.frames.size > 1
-    PredictiveBackHandler(enabled = canPopSubPage) { events ->
-        try {
-            events.collect { ev -> backProgress = ev.progress.coerceIn(0f, 1f) }
-            backProgress = 0f
-            detailStack = detailStack.pop().first
-        } catch (cancel: CancellationException) {
-            backProgress = 0f
-            throw cancel
-        }
+    val parentDetailFrame = remember(schema, detailStack) { SettingsBackPolicy.parentFrameFor(schema, detailStack) }
+    val scrubState = rememberPredictiveBackScrubState(enabled = canPopSubPage) {
+        detailStack = detailStack.pop().first
     }
-    BackHandler(enabled = !canPopSubPage && onExit != null) { onExit?.invoke() }
+    BackHandler(enabled = interceptRootExit && !canPopSubPage && onExit != null) { onExit?.invoke() }
 
     val hingeGapDp = when {
         viewport.foldPosture == FoldableHingePosture.BOOK_HALF_OPENED && viewport.hingeRectDp?.isSeparating == true ->
@@ -272,60 +269,68 @@ private fun AdaptiveTwoPaneSettingsContent(
         Spacer(Modifier.width(hingeGapDp.dp))
 
         // Detail Pane
-        Column(
-            modifier = Modifier
-                .weight(0.62f)
-                .fillMaxHeight()
-                .graphicsLayer {
-                    val scale = 1f - (backProgress * 0.04f)
-                    scaleX = scale
-                    scaleY = scale
-                },
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        val renderDetailFrame: @Composable (SettingsNavFrame?, Boolean) -> Unit = { frame, showBack ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surfaceContainerLowest),
             ) {
-                if (canPopSubPage) {
-                    IconButton(onClick = { detailStack = detailStack.pop().first }) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                    }
-                }
-                Text(
-                    text = resolvedFrame?.title ?: "",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (resolvedFrame != null) {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(SettingsSegmentedShapeSpec.GROUP_GAP_DP.dp),
-                    contentPadding = PaddingValues(bottom = 28.dp),
-                    modifier = Modifier.fillMaxSize(),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                 ) {
-                    resolvedFrame.groups.forEach { group ->
-                        val visibleEntries = group.entries.filter { it.isVisibleOn(SettingsFormFactor.PHONE) }
-                        if (visibleEntries.isNotEmpty()) {
-                            item(key = "detail_${resolvedFrame.id}_${group.id}") {
-                                PixelSegmentedSection(
-                                    title = group.title,
-                                    entries = visibleEntries,
-                                    isDark = isDark,
-                                    isCommunityPlugin = group.isCommunityPlugin,
-                                    onOpenSubPage = { page -> detailStack = detailStack.pushSubPage(page) },
-                                    onOpenChoice = { activeChoice = it },
-                                    customSlotRenderer = customSlotRenderer,
-                                )
+                    if (showBack) {
+                        IconButton(onClick = { detailStack = detailStack.pop().first }) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                        }
+                    }
+                    Text(
+                        text = frame?.title ?: "",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (frame != null) {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(SettingsSegmentedShapeSpec.GROUP_GAP_DP.dp),
+                        contentPadding = PaddingValues(bottom = 28.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        frame.groups.forEach { group ->
+                            val visibleEntries = group.entries.filter { it.isVisibleOn(SettingsFormFactor.PHONE) }
+                            if (visibleEntries.isNotEmpty()) {
+                                item(key = "detail_${frame.id}_${group.id}") {
+                                    PixelSegmentedSection(
+                                        title = group.title,
+                                        entries = visibleEntries,
+                                        isDark = isDark,
+                                        isCommunityPlugin = group.isCommunityPlugin,
+                                        onOpenSubPage = { page -> detailStack = detailStack.pushSubPage(page) },
+                                        onOpenChoice = { activeChoice = it },
+                                        customSlotRenderer = customSlotRenderer,
+                                    )
+                                }
                             }
                         }
                     }
+                } else {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Spacer(Modifier.height(1.dp))
+                    }
                 }
-            } else {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Spacer(Modifier.height(1.dp))
-                }
+            }
+        }
+        Box(modifier = Modifier.weight(0.62f).fillMaxHeight()) {
+            PredictiveLayerPeekContainer(
+                progress = if (canPopSubPage) scrubState.progress else 0f,
+                swipeEdge = scrubState.swipeEdge,
+                underneathContent = parentDetailFrame?.let { pf ->
+                    { renderDetailFrame(pf, detailStack.frames.size > 2) }
+                },
+            ) {
+                renderDetailFrame(resolvedFrame, canPopSubPage)
             }
         }
     }

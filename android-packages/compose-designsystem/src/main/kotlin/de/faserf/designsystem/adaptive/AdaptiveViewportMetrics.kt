@@ -1,10 +1,18 @@
 package de.faserf.designsystem.adaptive
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.window.layout.FoldingFeature
+import androidx.window.layout.WindowInfoTracker
 import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -272,6 +280,15 @@ object AdaptiveViewportCalculator {
     private data class Quint(val a: Int, val b: Int, val c: Int, val d: Int, val e: Int)
 }
 
+private fun Context.findActivity(): Activity? {
+    var ctx: Context? = this
+    while (ctx is ContextWrapper) {
+        if (ctx is Activity) return ctx
+        ctx = ctx.baseContext
+    }
+    return null
+}
+
 @Composable
 fun rememberAdaptiveViewportMetrics(
     isTvHardware: Boolean,
@@ -279,6 +296,41 @@ fun rememberAdaptiveViewportMetrics(
 ): AdaptiveViewportMetrics {
     val cfg = LocalConfiguration.current
     val density = LocalDensity.current
+    val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
+    val foldInfo by produceState(
+        initialValue = FoldableHingePosture.FLAT to (null as HingeOcclusionRect?),
+        key1 = activity,
+        key2 = density.density,
+    ) {
+        if (activity == null || isTvHardware) {
+            value = FoldableHingePosture.FLAT to null
+            return@produceState
+        }
+        runCatching {
+            WindowInfoTracker.getOrCreate(activity).windowLayoutInfo(activity).collect { layoutInfo ->
+                val fold = layoutInfo.displayFeatures.filterIsInstance<FoldingFeature>().firstOrNull()
+                if (fold == null || fold.state == FoldingFeature.State.FLAT) {
+                    value = FoldableHingePosture.FLAT to null
+                } else {
+                    val posture = if (fold.orientation == FoldingFeature.Orientation.VERTICAL) {
+                        FoldableHingePosture.BOOK_HALF_OPENED
+                    } else {
+                        FoldableHingePosture.TABLETOP_HALF_OPENED
+                    }
+                    val b = fold.bounds
+                    val d = density.density.coerceAtLeast(0.5f)
+                    val rect = HingeOcclusionRect(
+                        leftDp = b.left / d,
+                        topDp = b.top / d,
+                        widthDp = b.width() / d,
+                        heightDp = b.height() / d,
+                    )
+                    value = posture to rect
+                }
+            }
+        }
+    }
     return remember(
         cfg.screenWidthDp,
         cfg.screenHeightDp,
@@ -286,14 +338,17 @@ fun rememberAdaptiveViewportMetrics(
         density.fontScale,
         isTvHardware,
         formFactorOverride,
+        foldInfo,
     ) {
-        AdaptiveViewportCalculator.compute(
+        AdaptiveViewportCalculator.computeWithPosture(
             widthDp = cfg.screenWidthDp,
             heightDp = cfg.screenHeightDp,
             densityDpi = cfg.densityDpi,
             fontScale = density.fontScale,
             isTvHardware = isTvHardware,
             formFactorOverride = formFactorOverride,
+            foldPosture = foldInfo.first,
+            hingeRectDp = foldInfo.second,
         )
     }
 }

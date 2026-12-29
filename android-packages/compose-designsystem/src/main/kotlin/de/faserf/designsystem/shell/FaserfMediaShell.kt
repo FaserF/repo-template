@@ -94,6 +94,8 @@ fun FaserfMediaShell(
     autoHideBottomBar: Boolean = true,
     hideAboveBarOnScroll: Boolean = false,
     transparentBackground: Boolean = true,
+    interceptBack: Boolean = false,
+    underneathPreview: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var showSourceSheet by remember { mutableStateOf(false) }
@@ -156,6 +158,8 @@ fun FaserfMediaShell(
         autoHideBottomBar = autoHideBottomBar,
         hideAboveBarOnScroll = hideAboveBarOnScroll,
         transparentBackground = transparentBackground,
+        interceptBack = interceptBack,
+        underneathPreview = underneathPreview,
         content = {
             if (isTv) {
                 ProvideFaserfTvPivotScroll { content() }

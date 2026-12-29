@@ -1,8 +1,10 @@
 package de.faserf.designsystem.components
 
 import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -13,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,9 +23,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import de.faserf.designsystem.dpad.rememberIsReducedMotion
 import de.faserf.designsystem.motion.FaserfMotion
 import de.faserf.designsystem.tokens.FaserfMotionTokens
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 /**
  * Critically damped mini-to-full player sheet host (`d=1.0, k=195`, backdrop scale `0.92`,
@@ -38,15 +43,21 @@ fun MorphingPlayerSheetHost(
     modifier: Modifier = Modifier,
 ) {
     var dragOffsetPx by remember { mutableFloatStateOf(0f) }
-    var backProgress by remember { mutableFloatStateOf(0f) }
+    val backAnim = remember { Animatable(0f) }
+    val backProgress = backAnim.value
+    val scope = rememberCoroutineScope()
+    val reducedMotion = rememberIsReducedMotion()
 
     PredictiveBackHandler(enabled = expanded) { events ->
         try {
-            events.collect { event -> backProgress = event.progress.coerceIn(0f, 1f) }
-            backProgress = 0f
+            events.collect { event -> backAnim.snapTo(event.progress.coerceIn(0f, 1f)) }
+            backAnim.snapTo(0f)
             onExpandedChange(false)
         } catch (cancel: CancellationException) {
-            backProgress = 0f
+            scope.launch {
+                if (reducedMotion) backAnim.snapTo(0f)
+                else backAnim.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 480f, visibilityThreshold = 0.001f))
+            }
             throw cancel
         }
     }

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.settingsui
 
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -43,7 +43,6 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.CancellationException
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -62,6 +61,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.faserf.designsystem.motion.PredictiveLayerPeekContainer
+import de.faserf.designsystem.motion.rememberPredictiveBackScrubState
 import de.faserf.designsystem.tokens.FaserfEco
 import de.faserf.designsystem.tokens.FaserfShapes
 import de.faserf.designsystem.tokens.FaserfTypography
@@ -132,7 +133,7 @@ fun GoogleTvStreamerSettingsShell(
         var navStack by remember { mutableStateOf(SettingsNavigationStack()) }
         var pendingRestoreFocusId by remember { mutableStateOf<String?>(null) }
         var detailControlsConsumeLeft by remember { mutableStateOf(false) }
-        var backProgress by remember { mutableFloatStateOf(0f) }
+        var poppedByGesture by remember { mutableStateOf(false) }
         val rootRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
         var hasRootFocus by remember { mutableStateOf(false) }
 
@@ -168,29 +169,19 @@ fun GoogleTvStreamerSettingsShell(
             emitCue(SoundCue.BACK_DISMISS)
         }
 
-        PredictiveBackHandler(enabled = !navStack.isAtRoot) { events ->
-            try {
-                events.collect { ev -> backProgress = ev.progress.coerceIn(0f, 1f) }
-                backProgress = 0f
-                popFrame()
-            } catch (cancel: CancellationException) {
-                backProgress = 0f
-                throw cancel
-            }
+        val subScrub = rememberPredictiveBackScrubState(enabled = !navStack.isAtRoot) {
+            poppedByGesture = true
+            popFrame()
         }
-        BackHandler(enabled = navStack.isAtRoot && onDismissOverlay != null) {
+        val rootScrub = rememberPredictiveBackScrubState(enabled = navStack.isAtRoot && onDismissOverlay != null) {
             onDismissOverlay?.invoke()
         }
+        val scrimAlpha = (1f - rootScrub.progress * 0.85f).coerceIn(0f, 1f)
 
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .background(TvSettingsColors.Scrim)
-                .graphicsLayer {
-                    val scale = 1f - (backProgress * 0.04f)
-                    scaleX = scale
-                    scaleY = scale
-                }
+                .background(TvSettingsColors.Scrim.copy(alpha = TvSettingsColors.Scrim.alpha * scrimAlpha))
                 .onKeyEvent { ev ->
                     if (
                         ev.type == KeyEventType.KeyDown &&
@@ -198,6 +189,7 @@ fun GoogleTvStreamerSettingsShell(
                         !navStack.isAtRoot &&
                         !detailControlsConsumeLeft
                     ) {
+                        poppedByGesture = false
                         popFrame()
                         true
                     } else {
@@ -206,19 +198,36 @@ fun GoogleTvStreamerSettingsShell(
                 },
         ) {
             val resolvedFrame = remember(schema, navStack) { navStack.resolveCurrent(schema) }
+            val parentFrame = remember(schema, navStack) { SettingsBackPolicy.parentFrameFor(schema, navStack) }
             val resolvedBreadcrumbs = remember(schema, navStack) { navStack.resolveBreadcrumbs(schema) }
             AnimatedContent(
-                targetState = resolvedFrame,
-                contentKey = { frame -> frame?.id },
+                targetState = Triple(resolvedFrame, navStack.frames.size, navStack.isAtRoot),
+                contentKey = { (frame, _, _) -> frame?.id },
                 transitionSpec = {
-                    (fadeIn() + slideInHorizontally { it / 5 }) togetherWith
-                        (fadeOut() + slideOutHorizontally { -it / 6 })
+                    if (poppedByGesture) {
+                        poppedByGesture = false
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else if (SettingsBackPolicy.isForwardTransition(initialState.second, targetState.second)) {
+                        (fadeIn() + slideInHorizontally { it / 5 }) togetherWith
+                            (fadeOut() + slideOutHorizontally { -it / 6 })
+                    } else {
+                        (fadeIn() + slideInHorizontally { -it / 5 }) togetherWith
+                            (fadeOut() + slideOutHorizontally { it / 6 })
+                    }
                 },
                 label = "gtv_settings_shell",
                 modifier = Modifier.fillMaxSize(),
-            ) { activeFrame ->
+            ) { (activeFrame, _, _) ->
                 if (activeFrame == null) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                translationX = rootScrub.progress * 180.dp.toPx()
+                                alpha = (1f - rootScrub.progress * 0.4f).coerceIn(0f, 1f)
+                            },
+                        contentAlignment = Alignment.CenterEnd,
+                    ) {
                         TvQuickSettingsOverlay(
                             title = title,
                             accountHeader = schema.accountHeader,
@@ -227,34 +236,51 @@ fun GoogleTvStreamerSettingsShell(
                             rootRequesters = rootRequesters,
                             pendingRestoreFocusId = pendingRestoreFocusId,
                             onFocusRestored = { pendingRestoreFocusId = null },
-                            onSectionFocused = {
-                                if (hasRootFocus) emitCue(SoundCue.NAV_MOVE) else hasRootFocus = true
-                            },
+                            onSectionFocused = { if (hasRootFocus) emitCue(SoundCue.NAV_MOVE) else hasRootFocus = true },
                             onOpenSection = { section ->
+                                poppedByGesture = false
                                 emitCue(SoundCue.CONFIRM_OPEN)
                                 navStack = navStack.pushSection(section, returnFocusId = section.id)
                             },
                         )
                     }
-                } else if (
-                    aboutInfo != null &&
-                    SettingsTopPillars.classifySectionId(activeFrame.id) == SettingsTopPillarId.ABOUT
-                ) {
-                    FaserfFocusedAboutView(info = aboutInfo, isTv = true, onBack = ::popFrame)
                 } else {
-                    TvTwoPaneDetailView(
-                        rootTitle = title,
-                        breadcrumbs = resolvedBreadcrumbs,
-                        frame = activeFrame,
-                        restoreFocusEntryId = pendingRestoreFocusId,
-                        onFocusRestored = { pendingRestoreFocusId = null },
-                        onHorizontalControlFocused = { detailControlsConsumeLeft = it },
-                        onBack = ::popFrame,
-                        onPushSubPage = { subPage ->
-                            navStack = navStack.pushSubPage(subPage, returnFocusId = subPage.id)
+                    val fgContent: @Composable () -> Unit = {
+                        if (aboutInfo != null && SettingsTopPillars.classifySectionId(activeFrame.id) == SettingsTopPillarId.ABOUT) {
+                            FaserfFocusedAboutView(info = aboutInfo, isTv = true, onBack = ::popFrame)
+                        } else {
+                            TvTwoPaneDetailView(
+                                rootTitle = title, breadcrumbs = resolvedBreadcrumbs, frame = activeFrame,
+                                restoreFocusEntryId = pendingRestoreFocusId,
+                                onFocusRestored = { pendingRestoreFocusId = null },
+                                onHorizontalControlFocused = { detailControlsConsumeLeft = it },
+                                onBack = { poppedByGesture = false; popFrame() },
+                                onPushSubPage = { subPage -> poppedByGesture = false; navStack = navStack.pushSubPage(subPage, returnFocusId = subPage.id) },
+                                onSoundCue = ::emitCue, customSlotRenderer = customSlotRenderer,
+                            )
+                        }
+                    }
+                    PredictiveLayerPeekContainer(
+                        progress = if (!navStack.isAtRoot) subScrub.progress else 0f,
+                        swipeEdge = subScrub.swipeEdge,
+                        underneathContent = {
+                            if (parentFrame != null) {
+                                TvTwoPaneDetailView(
+                                    rootTitle = title, breadcrumbs = resolvedBreadcrumbs.dropLast(1), frame = parentFrame,
+                                    restoreFocusEntryId = null, onFocusRestored = {}, onHorizontalControlFocused = {},
+                                    onBack = {}, onPushSubPage = {}, onSoundCue = {}, customSlotRenderer = customSlotRenderer,
+                                )
+                            } else {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+                                    TvQuickSettingsOverlay(
+                                        title = title, accountHeader = schema.accountHeader, sections = orderedSections,
+                                        deviceSwitcher = schema.deviceSwitcher, rootRequesters = mutableMapOf(),
+                                        pendingRestoreFocusId = null, onFocusRestored = {}, onSectionFocused = {}, onOpenSection = {},
+                                    )
+                                }
+                            }
                         },
-                        onSoundCue = ::emitCue,
-                        customSlotRenderer = customSlotRenderer,
+                        foregroundContent = fgContent,
                     )
                 }
             }

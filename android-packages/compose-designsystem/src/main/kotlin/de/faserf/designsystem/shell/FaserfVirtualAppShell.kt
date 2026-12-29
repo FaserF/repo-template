@@ -187,6 +187,8 @@ fun FaserfVirtualAppShell(
     hideAboveBarOnScroll: Boolean = false,
     useLegacySidebar: Boolean = false,
     transparentBackground: Boolean = false,
+    interceptBack: Boolean = false,
+    underneathPreview: (@Composable () -> Unit)? = null,
     onOpenSubAppInfo: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -205,27 +207,20 @@ fun FaserfVirtualAppShell(
         androidx.compose.runtime.LaunchedEffect(selectedTabId) {
             resolvedChrome.reveal()
         }
-        var backProgress by remember { mutableFloatStateOf(0f) }
-        PredictiveBackHandler(enabled = true) { progressFlow ->
-            try {
-                progressFlow.collect { event -> backProgress = event.progress }
-                onBack()
-            } catch (cancel: CancellationException) {
-                backProgress = 0f
-                throw cancel
-            } finally {
-                backProgress = 0f
-            }
-        }
+        val backScrub = de.faserf.designsystem.motion.rememberPredictiveBackScrubState(
+            enabled = interceptBack,
+            onBack = onBack,
+        )
         val rootMod = modifier
             .fillMaxSize()
-            .graphicsLayer {
-                val scale = 1f - (backProgress * 0.04f)
-                scaleX = scale
-                scaleY = scale
-            }
             .background(if (transparentBackground) Color.Transparent else MaterialTheme.colorScheme.background)
-            .let { if (applySafeInsets) it.windowInsetsPadding(WindowInsets.safeDrawing) else it }
+            .let {
+                if (applySafeInsets) {
+                    it.windowInsetsPadding(WindowInsets.safeDrawing)
+                } else {
+                    it
+                }
+            }
 
         val topBar: @Composable () -> Unit = {
             FaserfVirtualTopBar(
@@ -376,10 +371,22 @@ fun FaserfVirtualAppShell(
                 }
             }
         }
-        if (isTv) {
-            ProvideFaserfTvPivotScroll(content = shellContent)
+        val wrappedShell: @Composable () -> Unit = {
+            if (isTv) {
+                ProvideFaserfTvPivotScroll(content = shellContent)
+            } else {
+                shellContent()
+            }
+        }
+        if (interceptBack && (underneathPreview != null || backScrub.isPeeking)) {
+            de.faserf.designsystem.motion.PredictiveLayerPeekContainer(
+                progress = backScrub.progress,
+                swipeEdge = backScrub.swipeEdge,
+                underneathContent = underneathPreview,
+                foregroundContent = wrappedShell,
+            )
         } else {
-            shellContent()
+            wrappedShell()
         }
     }
 }

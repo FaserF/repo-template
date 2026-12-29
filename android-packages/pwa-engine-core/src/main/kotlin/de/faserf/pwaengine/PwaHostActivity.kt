@@ -24,6 +24,7 @@ import android.webkit.WebView
 import android.widget.FrameLayout
 import android.widget.ProgressBar
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -77,6 +78,7 @@ class PwaHostActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         PwaRegistryStore.ensureLoaded(applicationContext)
         PwaJsBridge.ensureNotificationChannel(applicationContext)
@@ -208,7 +210,9 @@ class PwaHostActivity : AppCompatActivity() {
                 ),
                 PwaJsBridge.JS_INTERFACE_NAME,
             )
-            webViewClient = PwaWebViewHelper.createWebViewClient(this@PwaHostActivity, pwa, progressBar)
+            webViewClient = PwaWebViewHelper.createWebViewClient(this@PwaHostActivity, pwa, progressBar) {
+                updateBackCallbackEnabled()
+            }
             webChromeClient = createWebChromeClient()
             setDownloadListener { url, ua, disp, mime, _ ->
                 PwaWebViewHelper.enqueueDownload(this@PwaHostActivity, url, ua, disp, mime)
@@ -250,6 +254,7 @@ class PwaHostActivity : AppCompatActivity() {
             fullscreenContainer.addView(view)
             fullscreenContainer.visibility = View.VISIBLE
             webView?.visibility = View.GONE
+            updateBackCallbackEnabled()
             WindowInsetsControllerCompat(window, window.decorView).hide(WindowInsetsCompat.Type.systemBars())
         }
 
@@ -311,6 +316,7 @@ class PwaHostActivity : AppCompatActivity() {
         customView = null
         customViewCallback?.onCustomViewHidden()
         customViewCallback = null
+        updateBackCallbackEnabled()
         WindowInsetsControllerCompat(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
     }
 
@@ -318,19 +324,31 @@ class PwaHostActivity : AppCompatActivity() {
         webView?.evaluateJavascript("window.__faserfPwaMediaAction && window.__faserfPwaMediaAction('$action');", null)
     }
 
+    private var backCallback: OnBackPressedCallback? = null
+
+    private fun updateBackCallbackEnabled() {
+        backCallback?.isEnabled = customView != null || webView?.canGoBack() == true
+    }
+
     private fun setupBackNavigation() {
-        onBackPressedDispatcher.addCallback(
-            this,
-            object : OnBackPressedCallback(true) {
-                override fun handleOnBackPressed() {
-                    when {
-                        customView != null -> hideCustomView()
-                        webView?.canGoBack() == true -> webView?.goBack()
-                        else -> finish()
+        val cb = object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() {
+                when {
+                    customView != null -> hideCustomView()
+                    webView?.canGoBack() == true -> {
+                        webView?.goBack()
+                        updateBackCallbackEnabled()
+                    }
+                    else -> {
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
                     }
                 }
-            },
-        )
+            }
+        }
+        backCallback = cb
+        onBackPressedDispatcher.addCallback(this, cb)
+        updateBackCallbackEnabled()
     }
 
     private fun isGranted(permission: String): Boolean =

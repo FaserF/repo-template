@@ -46,17 +46,25 @@ internal object PwaWebViewHelper {
         context: Context,
         pwa: InstalledPwa,
         progressBar: ProgressBar,
+        onHistoryChanged: (Boolean) -> Unit = {},
     ): WebViewClient = object : WebViewClient() {
         override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
             super.onPageStarted(view, url, favicon)
             progressBar.visibility = View.VISIBLE
+            onHistoryChanged(view.canGoBack())
             view.evaluateJavascript(PwaJsBridge.BOOTSTRAP_JS, null)
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
             super.onPageFinished(view, url)
             progressBar.visibility = View.GONE
+            onHistoryChanged(view.canGoBack())
             view.evaluateJavascript(PwaJsBridge.BOOTSTRAP_JS, null)
+        }
+
+        override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+            super.doUpdateVisitedHistory(view, url, isReload)
+            onHistoryChanged(view.canGoBack())
         }
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {

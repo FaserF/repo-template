@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.designsystem.motion
 
+import android.os.Build
+import android.view.HapticFeedbackConstants
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
@@ -11,12 +14,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.core.view.HapticFeedbackConstantsCompat
+import de.faserf.designsystem.dpad.rememberIsReducedMotion
+import de.faserf.designsystem.glass.FaserfGlassTier
+import de.faserf.designsystem.glass.LocalFaserfGlassTier
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -60,6 +74,83 @@ class PixelHomeReturnController(
 @Composable
 fun rememberPixelHomeReturnController(scope: CoroutineScope): PixelHomeReturnController =
     remember(scope) { PixelHomeReturnController(scope) }
+
+/**
+ * Shared Android 14–18 predictive back scrub state with spring-animated cancellation,
+ * edge tracking, haptics (`GESTURE_START` + `SEGMENT_TICK` at 35%), and 120Hz LTPO burst.
+ */
+@Stable
+class PredictiveBackScrubState internal constructor(
+    internal val progressAnim: Animatable<Float, *> = Animatable(0f),
+) {
+    val progress: Float get() = progressAnim.value
+    var swipeEdge: Int by mutableIntStateOf(0)
+        internal set
+    val isPeeking: Boolean get() = progressAnim.value > 0.005f
+
+    suspend fun snapTo(value: Float) {
+        progressAnim.snapTo(value.coerceIn(0f, 1f))
+    }
+
+    suspend fun resetAnimated(staticMode: Boolean) {
+        if (staticMode) {
+            progressAnim.snapTo(0f)
+        } else {
+            progressAnim.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(dampingRatio = 0.86f, stiffness = 480f, visibilityThreshold = 0.001f),
+            )
+        }
+    }
+}
+
+@Composable
+fun rememberPredictiveBackScrubState(
+    enabled: Boolean,
+    onBack: () -> Unit,
+): PredictiveBackScrubState {
+    val state = remember { PredictiveBackScrubState() }
+    val currentOnBack by rememberUpdatedState(onBack)
+    val scope = rememberCoroutineScope()
+    val view = LocalView.current
+    val reducedMotion = rememberIsReducedMotion()
+    val tier = LocalFaserfGlassTier.current
+    val staticMode = reducedMotion || tier == FaserfGlassTier.OLED_ZERO_BLUR
+
+    PredictiveBackHandler(enabled = enabled) { events ->
+        var started = false
+        var crossed = false
+        try {
+            events.collect { ev ->
+                if (!started) {
+                    started = true
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        view.performHapticFeedback(HapticFeedbackConstants.GESTURE_START)
+                    }
+                    if (Build.VERSION.SDK_INT >= 35) {
+                        runCatching {
+                            val m = view.javaClass.getMethod("setRequestedFrameRate", Float::class.javaPrimitiveType)
+                            m.invoke(view, 120f)
+                        }
+                    }
+                }
+                state.swipeEdge = ev.swipeEdge
+                val p = ev.progress.coerceIn(0f, 1f)
+                state.snapTo(p)
+                if (!crossed && p >= 0.35f) {
+                    crossed = true
+                    view.performHapticFeedback(HapticFeedbackConstantsCompat.SEGMENT_TICK)
+                }
+            }
+            state.snapTo(0f)
+            currentOnBack()
+        } catch (cancel: CancellationException) {
+            scope.launch { state.resetAnimated(staticMode) }
+            throw cancel
+        }
+    }
+    return state
+}
 
 /**
  * Android 17 true multi-layer predictive back/home peek container.

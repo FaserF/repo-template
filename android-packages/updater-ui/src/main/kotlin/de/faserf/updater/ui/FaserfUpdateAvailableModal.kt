@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.updater.ui
 
-import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,6 +32,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.unit.dp
+import de.faserf.designsystem.motion.PredictiveBackSlideHandler
+import de.faserf.designsystem.motion.predictiveBackSlide
 import de.faserf.designsystem.tokens.FaserfDarkColors
 import de.faserf.updater.ChangelogParser
 import kotlinx.coroutines.delay
@@ -57,7 +59,8 @@ fun FaserfUpdateAvailableModal(
     modifier: Modifier = Modifier,
 ) {
     val isBusy = model.phase == OtaUiPhase.Downloading || model.phase == OtaUiPhase.Verifying || model.phase == OtaUiPhase.Installing
-    BackHandler {
+    val backSlide = remember { Animatable(0f) }
+    PredictiveBackSlideHandler(progress = backSlide, enabled = true) {
         if (isBusy) onCancel() else onDismissLater()
     }
 
@@ -149,7 +152,7 @@ fun FaserfUpdateAvailableModal(
         FaserfUpdateBottomSheet(
             canDismiss = !isBusy,
             onDismiss = onDismissLater,
-            modifier = modifier,
+            modifier = modifier.predictiveBackSlide(backSlide),
             topPeekPadding = 56.dp,
             maxHeight = 720.dp,
             headerContent = {

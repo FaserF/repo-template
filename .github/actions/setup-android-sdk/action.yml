@@ -5,7 +5,7 @@ inputs:
   packages:
     description: "Space-separated sdkmanager package specs"
     required: false
-    default: "'platforms;android-37.1' 'build-tools;37.0.0'"
+    default: "'platforms;android-37.2' 'platforms;android-37.1' 'build-tools;37.0.0'"
   cache_paths:
     description: "Newline-separated paths to cache under ANDROID_SDK_ROOT"
     required: true
