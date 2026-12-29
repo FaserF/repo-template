@@ -47,6 +47,27 @@ class StreamingCoreTest {
         val searchUrl = StreamingDeepLinkBuilder.buildSearchUrl(StreamingService.PRIME_VIDEO, "The Boys")
         assertTrue(searchUrl.contains("primevideo.com"))
         assertTrue(searchUrl.contains("The+Boys"))
+
+        val disneySearch = StreamingDeepLinkBuilder.buildSearchUrl(StreamingService.DISNEY_PLUS, "Andor")
+        assertEquals(StreamingService.DISNEY_PLUS.webHomeUrl, disneySearch)
+        assertTrue(!disneySearch.contains("/search"))
+
+        assertTrue(StreamingDeepLinkBuilder.isDirectServiceDeepLink("nflx://www.netflix.com/title/80057281", StreamingService.NETFLIX))
+        assertTrue(StreamingDeepLinkBuilder.isDirectServiceDeepLink("https://www.disneyplus.com/browse/entity-123", StreamingService.DISNEY_PLUS))
+        assertTrue(StreamingDeepLinkBuilder.isDirectServiceDeepLink("https://www.primevideo.com/detail/0ABC", StreamingService.PRIME_VIDEO))
+        assertTrue(!StreamingDeepLinkBuilder.isDirectServiceDeepLink("https://www.themoviedb.org/movie/555/watch?locale=DE", StreamingService.NETFLIX))
+        assertTrue(!StreamingDeepLinkBuilder.isDirectServiceDeepLink("https://www.netflix.com/search?q=Dune", StreamingService.NETFLIX))
+
+        val tmdbTitle = StreamingTitle(
+            id = "tmdb:555",
+            title = "Dune",
+            service = StreamingService.NETFLIX,
+            webUrl = "https://www.themoviedb.org/movie/555/watch?locale=DE",
+        )
+        val tmdbTvTarget = StreamingDeepLinkBuilder.buildForTitle(tmdbTitle, StreamingPlatform.ANDROID_TV)
+        assertEquals("https://www.themoviedb.org/movie/555/watch?locale=DE", tmdbTvTarget.fallbackUri)
+        assertEquals("Dune", tmdbTvTarget.searchQuery)
+        assertTrue(!StreamingDeepLinkBuilder.isDirectServiceDeepLink(tmdbTvTarget.primaryUri, StreamingService.NETFLIX))
     }
 
     @Test
