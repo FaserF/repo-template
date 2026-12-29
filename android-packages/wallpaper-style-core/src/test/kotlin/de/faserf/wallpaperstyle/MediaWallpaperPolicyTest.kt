@@ -126,9 +126,10 @@ class MediaWallpaperPolicyTest {
         val defaults = ScreensaverDimmingConfig()
         assertEquals(1.0f, MediaWallpaperPolicy.computeAutoDimmingFactor(5 * 60_000L, defaults), 0.001f)
         assertEquals(1.0f, MediaWallpaperPolicy.computeAutoDimmingFactor(10 * 60_000L, defaults), 0.001f)
-        assertEquals(0.65f, MediaWallpaperPolicy.computeAutoDimmingFactor(20 * 60_000L, defaults), 0.001f)
-        assertEquals(0.30f, MediaWallpaperPolicy.computeAutoDimmingFactor(30 * 60_000L, defaults), 0.001f)
-        assertEquals(0.30f, MediaWallpaperPolicy.computeAutoDimmingFactor(90 * 60_000L, defaults), 0.001f)
+        // With -15% deep-idle offset: default 30% -> 15% effective floor, midpoint = 0.575f.
+        assertEquals(0.575f, MediaWallpaperPolicy.computeAutoDimmingFactor(20 * 60_000L, defaults), 0.001f)
+        assertEquals(0.15f, MediaWallpaperPolicy.computeAutoDimmingFactor(30 * 60_000L, defaults), 0.001f)
+        assertEquals(0.15f, MediaWallpaperPolicy.computeAutoDimmingFactor(90 * 60_000L, defaults), 0.001f)
         assertTrue(MediaWallpaperPolicy.isDeepPowerSave(30 * 60_000L, defaults))
         assertFalse(MediaWallpaperPolicy.isDeepPowerSave(15 * 60_000L, defaults))
 
@@ -137,8 +138,9 @@ class MediaWallpaperPolicyTest {
         assertFalse(MediaWallpaperPolicy.isDeepPowerSave(60 * 60_000L, disabled))
 
         val custom = ScreensaverDimmingConfig(enabled = true, startAfterMinutes = 5, rampDurationMinutes = 10, minBrightnessPercent = 40)
-        assertEquals(0.70f, MediaWallpaperPolicy.computeAutoDimmingFactor(10 * 60_000L, custom), 0.001f)
-        assertEquals(0.40f, MediaWallpaperPolicy.computeAutoDimmingFactor(20 * 60_000L, custom), 0.001f)
+        // With -15% deep-idle offset: configured 40% -> 25% effective floor, midpoint = 0.625f.
+        assertEquals(0.625f, MediaWallpaperPolicy.computeAutoDimmingFactor(10 * 60_000L, custom), 0.001f)
+        assertEquals(0.25f, MediaWallpaperPolicy.computeAutoDimmingFactor(20 * 60_000L, custom), 0.001f)
     }
 
     @Test

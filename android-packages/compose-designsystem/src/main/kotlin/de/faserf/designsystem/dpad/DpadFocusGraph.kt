@@ -180,14 +180,29 @@ fun Modifier.faserfFocus(
 }
 
 /** Routes DPAD_DOWN from a top tab directly into [contentEntryRequester] (zero 1.dp targets). */
-fun Modifier.explicitTabDownEntry(contentEntryRequester: FocusRequester): Modifier =
+fun Modifier.explicitTabDownEntry(
+    contentEntryRequester: FocusRequester,
+    cooldownMs: Long = DpadNavigationGuard.HEADER_DOWN_COOLDOWN_MS,
+): Modifier = composed {
+    val guard = remember(cooldownMs) { DpadNavigationGuard(cooldownMs = cooldownMs) }
     onPreviewKeyEvent { ev ->
-        if (ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionDown) {
-            runCatching { contentEntryRequester.requestFocus() }.isSuccess
-        } else {
-            false
+        when (
+            guard.evaluate(
+                key = ev.key,
+                isKeyDown = ev.type == KeyEventType.KeyDown,
+                repeatCount = ev.nativeKeyEvent.repeatCount,
+                handledKeys = setOf(Key.DirectionDown),
+            )
+        ) {
+            DpadKeyDecision.ALLOW -> {
+                runCatching { contentEntryRequester.requestFocus() }
+                true
+            }
+            DpadKeyDecision.CONSUME_SUPPRESSED -> true
+            DpadKeyDecision.IGNORE -> false
         }
     }
+}
 
 /** Centers focused cards inside TV LazyRows / LazyColumns. */
 @OptIn(ExperimentalFoundationApi::class)
