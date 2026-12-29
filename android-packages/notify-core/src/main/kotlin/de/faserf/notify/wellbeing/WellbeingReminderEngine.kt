@@ -34,10 +34,13 @@ data class PresenceSuppression(
     val sleeping: Boolean = false,
     val quietHours: Boolean = false,
     val away: Boolean = false,
+    val dndActive: Boolean = false,
+    val dndPauseShorts: Boolean = false,
 ) {
     fun suppresses(kind: WellbeingKind): Boolean = when {
         sleeping || away -> true
         inCall -> true
+        dndActive -> if (kind == WellbeingKind.SHORTS_LIMIT) dndPauseShorts else true
         cinema -> kind != WellbeingKind.SHORTS_LIMIT
         quietHours -> kind != WellbeingKind.SHORTS_LIMIT
         else -> false
