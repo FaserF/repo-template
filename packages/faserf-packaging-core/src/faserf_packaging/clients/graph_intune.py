@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-import base64
-import json
 import logging
-import xml.etree.ElementTree as ET
+import tempfile
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -16,24 +15,40 @@ from faserf_packaging.clients.graph_base import (
     GraphBaseClient,
 )
 from faserf_packaging.clients.graph_entra import EntraIdMixin
+from faserf_packaging.clients.graph_intune_scripts import IntuneScriptsMixin
 from faserf_packaging.models import IntuneWinPackageResult
 from faserf_packaging.packers.intunewin_packer import inspect_intunewin_metadata
 
 logger = logging.getLogger(__name__)
 
-_REQUIRED_GRAPH_ROLES: tuple[str, ...] = (
-    "DeviceManagementApps.ReadWrite.All",
-    "DeviceManagementConfiguration.ReadWrite.All",
-)
+_INNER_INTUNEWIN_ENTRY = "IntuneWinPackage/Contents/IntunePackage.intunewin"
 
-_SCRIPT_ENDPOINTS: dict[str, str] = {
-    "powershell": f"{GRAPH_BETA}/deviceManagement/deviceManagementScripts",
-    "remediation": f"{GRAPH_BETA}/deviceManagement/deviceHealthScripts",
-    "macos": f"{GRAPH_BETA}/deviceManagement/deviceShellScripts",
-}
+_DEFAULT_WIN32_RETURN_CODES: list[dict[str, Any]] = [
+    {"returnCode": 0, "type": "success"},
+    {"returnCode": 1707, "type": "success"},
+    {"returnCode": 3010, "type": "softReboot"},
+    {"returnCode": 1641, "type": "hardReboot"},
+    {"returnCode": 1618, "type": "retry"},
+]
 
 
-class GraphIntuneClient(EntraIdMixin, GraphBaseClient):
+def _default_win32_detection_rules(setup_file: str) -> list[dict[str, Any]]:
+    file_name = Path(setup_file).name or "setup.exe"
+    return [
+        {
+            "@odata.type": "#microsoft.graph.win32LobAppFileSystemRule",
+            "ruleType": "detection",
+            "path": "%ProgramFiles%",
+            "fileOrFolderName": file_name,
+            "check32BitOn64System": False,
+            "operationType": "exists",
+            "operator": "notConfigured",
+            "comparisonValue": None,
+        }
+    ]
+
+
+class GraphIntuneClient(IntuneScriptsMixin, EntraIdMixin, GraphBaseClient):
     """Client for Microsoft Intune Win32/LOB apps, scripts, assignments, and Entra ID."""
 
     # --- Apps ---
@@ -45,8 +60,10 @@ class GraphIntuneClient(EntraIdMixin, GraphBaseClient):
         app_info: dict[str, Any],
         *,
         chunk_size: int = DEFAULT_CHUNK_SIZE,
+        poll_interval_s: float = 2.0,
+        poll_timeout_s: float = 300.0,
     ) -> str:
-        """Create Win32 LOB app metadata, upload encrypted chunks, and commit."""
+        """Create Win32 LOB app metadata, upload inner encrypted blob, poll, and commit."""
         if isinstance(package, IntuneWinPackageResult):
             pkg = package
         elif isinstance(package, dict):
@@ -62,15 +79,20 @@ class GraphIntuneClient(EntraIdMixin, GraphBaseClient):
 
         display_name = app_info.get("displayName") or app_info.get("display_name") or pkg.package_name
         install_cmd = (
-            app_info.get("installCommandLine")
-            or app_info.get("install_command")
-            or pkg.setup_file
+            app_info.get("installCommandLine") or app_info.get("install_command") or pkg.setup_file
         )
         uninstall_cmd = (
-            app_info.get("uninstallCommandLine")
-            or app_info.get("uninstall_command")
-            or ""
+            app_info.get("uninstallCommandLine") or app_info.get("uninstall_command") or f"{pkg.setup_file} /uninstall"
         )
+        setup_file = str(app_info.get("setupFilePath") or pkg.setup_file)
+        run_as = str(app_info.get("runAsAccount") or "system")
+        install_exp = app_info.get("installExperience") or {
+            "runAsAccount": run_as,
+            "deviceRestartBehavior": "suppress",
+        }
+        rules = app_info.get("rules") or app_info.get("detectionRules") or _default_win32_detection_rules(setup_file)
+        return_codes = app_info.get("returnCodes") or list(_DEFAULT_WIN32_RETURN_CODES)
+
         base = f"{GRAPH_BETA}/deviceAppManagement"
         headers = self._headers(token)
         app_payload = {
@@ -81,8 +103,12 @@ class GraphIntuneClient(EntraIdMixin, GraphBaseClient):
             "displayVersion": app_info.get("displayVersion") or app_info.get("display_version"),
             "installCommandLine": install_cmd,
             "uninstallCommandLine": uninstall_cmd,
+            "setupFilePath": setup_file,
+            "installExperience": install_exp,
             "applicableArchitectures": app_info.get("applicableArchitectures", "x64"),
             "fileName": pkg_path.name,
+            "rules": rules,
+            "returnCodes": return_codes,
         }
         create_resp = self._session.post(
             f"{base}/mobileApps", headers=headers, json=app_payload, timeout=self._timeout
@@ -91,44 +117,62 @@ class GraphIntuneClient(EntraIdMixin, GraphBaseClient):
         app_id = str(create_resp.json()["id"])
 
         cv_resp = self._session.post(
-            f"{base}/mobileApps/{app_id}/contentVersions",
-            headers=headers,
-            json={},
-            timeout=self._timeout,
+            f"{base}/mobileApps/{app_id}/contentVersions", headers=headers, json={}, timeout=self._timeout
         )
         cv_resp.raise_for_status()
         cv_id = str(cv_resp.json()["id"])
 
-        file_size = pkg_path.stat().st_size
-        file_payload = {
-            "@odata.type": "#microsoft.graph.mobileAppContentFile",
-            "name": pkg_path.name,
-            "size": pkg.unencrypted_content_size,
-            "sizeEncrypted": file_size,
-            "manifest": None,
-            "isDependency": False,
-        }
-        file_resp = self._session.post(
-            f"{base}/mobileApps/{app_id}/contentVersions/{cv_id}/files",
-            headers=headers,
-            json=file_payload,
-            timeout=self._timeout,
-        )
-        file_resp.raise_for_status()
-        file_data = file_resp.json()
-        file_id = str(file_data["id"])
-        self._upload_blob_chunked(str(file_data["uploadUrl"]), pkg_path, chunk_size=chunk_size)
+        with tempfile.TemporaryDirectory(prefix="iw-upload-") as tmpdir:
+            inner_blob_path = Path(tmpdir) / "IntunePackage.intunewin"
+            with zipfile.ZipFile(pkg_path, mode="r") as outer_zip:
+                with outer_zip.open(_INNER_INTUNEWIN_ENTRY, mode="r") as src, inner_blob_path.open("wb") as dst:
+                    while chunk := src.read(1024 * 1024):
+                        dst.write(chunk)
+            encrypted_size = inner_blob_path.stat().st_size
 
-        self._session.post(
-            f"{base}/mobileApps/{app_id}/contentVersions/{cv_id}/files/{file_id}/commit",
+            file_payload = {
+                "@odata.type": "#microsoft.graph.mobileAppContentFile",
+                "name": "IntunePackage.intunewin",
+                "size": pkg.unencrypted_content_size,
+                "sizeEncrypted": encrypted_size,
+                "manifest": None,
+                "isDependency": False,
+            }
+            file_resp = self._session.post(
+                f"{base}/mobileApps/{app_id}/contentVersions/{cv_id}/files",
+                headers=headers,
+                json=file_payload,
+                timeout=self._timeout,
+            )
+            file_resp.raise_for_status()
+            file_data = file_resp.json()
+            file_id = str(file_data["id"])
+            file_url = f"{base}/mobileApps/{app_id}/contentVersions/{cv_id}/files/{file_id}"
+
+            ready_data = self._poll_content_file_state(
+                token, file_url, "azureStorageUriRequestSuccess",
+                initial_data=file_data, timeout_s=poll_timeout_s, poll_interval_s=poll_interval_s,
+            )
+            upload_url = str(ready_data.get("azureStorageUri") or ready_data.get("uploadUrl") or "")
+            if not upload_url:
+                raise RuntimeError("Graph did not return azureStorageUri for Win32 content upload")
+            self._upload_blob_chunked(upload_url, inner_blob_path, chunk_size=chunk_size)
+
+        commit_resp = self._session.post(
+            f"{file_url}/commit",
             headers=headers,
             json={"fileEncryptionInfo": pkg.to_graph_encryption_info()},
             timeout=self._timeout,
-        ).raise_for_status()
-        self._session.post(
-            f"{base}/mobileApps/{app_id}/contentVersions/{cv_id}/commit",
+        )
+        commit_resp.raise_for_status()
+        self._poll_content_file_state(
+            token, file_url, "commitFileSuccess",
+            timeout_s=poll_timeout_s, poll_interval_s=poll_interval_s,
+        )
+        self._session.patch(
+            f"{base}/mobileApps/{app_id}",
             headers=headers,
-            json={},
+            json={"@odata.type": "#microsoft.graph.win32LobApp", "committedContentVersion": cv_id},
             timeout=self._timeout,
         ).raise_for_status()
         return app_id
@@ -140,6 +184,8 @@ class GraphIntuneClient(EntraIdMixin, GraphBaseClient):
         app_info: dict[str, Any],
         *,
         chunk_size: int = DEFAULT_CHUNK_SIZE,
+        poll_interval_s: float = 2.0,
+        poll_timeout_s: float = 300.0,
     ) -> str:
         """Create and upload an unencrypted Windows MSI Line-of-Business app."""
         path = Path(msi_path)
@@ -192,18 +238,29 @@ class GraphIntuneClient(EntraIdMixin, GraphBaseClient):
         )
         file_resp.raise_for_status()
         file_data = file_resp.json()
-        self._upload_blob_chunked(str(file_data["uploadUrl"]), path, chunk_size=chunk_size)
+        file_id = str(file_data["id"])
+        file_url = f"{base}/mobileApps/{app_id}/contentVersions/{cv_id}/files/{file_id}"
+
+        ready_data = self._poll_content_file_state(
+            token, file_url, "azureStorageUriRequestSuccess",
+            initial_data=file_data, timeout_s=poll_timeout_s, poll_interval_s=poll_interval_s,
+        )
+        upload_url = str(ready_data.get("azureStorageUri") or ready_data.get("uploadUrl") or "")
+        if not upload_url:
+            raise RuntimeError("Graph did not return azureStorageUri for MSI content upload")
+        self._upload_blob_chunked(upload_url, path, chunk_size=chunk_size)
 
         self._session.post(
-            f"{base}/mobileApps/{app_id}/contentVersions/{cv_id}/files/{file_data['id']}/commit",
-            headers=headers,
-            json={},
-            timeout=self._timeout,
+            f"{file_url}/commit", headers=headers, json={}, timeout=self._timeout
         ).raise_for_status()
-        self._session.post(
-            f"{base}/mobileApps/{app_id}/contentVersions/{cv_id}/commit",
+        self._poll_content_file_state(
+            token, file_url, "commitFileSuccess",
+            timeout_s=poll_timeout_s, poll_interval_s=poll_interval_s,
+        )
+        self._session.patch(
+            f"{base}/mobileApps/{app_id}",
             headers=headers,
-            json={},
+            json={"@odata.type": "#microsoft.graph.windowsMobileMSI", "committedContentVersion": cv_id},
             timeout=self._timeout,
         ).raise_for_status()
         return app_id
@@ -276,109 +333,6 @@ class GraphIntuneClient(EntraIdMixin, GraphBaseClient):
         resp.raise_for_status()
         return resp.json() if resp.content else payload
 
-    # --- Scripts (PowerShell, Remediation, macOS Shell) ---
-
-    def create_powershell_script(
-        self,
-        token: str,
-        name: str,
-        description: str,
-        script_content: str | bytes,
-        *,
-        run_as_account: str = "system",
-    ) -> dict[str, Any]:
-        payload = {
-            "@odata.type": "#microsoft.graph.deviceManagementScript",
-            "displayName": name,
-            "description": description,
-            "scriptContent": self._b64(script_content),
-            "runAsAccount": run_as_account,
-            "enforceSignatureCheck": False,
-            "runAs32Bit": False,
-        }
-        resp = self._session.post(
-            _SCRIPT_ENDPOINTS["powershell"],
-            headers=self._headers(token),
-            json=payload,
-            timeout=self._timeout,
-        )
-        resp.raise_for_status()
-        return resp.json()
-
-    def create_remediation_script(
-        self,
-        token: str,
-        name: str,
-        description: str,
-        detection_content: str | bytes,
-        remediation_content: str | bytes,
-        *,
-        run_as_account: str = "system",
-    ) -> dict[str, Any]:
-        payload = {
-            "@odata.type": "#microsoft.graph.deviceHealthScript",
-            "displayName": name,
-            "description": description,
-            "detectionScriptContent": self._b64(detection_content),
-            "remediationScriptContent": self._b64(remediation_content),
-            "runAsAccount": run_as_account,
-            "enforceSignatureCheck": False,
-            "runAs32Bit": False,
-            "isGlobalScript": False,
-        }
-        resp = self._session.post(
-            _SCRIPT_ENDPOINTS["remediation"],
-            headers=self._headers(token),
-            json=payload,
-            timeout=self._timeout,
-        )
-        resp.raise_for_status()
-        return resp.json()
-
-    def create_macos_shell_script(
-        self,
-        token: str,
-        name: str,
-        description: str,
-        script_content: str | bytes,
-        *,
-        run_as_account: str = "system",
-    ) -> dict[str, Any]:
-        payload = {
-            "@odata.type": "#microsoft.graph.deviceShellScript",
-            "displayName": name,
-            "description": description,
-            "scriptContent": self._b64(script_content),
-            "runAsAccount": run_as_account,
-            "retryCount": 3,
-            "blockExecutionNotifications": True,
-            "executionFrequency": "PT15M",
-        }
-        resp = self._session.post(
-            _SCRIPT_ENDPOINTS["macos"],
-            headers=self._headers(token),
-            json=payload,
-            timeout=self._timeout,
-        )
-        resp.raise_for_status()
-        return resp.json()
-
-    def list_scripts(self, token: str, kind: str = "powershell") -> list[dict[str, Any]]:
-        if kind not in _SCRIPT_ENDPOINTS:
-            raise ValueError(f"Unsupported script kind: {kind}")
-        return self._get_paginated(token, _SCRIPT_ENDPOINTS[kind])
-
-    def delete_script(self, token: str, script_id: str, kind: str = "powershell") -> bool:
-        if kind not in _SCRIPT_ENDPOINTS:
-            raise ValueError(f"Unsupported script kind: {kind}")
-        resp = self._session.delete(
-            f"{_SCRIPT_ENDPOINTS[kind]}/{script_id}",
-            headers=self._headers(token),
-            timeout=self._timeout,
-        )
-        resp.raise_for_status()
-        return True
-
     def update_app(self, token: str, app_id: str, patch: dict[str, Any]) -> dict[str, Any]:
         """Update Intune mobileApp metadata."""
         url = f"{GRAPH_BETA}/deviceAppManagement/mobileApps/{app_id}"
@@ -392,87 +346,6 @@ class GraphIntuneClient(EntraIdMixin, GraphBaseClient):
         resp = self._session.delete(url, headers=self._headers(token), timeout=self._timeout)
         resp.raise_for_status()
         return True
-
-    @staticmethod
-    def verify_token_permissions(token: str) -> dict[str, Any]:
-        """Decode JWT payload roles/scopes (without returning raw token) and report missing Graph roles."""
-        parts = token.split(".")
-        if len(parts) < 2:
-            return {"valid_jwt": False, "roles": [], "scopes": [], "missing_recommended": list(_REQUIRED_GRAPH_ROLES)}
-        padded = parts[1] + "=" * ((4 - len(parts[1]) % 4) % 4)
-        try:
-            claims = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8"))
-        except (ValueError, UnicodeDecodeError):
-            return {"valid_jwt": False, "roles": [], "scopes": [], "missing_recommended": list(_REQUIRED_GRAPH_ROLES)}
-        roles = [str(r) for r in (claims.get("roles") or []) if str(r)]
-        raw_scp = str(claims.get("scp") or "")
-        scopes = [s for s in raw_scp.split() if s]
-        present = set(roles) | set(scopes)
-        missing = [r for r in _REQUIRED_GRAPH_ROLES if r not in present]
-        return {
-            "valid_jwt": True,
-            "roles": sorted(roles),
-            "scopes": sorted(scopes),
-            "missing_recommended": missing,
-            "exp": claims.get("exp"),
-        }
-
-    def fetch_intune_news(self, *, limit: int = 8) -> list[dict[str, str]]:
-        """Fetch Microsoft Intune What's New RSS/Atom headlines."""
-        feed_url = "https://learn.microsoft.com/en-us/mem/intune/fundamentals/whats-new"
-        rss_url = "https://techcommunity.microsoft.com/t5/s/gxcuf89792/rss/board?board.id=MicrosoftEndpointManagerBlog"
-        try:
-            resp = self._session.get(rss_url, timeout=self._timeout)
-            resp.raise_for_status()
-            raw = resp.content
-            if b"<!DOCTYPE" in raw.upper() or b"<!ENTITY" in raw.upper():
-                return []
-            root = ET.fromstring(raw)
-            items: list[dict[str, str]] = []
-            for item in root.findall(".//item")[: max(1, limit)]:
-                items.append(
-                    {
-                        "title": (item.findtext("title") or "").strip(),
-                        "link": (item.findtext("link") or feed_url).strip(),
-                        "published": (item.findtext("pubDate") or "").strip(),
-                    }
-                )
-            return items
-        except Exception as exc:
-            logger.debug("Intune news fetch failed: %s", exc)
-            return []
-
-    def list_github_scripts(
-        self,
-        repo: str = "FaserF/SwitchCraft",
-        path: str = "scripts",
-        *,
-        github_token: str | None = None,
-    ) -> list[dict[str, Any]]:
-        """Browse script files in a GitHub repository for 1-click Intune import."""
-        headers = {"Accept": "application/vnd.github+json"}
-        if github_token:
-            headers["Authorization"] = f"Bearer {github_token}"
-        url = f"https://api.github.com/repos/{repo}/contents/{path.strip('/')}"
-        resp = self._session.get(url, headers=headers, timeout=self._timeout)
-        if resp.status_code == 404:
-            return []
-        resp.raise_for_status()
-        entries = resp.json()
-        if not isinstance(entries, list):
-            return []
-        return [
-            {
-                "name": str(e.get("name") or ""),
-                "path": str(e.get("path") or ""),
-                "download_url": str(e.get("download_url") or ""),
-                "html_url": str(e.get("html_url") or ""),
-                "size": int(e.get("size") or 0),
-                "kind": "macos" if str(e.get("name") or "").endswith(".sh") else "powershell",
-            }
-            for e in entries
-            if e.get("type") == "file" and str(e.get("name") or "").lower().endswith((".ps1", ".sh"))
-        ]
 
 
 __all__ = ["DEFAULT_CHUNK_SIZE", "GRAPH_BETA", "GRAPH_V1", "GraphIntuneClient"]

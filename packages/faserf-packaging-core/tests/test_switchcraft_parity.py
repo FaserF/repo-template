@@ -147,6 +147,8 @@ def test_intunewin_stream_and_metadata_inspect_and_graph_dict_accept(tmp_path: P
             return _FakeResp({"id": "cv-1"})
         if method == "POST" and url.endswith("/files"):
             return _FakeResp({"id": "f-1", "uploadUrl": "https://storage.example/upload"})
+        if method == "GET" and url.endswith("/files/f-1"):
+            return _FakeResp({"id": "f-1", "uploadState": "commitFileSuccess"})
         return _FakeResp({})
 
     client = GraphIntuneClient(http_session=_FakeSession(handler))
@@ -154,6 +156,7 @@ def test_intunewin_stream_and_metadata_inspect_and_graph_dict_accept(tmp_path: P
         "tok",
         {"output_path": pkg.output_path, "setup_file": "setup.exe"},
         {"display_name": "SnakeCase Name"},
+        poll_interval_s=0.0,
     )
     assert app_id == "app-1"
     assert captured_names == ["SnakeCase Name"]

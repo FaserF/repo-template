@@ -77,7 +77,11 @@ def test_graph_intune_client_chunked_upload_and_crud(tmp_path: Path) -> None:
     (src / "setup.exe").write_bytes(b"A" * 1024)
     pkg = build_intunewin(src, "setup.exe", tmp_path / "out")
 
+    poll_counts: dict[str, int] = {"uri": 0, "commit": 0}
+    committed = False
+
     def handler(method: str, url: str, kwargs: dict[str, Any]) -> FakeResponse:
+        nonlocal committed
         if url.endswith("/oauth2/v2.0/token"):
             return FakeResponse({"access_token": "tok-123"})
         if method == "POST" and url.endswith("/mobileApps"):
@@ -85,11 +89,31 @@ def test_graph_intune_client_chunked_upload_and_crud(tmp_path: Path) -> None:
         if method == "POST" and url.endswith("/contentVersions"):
             return FakeResponse({"id": "cv-1"})
         if method == "POST" and url.endswith("/files"):
-            return FakeResponse({"id": "file-1", "uploadUrl": "https://blob.example/upload?sas=1"})
+            committed = False
+            return FakeResponse({"id": "file-1", "uploadState": "azureStorageUriRequestPending"})
+        if method == "GET" and url.endswith("/files/file-1"):
+            if not committed:
+                poll_counts["uri"] += 1
+                if poll_counts["uri"] < 2:
+                    return FakeResponse({"id": "file-1", "uploadState": "azureStorageUriRequestPending"})
+                return FakeResponse(
+                    {
+                        "id": "file-1",
+                        "uploadState": "azureStorageUriRequestSuccess",
+                        "azureStorageUri": "https://blob.example/upload?sas=1",
+                    }
+                )
+            poll_counts["commit"] += 1
+            if poll_counts["commit"] < 2:
+                return FakeResponse({"id": "file-1", "uploadState": "commitFilePending"})
+            return FakeResponse({"id": "file-1", "uploadState": "commitFileSuccess"})
         if method == "PUT":
             return FakeResponse({})
-        if method == "POST" and (url.endswith("/commit")):
+        if method == "POST" and url.endswith("/files/file-1/commit"):
+            committed = True
             return FakeResponse({})
+        if method == "PATCH" and url.endswith("/mobileApps/app-1"):
+            return FakeResponse({"id": "app-1"})
         if method == "GET" and "/mobileApps" in url and "/assignments" not in url:
             return FakeResponse({"value": [{"id": "app-1", "displayName": "Demo Tool"}]})
         if url.endswith("/assignments"):
@@ -127,8 +151,21 @@ def test_graph_intune_client_chunked_upload_and_crud(tmp_path: Path) -> None:
         pkg,
         {"displayName": "Demo Tool", "publisher": "Example"},
         chunk_size=128,
+        poll_interval_s=0.0,
     )
     assert app_id == "app-1"
+    create_payload = [kw["json"] for m, u, kw in session.calls if m == "POST" and u.endswith("/mobileApps")][0]
+    assert create_payload["setupFilePath"] == "setup.exe"
+    assert create_payload["installExperience"]["runAsAccount"] == "system"
+    assert len(create_payload["rules"]) == 1
+    assert len(create_payload["returnCodes"]) >= 5
+    file_payload = [kw["json"] for m, u, kw in session.calls if m == "POST" and u.endswith("/files")][0]
+    assert file_payload["name"] == "IntunePackage.intunewin"
+    assert file_payload["sizeEncrypted"] == pkg.encrypted_size
+    assert file_payload["sizeEncrypted"] < Path(pkg.output_path).stat().st_size
+    patch_calls = [kw["json"] for m, u, kw in session.calls if m == "PATCH" and u.endswith("/mobileApps/app-1")]
+    assert patch_calls[0]["committedContentVersion"] == "cv-1"
+    assert not any(m == "POST" and u.endswith("/contentVersions/cv-1/commit") for m, u, _ in session.calls)
     put_urls = [u for m, u, _ in session.calls if m == "PUT"]
     assert any("comp=block" in u for u in put_urls)
     assert any("comp=blocklist" in u for u in put_urls)
@@ -136,7 +173,12 @@ def test_graph_intune_client_chunked_upload_and_crud(tmp_path: Path) -> None:
     # LOB MSI upload helper
     msi = tmp_path / "demo.msi"
     msi.write_bytes(b"fake-msi")
-    assert client.upload_lob_msi(token, msi, {"displayName": "Demo MSI", "productCode": "{1}"}) == "app-1"
+    assert (
+        client.upload_lob_msi(
+            token, msi, {"displayName": "Demo MSI", "productCode": "{1}"}, poll_interval_s=0.0
+        )
+        == "app-1"
+    )
 
     assert len(client.search_store_apps(token, "demo")) == 1
     assert client.assign_to_group(token, "app-1", "grp-1")["id"] == "assign-2"
@@ -373,3 +415,61 @@ def test_security_scanner_hashes_osv_and_virustotal(tmp_path: Path) -> None:
     assert report_vt.virustotal_stats["malicious"] == 2
     assert report_vt.findings[0].source == "virustotal"
     assert report_vt.findings[0].severity == "HIGH"
+
+
+def test_ai_advisor_switchcraft_key_aliases() -> None:
+    from faserf_packaging.ai_advisor import advise_packaging
+
+    res = advise_packaging(
+        [{"role": "user", "content": "Suggest a detection rule"}],
+        {
+            "engine": "msi",
+            "filename": "tool.msi",
+            "silent_install": "/qn /norestart",
+            "msi_product_code": "{12345678-1234-1234-1234-1234567890AB}",
+        },
+    )
+    assert "{12345678-1234-1234-1234-1234567890AB}" in res["reply"]
+    assert "tool.msi" in res["reply"]
+    assert res["suggested_switches"] == ["/qn", "/norestart"]
+
+
+def test_macos_sh_escapes_metacharacters() -> None:
+    script = generate_macos_install_sh(
+        MacOsMetadata(
+            file_path="/tmp/bad$(id).pkg",
+            package_kind="pkg",
+            bundle_id="com.example.bad",
+            product_name='App "quoted" $(uname)',
+            product_version="1.0.0",
+        )
+    )
+    assert "installer -pkg 'bad$(id).pkg' -target /" in script
+    assert "log 'Starting installation of App \"quoted\" $(uname) (1.0.0)'" in script
+
+
+def test_winget_hash_redirect_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+    from faserf_packaging.clients import winget_client
+
+    monkeypatch.setattr(winget_client, "_validate_public_https_url", lambda u: u)
+
+    class LoopResp:
+        status_code = 302
+        headers = {"Location": "https://example.com/loop.exe"}
+
+        def __enter__(self) -> LoopResp:
+            return self
+
+        def __exit__(self, *args: object) -> bool:
+            return False
+
+    class LoopSession:
+        def get(self, url: str, **kwargs: Any) -> LoopResp:
+            return LoopResp()
+
+    with pytest.raises(ValueError, match="Too many HTTP redirects"):
+        winget_client.compute_remote_installer_sha256(
+            "https://example.com/start.exe",
+            http_session=LoopSession(),
+            max_redirects=2,
+        )

@@ -138,17 +138,24 @@ def compute_remote_installer_sha256(
     http_session: Any | None = None,
     max_bytes: int = 262_144_000,
     timeout: int = 30,
+    max_redirects: int = 5,
 ) -> dict[str, Any]:
     """Download an HTTPS installer with SSRF checks and return its streaming SHA-256."""
+    if max_redirects < 0:
+        raise ValueError("Too many HTTP redirects while downloading remote installer")
     safe_url = _validate_public_https_url(url)
     session = http_session if http_session is not None else _default_session()
     sha = hashlib.sha256()
     total = 0
     with session.get(safe_url, stream=True, timeout=timeout, allow_redirects=False) as resp:
         if 300 <= resp.status_code < 400 and resp.headers.get("Location"):
-            safe_url = _validate_public_https_url(resp.headers["Location"])
+            next_url = _validate_public_https_url(resp.headers["Location"])
             return compute_remote_installer_sha256(
-                safe_url, http_session=session, max_bytes=max_bytes, timeout=timeout
+                next_url,
+                http_session=session,
+                max_bytes=max_bytes,
+                timeout=timeout,
+                max_redirects=max_redirects - 1,
             )
         resp.raise_for_status()
         for chunk in resp.iter_content(chunk_size=65536):

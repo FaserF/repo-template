@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import time
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -134,3 +135,37 @@ class GraphBaseClient:
             timeout=self._timeout,
         )
         resp.raise_for_status()
+
+    def _poll_content_file_state(
+        self,
+        token: str,
+        file_url: str,
+        target_state: str,
+        *,
+        initial_data: dict[str, Any] | None = None,
+        timeout_s: float = 300.0,
+        poll_interval_s: float = 2.0,
+    ) -> dict[str, Any]:
+        """Poll a Graph mobileAppContentFile until it reaches ``target_state``."""
+        data = initial_data
+        deadline = time.monotonic() + max(timeout_s, 1.0)
+        while True:
+            if data is not None:
+                state = str(data.get("uploadState") or "")
+                if state == target_state:
+                    return data
+                if target_state == "azureStorageUriRequestSuccess" and not state and (
+                    data.get("azureStorageUri") or data.get("uploadUrl")
+                ):
+                    return data
+                if state.endswith(("Failed", "TimedOut")):
+                    raise RuntimeError(f"Intune content file entered terminal state: {state}")
+            if time.monotonic() >= deadline:
+                raise TimeoutError(
+                    f"Timed out waiting for Intune content file state '{target_state}' at {file_url}"
+                )
+            if poll_interval_s > 0:
+                time.sleep(poll_interval_s)
+            resp = self._session.get(file_url, headers=self._headers(token), timeout=self._timeout)
+            resp.raise_for_status()
+            data = resp.json()

@@ -35,18 +35,25 @@ def advise_packaging(
             break
     lowered = last_user.lower()
 
+    installer_type = str(ctx.get("installer_type") or ctx.get("engine") or "Unknown")
+    raw_switches = ctx.get("install_switches")
+    if raw_switches is None:
+        raw_switches = ctx.get("silent_install")
+    if isinstance(raw_switches, str):
+        switches = [s for s in raw_switches.split() if s]
+    else:
+        switches = list(raw_switches or [])
+    file_name_val = str(ctx.get("file_name") or ctx.get("filename") or "").strip()
+    product = str(ctx.get("product_name") or ctx.get("name") or file_name_val or "Application")
+    product_code = str(ctx.get("product_code") or ctx.get("msi_product_code") or "").strip()
+
     for code, diagnosis in _EXIT_CODE_DIAGNOSIS.items():
         if re.search(rf"(?<![0-9a-z]){re.escape(code)}(?![0-9a-z])", lowered):
             return {
                 "reply": f"**Exit code `{code}`:** {diagnosis}",
                 "source": "offline_heuristic",
-                "suggested_switches": list(ctx.get("install_switches") or []),
+                "suggested_switches": switches,
             }
-
-    installer_type = str(ctx.get("installer_type") or "Unknown")
-    switches = list(ctx.get("install_switches") or [])
-    product = str(ctx.get("product_name") or ctx.get("file_name") or "Application")
-    product_code = str(ctx.get("product_code") or "").strip()
 
     if "detect" in lowered or "detection" in lowered:
         if product_code:
@@ -65,7 +72,7 @@ def advise_packaging(
 
     if "psadt" in lowered or "powershell" in lowered or "script" in lowered:
         cmd_args = " ".join(switches) if switches else "/quiet /norestart"
-        file_name = str(ctx.get("file_name") or "setup.exe")
+        file_name = file_name_val or "setup.exe"
         reply = (
             f"Suggested PSADT v4 snippet for **{product}**:\n"
             "```powershell\n"

@@ -68,7 +68,7 @@ def extract_xar_entries(file_path: Path, target_names: set[str]) -> dict[str, by
             if style == "application/x-gzip":
                 raw = zlib.decompress(raw, wbits=16 + zlib.MAX_WBITS)
             elif style == "application/octet-stream" or not style:
-                pass
+                logger.debug("XAR entry %s stored uncompressed", name)
             elif style == "application/x-zlib":
                 raw = zlib.decompress(raw)
             results[name] = raw
