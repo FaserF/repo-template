@@ -5,41 +5,84 @@ import de.faserf.settingsui.SettingsBadge
 import de.faserf.settingsui.SettingsCardGroup
 import de.faserf.settingsui.SettingsChoiceOption
 import de.faserf.settingsui.SettingsEntry
-import de.faserf.settingsui.SettingsFormFactor
 import de.faserf.settingsui.SettingsTone
 
 data class EyeCareSettingsUiState(
     val enabled: Boolean = false,
+    val preset: String = "off",
+    val deviceScope: String = "shared",
     val profile: String = "circadian_3stage",
+    val scheduleMode: String = "ha_sun",
+    val eveningKelvin: Int = 3800,
+    val nightKelvin: Int = 3000,
+    val nightDimPct: Int = 12,
+    val transitionMinutes: Int = 20,
     val cinemaPaused: Boolean = false,
     val breakRemindersEnabled: Boolean = false,
+    val eyeCareReminderEnabled: Boolean = false,
+    val eyeCareIntervalMin: Int = 30,
+    val standUpEnabled: Boolean = false,
+    val standUpIntervalMin: Int = 60,
+    val hydrationEnabled: Boolean = false,
+    val hydrationIntervalMin: Int = 90,
+    val snoozeMinutes: Int = 15,
+    val dailyCap: Int = 4,
+    val escalateOptIn: Boolean = false,
     val dot202020Enabled: Boolean = false,
     val windDownEnabled: Boolean = false,
     val readingComfortEnabled: Boolean = false,
+    val suppressCinema: Boolean = true,
+    val suppressDnd: Boolean = true,
+    val shortsDailyLimitEnabled: Boolean = false,
+    val shortsDailyLimitMin: Int = 30,
     val autoBiasLightEnabled: Boolean = false,
+    val biasKelvin: Int = 2700,
+    val biasBrightnessPct: Int = 15,
     val pgVectorEnrichmentEnabled: Boolean = false,
+    val todayScreenMinutes: Int = 0,
+    val todaySummaryText: String = "",
     val activeDriverSummary: String = "",
+    val permissionHint: String = "",
     val activeSnoozes: List<Pair<String, String>> = emptyList(),
     val german: Boolean = true,
 )
 
 data class EyeCareSettingsCallbacks(
     val onEnabledChange: (Boolean) -> Unit = {},
+    val onPresetSelect: (String) -> Unit = {},
+    val onDeviceScopeSelect: (String) -> Unit = {},
+    val onEnableCalmDefaults: () -> Unit = {},
     val onProfileSelect: (String) -> Unit = {},
+    val onScheduleModeSelect: (String) -> Unit = {},
+    val onEveningKelvinChange: (Int) -> Unit = {},
+    val onNightKelvinChange: (Int) -> Unit = {},
+    val onNightDimPctChange: (Int) -> Unit = {},
+    val onTransitionMinChange: (Int) -> Unit = {},
     val onToggleCinemaPause2h: () -> Unit = {},
     val onBreakRemindersChange: (Boolean) -> Unit = {},
+    val onEyeCareReminderChange: (Boolean) -> Unit = {},
+    val onStandUpChange: (Boolean) -> Unit = {},
+    val onHydrationChange: (Boolean) -> Unit = {},
+    val onSnoozeMinutesChange: (Int) -> Unit = {},
+    val onDailyCapChange: (Int) -> Unit = {},
+    val onEscalateOptInChange: (Boolean) -> Unit = {},
     val onDot202020Change: (Boolean) -> Unit = {},
     val onWindDownChange: (Boolean) -> Unit = {},
     val onReadingComfortChange: (Boolean) -> Unit = {},
+    val onSuppressCinemaChange: (Boolean) -> Unit = {},
+    val onSuppressDndChange: (Boolean) -> Unit = {},
+    val onShortsLimitToggle: (Boolean) -> Unit = {},
     val onAutoBiasLightChange: (Boolean) -> Unit = {},
     val onPgVectorEnrichmentChange: (Boolean) -> Unit = {},
+    val onOpenFocusDnd: () -> Unit = {},
+    val onResetAnalytics: () -> Unit = {},
     val onClearSnooze: (String) -> Unit = {},
     val onClearAllSnoozes: () -> Unit = {},
 )
 
 /**
- * Reusable declarative Eye-Care & Mindful-Break settings subpage for Phone and Android TV.
- * Consumed from `:settings-ui` so every app in the ecosystem exposes uniform controls.
+ * Reusable declarative Eye-Care & Wellbeing hub subpage for Phone and Android TV.
+ * Consumed from `:settings-ui` so every app exposes uniform Hub-synced controls.
  */
 object EyeCareSettingsSectionBuilder {
     fun buildSubPage(
@@ -54,14 +97,25 @@ object EyeCareSettingsSectionBuilder {
                 else -> if (de) "Aus (Opt-In)" else "Off (opt-in)"
             }
         }
-        val mainGroup = SettingsCardGroup(
-            id = "ec_main",
-            title = if (de) "Blaulichtfilter & Kino-Pause" else "Blue-light filter & cinema pause",
-            entries = listOf(
+        val mainEntries = buildList {
+            if (!state.enabled && !state.breakRemindersEnabled) {
+                add(
+                    SettingsEntry.Action(
+                        id = "ec_calm_defaults",
+                        title = if (de) "Ruhige Standards aktivieren (1 Klick)" else "Enable calm defaults (1 tap)",
+                        summary = if (de) "Sanfte Abendwärme (3800K->3000K), ruhige Pausen, kein Generve" else "Gentle evening warmth (3800K->3000K), calm breaks, zero nagging",
+                        iconKey = "display",
+                        iconTint = SettingsTone.SUCCESS,
+                        badge = SettingsBadge(if (de) "Empfohlen" else "Recommended", SettingsTone.SUCCESS),
+                        onClick = callbacks.onEnableCalmDefaults,
+                    ),
+                )
+            }
+            add(
                 SettingsEntry.StatusPill(
                     id = "ec_status",
                     title = if (de) "Status" else "Status",
-                    summary = statusSummary,
+                    summary = listOf(statusSummary, state.permissionHint).filter { it.isNotBlank() }.joinToString(" · "),
                     statusLabel = when {
                         state.cinemaPaused -> if (de) "Kino" else "Cinema"
                         state.enabled -> if (de) "Aktiv" else "On"
@@ -74,15 +128,71 @@ object EyeCareSettingsSectionBuilder {
                     },
                     iconKey = "display",
                 ),
+            )
+            add(
+                SettingsEntry.SingleChoice(
+                    id = "ec_preset",
+                    title = if (de) "Wellbeing-Profil" else "Wellbeing preset",
+                    iconKey = "screensaver",
+                    iconTint = SettingsTone.PRIMARY,
+                    selectedId = state.preset,
+                    options = listOf(
+                        SettingsChoiceOption("off", if (de) "Aus" else "Off"),
+                        SettingsChoiceOption("relaxed", if (de) "Entspannt (Ruhig)" else "Relaxed (Calm)"),
+                        SettingsChoiceOption("balanced", if (de) "Ausgewogen" else "Balanced"),
+                        SettingsChoiceOption("strict", if (de) "Strikt" else "Strict"),
+                        SettingsChoiceOption("custom", if (de) "Individuell" else "Custom"),
+                    ),
+                    onSelect = callbacks.onPresetSelect,
+                ),
+            )
+            add(
+                SettingsEntry.SingleChoice(
+                    id = "ec_scope",
+                    title = if (de) "Geltungsbereich" else "Device scope",
+                    summary = if (de) "Gemeinsam für alle Geräte oder nur dieses Gerät" else "Shared across all devices or override this device",
+                    iconKey = "sync",
+                    iconTint = SettingsTone.INFO,
+                    selectedId = state.deviceScope,
+                    options = listOf(
+                        SettingsChoiceOption("shared", if (de) "Alle Geräte" else "Shared"),
+                        SettingsChoiceOption("device", if (de) "Dieses Gerät" else "This device"),
+                    ),
+                    onSelect = callbacks.onDeviceScopeSelect,
+                ),
+            )
+        }
+        val mainGroup = SettingsCardGroup(
+            id = "ec_main",
+            title = if (de) "Übersicht & Profil" else "Overview & preset",
+            entries = mainEntries,
+        )
+
+        val circadianGroup = SettingsCardGroup(
+            id = "ec_circadian",
+            title = if (de) "Blaulichtfilter & Kino-Pause" else "Blue-light filter & cinema pause",
+            entries = listOf(
                 SettingsEntry.Toggle(
                     id = "ec_enabled",
                     title = if (de) "Augenschutz & Blaulichtfilter" else "Eye care & blue-light filter",
-                    summaryOn = if (de) "TV per Overlay, Pixel per Hardware Night-Display" else "TV overlay, phone native Night Display",
+                    summaryOn = if (de) "OS-Nativ zuerst (Night Display / Shizuku Matrix), sonst Overlay" else "OS-native first (Night Display / Shizuku matrix), else overlay",
                     summaryOff = if (de) "Opt-In: standardmäßig deaktiviert" else "Opt-in: disabled by default",
                     iconKey = "display",
                     iconTint = SettingsTone.AMBER,
                     checked = state.enabled,
                     onCheckedChange = callbacks.onEnabledChange,
+                ),
+                SettingsEntry.SingleChoice(
+                    id = "ec_schedule_mode",
+                    title = if (de) "Zeitplan-Quelle" else "Schedule source",
+                    iconKey = "home",
+                    iconTint = SettingsTone.AMBER,
+                    selectedId = state.scheduleMode,
+                    options = listOf(
+                        SettingsChoiceOption("ha_sun", if (de) "Home Assistant Sonne" else "Home Assistant Sun"),
+                        SettingsChoiceOption("manual", if (de) "Manuelle Zeiten" else "Manual times"),
+                    ),
+                    onSelect = callbacks.onScheduleModeSelect,
                 ),
                 SettingsEntry.SingleChoice(
                     id = "ec_profile",
@@ -91,66 +201,49 @@ object EyeCareSettingsSectionBuilder {
                     iconTint = SettingsTone.PURPLE,
                     selectedId = state.profile,
                     options = listOf(
-                        SettingsChoiceOption(
-                            "circadian_3stage",
-                            if (de) "3-Stufen Abendkurve" else "3-stage evening curve",
-                            if (de) "3800K -> 3000K + Dim -> 2400K" else "3800K -> 3000K + dim -> 2400K",
-                        ),
-                        SettingsChoiceOption(
-                            "fixed_evening",
-                            if (de) "Konstante Abendwärme" else "Fixed evening warmth",
-                            if (de) "3200K ab 20:30 Uhr" else "3200K after 20:30",
-                        ),
-                        SettingsChoiceOption(
-                            "all_day_mild",
-                            if (de) "Ganztägig mild" else "All-day mild",
-                            if (de) "Tags 5000K, abends gleitend wärmer" else "5000K day, warmer at night",
-                        ),
+                        SettingsChoiceOption("circadian_3stage", if (de) "3-Stufen Abendkurve" else "3-stage evening curve"),
+                        SettingsChoiceOption("fixed_evening", if (de) "Konstante Abendwärme" else "Fixed evening warmth"),
+                        SettingsChoiceOption("all_day_mild", if (de) "Ganztägig mild" else "All-day mild"),
+                        SettingsChoiceOption("custom", if (de) "Individuell" else "Custom"),
                     ),
                     onSelect = callbacks.onProfileSelect,
                 ),
-                SettingsEntry.Action(
-                    id = "ec_cinema_pause",
-                    title = if (state.cinemaPaused) {
-                        if (de) "Kino-Pause beenden" else "End cinema pause"
-                    } else {
-                        if (de) "2h Kino-Pause (HDR / Originalfarben)" else "2h cinema pause (HDR / true colors)"
-                    },
-                    summary = if (de) "Pausiert Filter vorübergehend und reaktiviert automatisch" else "Temporarily pauses filter and resumes automatically",
-                    iconKey = "tv",
-                    iconTint = SettingsTone.AMBER,
-                    badge = if (state.cinemaPaused) SettingsBadge(if (de) "Aktiv" else "Active", SettingsTone.AMBER) else null,
-                    onClick = callbacks.onToggleCinemaPause2h,
+                SettingsEntry.SliderStep(
+                    id = "ec_evening_kelvin",
+                    title = if (de) "Abend-Farbtemperatur" else "Evening color temperature",
+                    value = state.eveningKelvin.toFloat(),
+                    valueRange = 1800f..6500f,
+                    valueFormatter = { v -> "${v.toInt()}K" },
+                    onValueChange = { v -> callbacks.onEveningKelvinChange((v / 100f).toInt() * 100) },
                 ),
-            ),
-        )
-
-        val habitsGroup = SettingsCardGroup(
-            id = "ec_habits",
-            title = if (de) "Pausen & Abend-Komfort" else "Breaks & evening comfort",
-            entries = listOf(
-                SettingsEntry.Toggle(
-                    id = "ec_breaks",
-                    title = if (de) "Dezente Pausen-Erinnerung" else "Gentle break reminders",
-                    summary = if (de) "Handy 45 Min. · TV 90 Min. in natürlichen Pausen (max. 2/Abend)" else "Phone 45m · TV 90m at natural breaks (max 2/evening)",
-                    iconKey = "notifications",
-                    iconTint = SettingsTone.TEAL,
-                    checked = state.breakRemindersEnabled,
-                    onCheckedChange = callbacks.onBreakRemindersChange,
+                SettingsEntry.SliderStep(
+                    id = "ec_night_kelvin",
+                    title = if (de) "Nacht-Farbtemperatur" else "Night color temperature",
+                    value = state.nightKelvin.toFloat(),
+                    valueRange = 1800f..6500f,
+                    valueFormatter = { v -> "${v.toInt()}K" },
+                    onValueChange = { v -> callbacks.onNightKelvinChange((v / 100f).toInt() * 100) },
                 ),
-                SettingsEntry.Toggle(
-                    id = "ec_202020",
-                    title = if (de) "20-20-20 Randpunkt" else "20-20-20 edge dot",
-                    summary = if (de) "Wortloser 6dp Punkt oben rechts alle 20 Min. (4s)" else "Wordless 6dp corner dot every 20m (4s)",
-                    iconKey = "display",
-                    iconTint = SettingsTone.AMBER,
-                    checked = state.dot202020Enabled,
-                    onCheckedChange = callbacks.onDot202020Change,
+                SettingsEntry.SliderStep(
+                    id = "ec_night_dim",
+                    title = if (de) "Nacht Extra-Dim" else "Night extra dim",
+                    value = state.nightDimPct.toFloat(),
+                    valueRange = 0f..55f,
+                    valueFormatter = { v -> "${v.toInt()}%" },
+                    onValueChange = { v -> callbacks.onNightDimPctChange(v.toInt()) },
+                ),
+                SettingsEntry.SliderStep(
+                    id = "ec_transition_min",
+                    title = if (de) "Übergangsdauer" else "Transition duration",
+                    value = state.transitionMinutes.toFloat(),
+                    valueRange = 0f..60f,
+                    valueFormatter = { v -> "${v.toInt()}m" },
+                    onValueChange = { v -> callbacks.onTransitionMinChange(v.toInt()) },
                 ),
                 SettingsEntry.Toggle(
                     id = "ec_wind_down",
-                    title = if (de) "23:30 Late-Night Wind-Down" else "23:30 late-night wind-down",
-                    summary = if (de) "Ab 23:30 Uhr 2400K + Entsättigung / Graustufen" else "After 23:30: 2400K + desaturation / grayscale",
+                    title = if (de) "Late-Night Wind-Down" else "Late-night wind-down",
+                    summary = if (de) "Sanfte Entsättigung / Graustufen spät abends" else "Gentle desaturation / grayscale late at night",
                     iconKey = "screensaver",
                     iconTint = SettingsTone.PURPLE,
                     checked = state.windDownEnabled,
@@ -159,86 +252,45 @@ object EyeCareSettingsSectionBuilder {
                 SettingsEntry.Toggle(
                     id = "ec_reading",
                     title = if (de) "Abend-Lesekomfort" else "Evening reading comfort",
-                    summary = if (de) "+10% Schriftgröße & ruhigere Rotation ab 21:30 Uhr" else "+10% text scale & calmer rotation after 21:30",
+                    summary = if (de) "+10% Schriftgröße abends" else "+10% text scale at night",
                     iconKey = "text",
                     iconTint = SettingsTone.INFO,
                     checked = state.readingComfortEnabled,
                     onCheckedChange = callbacks.onReadingComfortChange,
                 ),
-                SettingsEntry.Toggle(
-                    id = "ec_bias_light",
-                    title = if (de) "Automatisches TV-Bias-Licht (HA)" else "Automatic TV bias light (HA)",
-                    summary = if (de) "Im dunklen Raum warmes 2700K/15% Hintergrundlicht mit Restore" else "Warm 2700K/15% backlight in dark rooms with restore",
-                    iconKey = "home",
+                SettingsEntry.Action(
+                    id = "ec_cinema_pause",
+                    title = if (state.cinemaPaused) {
+                        if (de) "Kino-Pause beenden" else "End cinema pause"
+                    } else {
+                        if (de) "2h Kino-Pause (HDR / Originalfarben)" else "2h cinema pause (HDR / true colors)"
+                    },
+                    summary = if (de) "Synchronisiert über alle Geräte" else "Synced across all devices",
+                    iconKey = "tv",
                     iconTint = SettingsTone.AMBER,
-                    visibleOn = setOf(SettingsFormFactor.TV),
-                    checked = state.autoBiasLightEnabled,
-                    onCheckedChange = callbacks.onAutoBiasLightChange,
-                ),
-                SettingsEntry.Toggle(
-                    id = "ec_pgvector",
-                    title = if (de) "Closed-Loop Lernkurve (PG18)" else "Closed-loop learning (PG18)",
-                    summary = if (de) "Nur destillierte Routinen & Pausen-Signale für Hermes RAG" else "Only distilled routines & break signals for Hermes RAG",
-                    iconKey = "sync",
-                    iconTint = SettingsTone.PRIMARY,
-                    checked = state.pgVectorEnrichmentEnabled,
-                    onCheckedChange = callbacks.onPgVectorEnrichmentChange,
+                    badge = if (state.cinemaPaused) SettingsBadge(if (de) "Aktiv" else "Active", SettingsTone.AMBER) else null,
+                    onClick = callbacks.onToggleCinemaPause2h,
                 ),
             ),
         )
 
-        val snoozeEntries: List<SettingsEntry> = if (state.activeSnoozes.isEmpty()) {
-            listOf(
-                SettingsEntry.StatusPill(
-                    id = "ec_snooze_empty",
-                    title = if (de) "Aktive Stummschaltungen" else "Active alert mutes",
-                    summary = if (de) "Keine Themen pausiert (Kritische Alerts sind nie betroffen)" else "No muted topics (critical alerts are never muted)",
-                    statusLabel = if (de) "Keine" else "None",
-                    tone = SettingsTone.DEFAULT,
-                    iconKey = "notifications",
-                ),
-            )
-        } else {
-            buildList {
-                state.activeSnoozes.forEach { (topic, untilLabel) ->
-                    add(
-                        SettingsEntry.Action(
-                            id = "ec_unmute_$topic",
-                            title = if (de) "Wieder aktivieren: $topic" else "Unmute: $topic",
-                            summary = if (de) "Pausiert bis $untilLabel" else "Muted until $untilLabel",
-                            iconKey = "notifications",
-                            iconTint = SettingsTone.AMBER,
-                            onClick = { callbacks.onClearSnooze(topic) },
-                        ),
-                    )
-                }
-                add(
-                    SettingsEntry.Action(
-                        id = "ec_unmute_all",
-                        title = if (de) "Alle Stummschaltungen aufheben" else "Clear all alert mutes",
-                        iconKey = "sync",
-                        iconTint = SettingsTone.PRIMARY,
-                        onClick = callbacks.onClearAllSnoozes,
-                    ),
-                )
-            }
+        val groups = buildList {
+            add(mainGroup)
+            add(circadianGroup)
+            add(EyeCareSettingsGroups.buildRemindersGroup(state, callbacks, de))
+            addAll(EyeCareSettingsGroups.buildEcosystemAndStatsGroups(state, callbacks, de))
         }
-
-        val snoozeGroup = SettingsCardGroup(
-            id = "ec_snoozes",
-            title = if (de) "Ignorierte Alert-Kategorien (Tag / 7 Tage)" else "Muted alert categories (Day / 7 days)",
-            entries = snoozeEntries,
-        )
-
         return SettingsEntry.SubPage(
             id = "eye_care_wellness",
-            title = if (de) "Augenschutz & Pausen" else "Eye Care & Breaks",
+            title = if (de) "Augenschutz & Wellbeing" else "Eye Care & Wellbeing",
             summary = statusSummary,
             iconKey = "display",
             iconTint = SettingsTone.AMBER,
-            badge = if (state.enabled) SettingsBadge(if (state.cinemaPaused) "Kino" else "Aktiv", if (state.cinemaPaused) SettingsTone.AMBER else SettingsTone.SUCCESS) else null,
-            groups = listOf(mainGroup, habitsGroup, snoozeGroup),
-            keywords = listOf("eye", "blue", "bluelight", "blaulicht", "night", "break", "pause", "lüften", "bias", "snooze", "urlaub", "pgvector"),
+            badge = if (state.enabled) {
+                SettingsBadge(if (state.cinemaPaused) "Kino" else "Aktiv", if (state.cinemaPaused) SettingsTone.AMBER else SettingsTone.SUCCESS)
+            } else null,
+            groups = groups,
+            keywords = listOf("eye", "wellbeing", "blue", "bluelight", "blaulicht", "night", "break", "pause", "shorts", "bias", "snooze", "pgvector", "analytics"),
         )
     }
 }

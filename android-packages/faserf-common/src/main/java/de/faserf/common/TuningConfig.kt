@@ -133,6 +133,15 @@ data class TuningConfig(
     val eyeCareAutoBiasLight: Boolean = false,
     val eyeCareBiasBrightnessPct: Int = 15,
     val eyeCareBiasKelvin: Int = 2700,
+    val eyeCarePreset: String = "off",
+    val eyeCareScheduleMode: String = "ha_sun",
+    val eyeCareEveningKelvin: Int = 3800,
+    val eyeCareNightKelvin: Int = 3000,
+    val eyeCareNightDimPct: Int = 12,
+    val eyeCareTransitionMin: Int = 20,
+    val eyeCareSnoozeMin: Int = 15,
+    val eyeCareDailyCap: Int = 4,
+    val wellbeingConfigCacheJson: String = "",
     val pgvectorEnrichmentEnabled: Boolean = false,
 ) {
     fun segmentEntityList(): List<String> = ambilightSegmentEntities
@@ -188,6 +197,15 @@ data class TuningConfig(
         "eye_care_auto_bias_light" -> eyeCareAutoBiasLight
         "eye_care_bias_brightness_pct" -> eyeCareBiasBrightnessPct
         "eye_care_bias_kelvin" -> eyeCareBiasKelvin
+        "eye_care_preset" -> eyeCarePreset
+        "eye_care_schedule_mode" -> eyeCareScheduleMode
+        "eye_care_evening_kelvin" -> eyeCareEveningKelvin
+        "eye_care_night_kelvin" -> eyeCareNightKelvin
+        "eye_care_night_dim_pct" -> eyeCareNightDimPct
+        "eye_care_transition_min" -> eyeCareTransitionMin
+        "eye_care_snooze_min" -> eyeCareSnoozeMin
+        "eye_care_daily_cap" -> eyeCareDailyCap
+        "wellbeing_config_cache_json" -> wellbeingConfigCacheJson
         "pgvector_enrichment_enabled" -> pgvectorEnrichmentEnabled
         else -> null
     }
@@ -235,6 +253,15 @@ data class TuningConfig(
         "eye_care_auto_bias_light" -> copy(eyeCareAutoBiasLight = (value as ParsedSettingValue.BoolVal).value)
         "eye_care_bias_brightness_pct" -> copy(eyeCareBiasBrightnessPct = (value as ParsedSettingValue.IntVal).value)
         "eye_care_bias_kelvin" -> copy(eyeCareBiasKelvin = (value as ParsedSettingValue.IntVal).value)
+        "eye_care_preset" -> copy(eyeCarePreset = (value as ParsedSettingValue.StringVal).value)
+        "eye_care_schedule_mode" -> copy(eyeCareScheduleMode = (value as ParsedSettingValue.StringVal).value)
+        "eye_care_evening_kelvin" -> copy(eyeCareEveningKelvin = (value as ParsedSettingValue.IntVal).value)
+        "eye_care_night_kelvin" -> copy(eyeCareNightKelvin = (value as ParsedSettingValue.IntVal).value)
+        "eye_care_night_dim_pct" -> copy(eyeCareNightDimPct = (value as ParsedSettingValue.IntVal).value)
+        "eye_care_transition_min" -> copy(eyeCareTransitionMin = (value as ParsedSettingValue.IntVal).value)
+        "eye_care_snooze_min" -> copy(eyeCareSnoozeMin = (value as ParsedSettingValue.IntVal).value)
+        "eye_care_daily_cap" -> copy(eyeCareDailyCap = (value as ParsedSettingValue.IntVal).value)
+        "wellbeing_config_cache_json" -> copy(wellbeingConfigCacheJson = (value as ParsedSettingValue.StringVal).value)
         "pgvector_enrichment_enabled" -> copy(pgvectorEnrichmentEnabled = (value as ParsedSettingValue.BoolVal).value)
         else -> this
     }
@@ -286,6 +313,15 @@ data class TuningConfig(
             SettingSpec("eye_care_auto_bias_light", SettingType.Bool, "false", description = "Opt-in dark-room warm TV bias light via HA with snapshot restore"),
             SettingSpec("eye_care_bias_brightness_pct", SettingType.Int, "15", 5.0, 60.0, description = "TV bias light brightness (%)"),
             SettingSpec("eye_care_bias_kelvin", SettingType.Int, "2700", 2000.0, 4000.0, description = "TV bias light warm color temperature (Kelvin)"),
+            SettingSpec("eye_care_preset", SettingType.Enum, "off", enumValues = listOf("off", "relaxed", "balanced", "strict", "custom"), description = "Centralized wellbeing preset"),
+            SettingSpec("eye_care_schedule_mode", SettingType.Enum, "ha_sun", enumValues = listOf("ha_sun", "manual"), description = "Circadian schedule source (ha_sun|manual)"),
+            SettingSpec("eye_care_evening_kelvin", SettingType.Int, "3800", 1800.0, 6500.0, description = "Evening stage color temperature (Kelvin)"),
+            SettingSpec("eye_care_night_kelvin", SettingType.Int, "3000", 1800.0, 6500.0, description = "Night stage color temperature (Kelvin)"),
+            SettingSpec("eye_care_night_dim_pct", SettingType.Int, "12", 0.0, 55.0, description = "Night extra dim percentage"),
+            SettingSpec("eye_care_transition_min", SettingType.Int, "20", 0.0, 60.0, description = "Circadian transition duration (minutes)"),
+            SettingSpec("eye_care_snooze_min", SettingType.Int, "15", 5.0, 30.0, description = "Default break snooze duration (minutes)"),
+            SettingSpec("eye_care_daily_cap", SettingType.Int, "4", 0.0, 24.0, description = "Maximum break reminders per day (0=unlimited)"),
+            SettingSpec("wellbeing_config_cache_json", SettingType.String, "", description = "Cached Hub WellbeingConfigV2 JSON for offline operation"),
             SettingSpec("pgvector_enrichment_enabled", SettingType.Bool, "false", description = "Opt-in distilled launcher insights sync to Hermes PG18 pgvector"),
         )
 

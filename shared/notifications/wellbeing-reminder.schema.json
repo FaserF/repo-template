@@ -1,64 +1,142 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://faserf.github.io/repo-template/schemas/wellbeing-reminder.schema.json",
-  "title": "FaserF Cross-Device Wellbeing & Ergonomic Reminder State",
+  "title": "FaserF Cross-Device Wellbeing & Eye Care Configuration v2",
   "version": "2.0.0",
-  "description": "Shared cross-device screen-time and reminder state for stand_up, eye_care_20_20_20, hydration_stretch, and shorts_limit.",
+  "description": "Unified cross-device Wellbeing & Eye Care config, per-device-class overrides, Shorts limits, HA hooks, and reminder state.",
   "type": "object",
-  "additionalProperties": false,
-  "required": ["user_id", "updated_at_ms", "reminders"],
+  "additionalProperties": true,
+  "required": ["schema_version", "preset", "enabled"],
   "properties": {
-    "user_id": { "type": "string", "minLength": 1, "default": "owner" },
+    "schema_version": { "type": "integer", "const": 2 },
+    "user_id": { "type": "string", "minLength": 1, "default": "default" },
     "updated_at_ms": { "type": "integer", "minimum": 0 },
-    "active_screen_minutes": { "type": "integer", "minimum": 0, "default": 0 },
-    "active_devices": {
-      "type": "array",
-      "default": [],
-      "items": { "type": "string" }
+    "preset": {
+      "type": "string",
+      "enum": ["off", "relaxed", "balanced", "strict", "custom"],
+      "default": "off"
+    },
+    "enabled": { "type": "boolean", "default": false },
+    "tv_edge_dot_enabled": { "type": "boolean", "default": false },
+    "circadian": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "profile": {
+          "type": "string",
+          "enum": ["circadian_3stage", "fixed_evening", "all_day_mild", "custom"],
+          "default": "circadian_3stage"
+        },
+        "schedule_mode": {
+          "type": "string",
+          "enum": ["ha_sun", "manual"],
+          "default": "ha_sun"
+        },
+        "day_start_min": { "type": "integer", "minimum": 240, "maximum": 660, "default": 420 },
+        "evening_start_min": { "type": "integer", "minimum": 900, "maximum": 1320, "default": 1110 },
+        "night_start_min": { "type": "integer", "minimum": 1080, "maximum": 1410, "default": 1290 },
+        "wind_down_start_min": { "type": "integer", "minimum": 1200, "maximum": 1439, "default": 1410 },
+        "morning_end_min": { "type": "integer", "minimum": 240, "maximum": 600, "default": 390 },
+        "evening_kelvin": { "type": "integer", "minimum": 1800, "maximum": 6500, "default": 3800 },
+        "night_kelvin": { "type": "integer", "minimum": 1800, "maximum": 6500, "default": 3000 },
+        "wind_down_kelvin": { "type": "integer", "minimum": 1800, "maximum": 6500, "default": 2400 },
+        "night_dim_pct": { "type": "integer", "minimum": 0, "maximum": 55, "default": 12 },
+        "wind_down_dim_pct": { "type": "integer", "minimum": 0, "maximum": 55, "default": 25 },
+        "transition_minutes": { "type": "integer", "minimum": 0, "maximum": 60, "default": 20 },
+        "wind_down_grayscale": { "type": "boolean", "default": false },
+        "reading_comfort": { "type": "boolean", "default": false },
+        "pause_during_hdr": { "type": "boolean", "default": true },
+        "cinema_pause_until_ms": { "type": "integer", "minimum": 0, "default": 0 }
+      }
+    },
+    "reminders": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "stand_up": { "$ref": "#/$defs/reminderPolicy" },
+        "eye_care_20_20_20": { "$ref": "#/$defs/reminderPolicy" },
+        "hydration_stretch": { "$ref": "#/$defs/reminderPolicy" },
+        "shorts_limit": { "$ref": "#/$defs/reminderPolicy" }
+      }
     },
     "suppression": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "cinema": { "type": "boolean", "default": false },
-        "in_call": { "type": "boolean", "default": false },
-        "work_focus": { "type": "boolean", "default": false },
-        "sleeping": { "type": "boolean", "default": false },
-        "quiet_hours": { "type": "boolean", "default": false },
-        "away": { "type": "boolean", "default": false }
+        "cinema": { "type": "boolean", "default": true },
+        "meeting": { "type": "boolean", "default": true },
+        "away": { "type": "boolean", "default": true },
+        "dnd": { "type": "boolean", "default": true },
+        "fullscreen_game": { "type": "boolean", "default": true }
       }
     },
-    "reminders": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["kind", "interval_minutes", "elapsed_minutes", "preset", "enabled"],
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": ["stand_up", "eye_care_20_20_20", "hydration_stretch", "shorts_limit"]
-          },
-          "enabled": { "type": "boolean", "default": true },
-          "interval_minutes": { "type": "integer", "minimum": 1 },
-          "elapsed_minutes": { "type": "integer", "minimum": 0 },
-          "last_break_ms": { "type": "integer", "minimum": 0, "default": 0 },
-          "snooze_until_ms": { "type": "integer", "minimum": 0, "default": 0 },
-          "snooze_count": { "type": "integer", "minimum": 0, "default": 0 },
-          "max_snoozes": { "type": "integer", "minimum": 0, "default": 2 },
-          "preset": {
-            "type": "string",
-            "enum": ["default", "shorts_aggressive", "eye_care_firm", "stand_up_gentle_to_firm"]
-          },
-          "escalation_tier": {
-            "type": "string",
-            "enum": ["ambient", "standard", "nagging", "critical_overlay"],
-            "default": "ambient"
-          },
-          "ha_light_hook": { "type": ["string", "null"] },
-          "ha_desk_hook": { "type": ["string", "null"] },
-          "ha_tts_hook": { "type": ["string", "null"] }
-        }
+    "device_overrides": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "phone": { "type": "object" },
+        "tv": { "type": "object" },
+        "desktop": { "type": "object" },
+        "web": { "type": "object" }
+      }
+    },
+    "shorts_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "daily_limit_enabled": { "type": "boolean", "default": false },
+        "daily_max_minutes": { "type": "integer", "minimum": 1, "maximum": 480, "default": 30 },
+        "daily_max_items": { "type": "integer", "minimum": 1, "maximum": 500, "default": 40 },
+        "session_limit_enabled": { "type": "boolean", "default": false },
+        "session_max_minutes": { "type": "integer", "minimum": 1, "maximum": 180, "default": 15 },
+        "quiet_windows_enabled": { "type": "boolean", "default": false },
+        "dopamine_dimming_enabled": { "type": "boolean", "default": false }
+      }
+    },
+    "ha_entities": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sun": { "type": "string", "default": "sun.sun" },
+        "presence": { "type": "string", "default": "" },
+        "cinema": { "type": "string", "default": "" },
+        "meeting": { "type": "string", "default": "" },
+        "co2": { "type": "string", "default": "" },
+        "humidity": { "type": "string", "default": "" },
+        "bias_light": { "type": "string", "default": "" },
+        "room_lights": { "type": "string", "default": "" }
+      }
+    },
+    "ha_hooks": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "light_entity": { "type": "string", "default": "" },
+        "desk_entity": { "type": "string", "default": "" },
+        "tts_entity": { "type": "string", "default": "" },
+        "bias_light_enabled": { "type": "boolean", "default": false },
+        "bias_brightness_pct": { "type": "integer", "minimum": 5, "maximum": 60, "default": 15 },
+        "bias_kelvin": { "type": "integer", "minimum": 2000, "maximum": 4000, "default": 2700 }
+      }
+    }
+  },
+  "$defs": {
+    "reminderPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "interval_min": { "type": "integer", "minimum": 1, "maximum": 480 },
+        "snooze_min": { "type": "integer", "enum": [5, 10, 15, 30], "default": 15 },
+        "daily_cap": { "type": "integer", "minimum": 0, "maximum": 24, "default": 4 },
+        "max_tier": {
+          "type": "string",
+          "enum": ["ambient", "standard", "nagging", "critical_overlay"],
+          "default": "standard"
+        },
+        "escalate_opt_in": { "type": "boolean", "default": false }
       }
     }
   }

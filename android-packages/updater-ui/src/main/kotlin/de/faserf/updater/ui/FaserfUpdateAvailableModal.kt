@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -101,7 +102,11 @@ fun FaserfUpdateAvailableModal(
                     .fillMaxWidth(0.88f)
                     .fillMaxHeight(0.84f)
                     .border(1.dp, FaserfDarkColors.Info.copy(alpha = 0.30f), RoundedCornerShape(30.dp))
-                    .clickable(enabled = false) {},
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
             ) {
                 Row(
                     modifier = Modifier.fillMaxSize().padding(28.dp),

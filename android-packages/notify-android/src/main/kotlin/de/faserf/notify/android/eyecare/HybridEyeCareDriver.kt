@@ -29,6 +29,8 @@ data class EyeCareDriverStatus(
     val hasWriteSecureSettings: Boolean,
     val hasOverlayPermission: Boolean,
     val hasNativeNightDisplay: Boolean,
+    val activeBackendDetail: String = "",
+    val permissionHint: String = "",
 )
 
 /**
@@ -205,7 +207,34 @@ class HybridEyeCareDriver(
             hasWriteSecureSettings = canSecure,
             hasOverlayPermission = canOverlay,
             hasNativeNightDisplay = nativeAvailable,
+            activeBackendDetail = backendDetailFor(lastDriverMode, isTvDevice),
+            permissionHint = permissionHintFor(lastDriverMode, isTvDevice, nativeAvailable, canSecure, canOverlay),
         )
+    }
+
+    private fun backendDetailFor(mode: String, isTv: Boolean): String = when (mode) {
+        "hardware_native" -> "Night Display (Hardware)"
+        "tv_hardware_matrix" -> "SurfaceFlinger Matrix (Shizuku/Root)"
+        "tv_overlay" -> "TV Safe Overlay (HWC in-window in launcher)"
+        "overlay_fallback" -> "Overlay Fallback"
+        "battery_saver_yield" -> "Battery Saver Yield"
+        "cinema_pause" -> "2h Cinema Pause"
+        "permission_missing" -> if (isTv) "Missing Overlay/Shizuku permission" else "Missing WRITE_SECURE_SETTINGS/Overlay"
+        else -> "Idle"
+    }
+
+    private fun permissionHintFor(
+        mode: String,
+        isTv: Boolean,
+        nativeAvailable: Boolean,
+        canSecure: Boolean,
+        canOverlay: Boolean,
+    ): String = when {
+        mode == "hardware_native" || mode == "tv_hardware_matrix" -> ""
+        nativeAvailable && !canSecure -> "Grant WRITE_SECURE_SETTINGS via ADB/Shizuku for native hardware Night Display."
+        isTv && !canOverlay -> "Enable Overlay permission or Shizuku for system-wide TV color matrix."
+        !canOverlay -> "Grant Display Over Other Apps permission as fallback."
+        else -> ""
     }
 
     fun release() {
