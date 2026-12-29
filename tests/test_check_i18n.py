@@ -201,3 +201,33 @@ def test_percent_prose_and_dart_interpolation_ignored(tmp_path: Path) -> None:
     )
     _, issues = check_i18n.check_repo(tmp_path)
     assert [i for i in issues if i.severity == "error"] == []
+
+def test_only_paths_skips_full_repo_compose_hardcoded_scan(tmp_path: Path) -> None:
+    _write(
+        tmp_path / ".i18n-check.json",
+        json.dumps(
+            {
+                "hardcoded_ui_scan": True,
+                "scan_paths": ["src/main"],
+                "informal_de": "error",
+            }
+        ),
+    )
+    _write(
+        tmp_path / "web/locales/en.json",
+        json.dumps({"hello": "Hello"}),
+    )
+    _write(
+        tmp_path / "web/locales/de.json",
+        json.dumps({"hello": "Hallo"}),
+    )
+    _write(
+        tmp_path / "src/main/Ui.kt",
+        'fun Demo() { Text("Hardcoded Label") }',
+    )
+    _, scoped_issues = check_i18n.check_repo(tmp_path, only_paths=["web/locales/de.json"])
+    assert [i for i in scoped_issues if i.severity == "error"] == []
+    _, forced_issues = check_i18n.check_repo(
+        tmp_path, only_paths=["web/locales/de.json"], scan_code_override=True
+    )
+    assert any("Hardcoded Label" in i.message for i in forced_issues)

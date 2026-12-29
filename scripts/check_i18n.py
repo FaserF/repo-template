@@ -298,7 +298,7 @@ def check_repo(
     if not only_paths:
         issues.extend(scan_desktop_tr_keys(repo_root, suites))
         issues.extend(scan_dart_l10n_keys(repo_root, suites))
-    if scan_code_override or cfg.get("hardcoded_ui_scan", False):
+    if scan_code_override or (not only_paths and cfg.get("hardcoded_ui_scan", False)):
         issues.extend(scan_compose_hardcoded(repo_root, cfg))
     return suites, issues
 
