@@ -8,7 +8,8 @@ enum class TvOobeStep(val index: Int, val titleEn: String, val titleDe: String) 
     NETWORK(2, "Network Connection", "Netzwerkverbindung"),
     HUB_AND_HA(3, "Connect Hub & Home Assistant", "Hub & Home Assistant verbinden"),
     DISPLAY_AUDIO(4, "Display & Audio Check", "Bild- & Ton-Check"),
-    DONE(5, "Ready", "Bereit"),
+    MODE_CHOICE(5, "Choose TV Mode", "TV-Modus wählen"),
+    DONE(6, "Ready", "Bereit"),
     ;
 
     fun localizedTitle(language: String): String =
@@ -27,9 +28,10 @@ data class TvOobeReadiness(
     val wifiConnected: Boolean = false,
     val bootstrapProvisioned: Boolean = false,
     val hdmiConnected: Boolean = false,
+    val hadLocalRemoteInteraction: Boolean = false,
 ) {
     val hasAnyRemoteInput: Boolean
-        get() = bluetoothPairedCount > 0 || phoneRemoteConnected || homeAssistantConnected
+        get() = hadLocalRemoteInteraction || bluetoothPairedCount > 0 || phoneRemoteConnected || homeAssistantConnected
 
     val isOnline: Boolean
         get() = ethernetConnected || wifiConnected
@@ -41,8 +43,44 @@ data class TvOobeState(
     val selectedLanguage: String = "en",
     val selectedPreset: String = "default",
     val readiness: TvOobeReadiness = TvOobeReadiness(),
+    val selectedOperatingMode: TvOperatingMode? = null,
+    val completionChannel: SetupCompletionChannel = SetupCompletionChannel.LOCAL_REMOTE,
     val completed: Boolean = false,
 ) {
+    val effectiveOperatingMode: TvOperatingMode
+        get() = TvModeSelectionPolicy.resolveFinalMode(
+            explicitChoice = selectedOperatingMode,
+            hadLocalRemoteInteraction = readiness.hadLocalRemoteInteraction,
+            completionChannel = completionChannel,
+        )
+
+    fun recordLocalRemoteInteraction(): TvOobeState = copy(
+        readiness = readiness.copy(hadLocalRemoteInteraction = true),
+        completionChannel = SetupCompletionChannel.LOCAL_REMOTE,
+        selectedOperatingMode = selectedOperatingMode ?: TvOperatingMode.FULL_TV,
+    )
+
+    fun selectOperatingMode(mode: TvOperatingMode): TvOobeState = copy(selectedOperatingMode = mode)
+
+    /**
+     * Completes setup via Phone QR approval without requiring any local TV remote interaction.
+     * Defaults to [TvOperatingMode.CAST_ONLY] when no local remote interaction was observed.
+     */
+    fun completeViaPhoneQr(requestedMode: TvOperatingMode? = null): TvOobeState {
+        val channel = SetupCompletionChannel.PHONE_QR_ZERO_TOUCH
+        val resolved = TvModeSelectionPolicy.resolveFinalMode(
+            explicitChoice = requestedMode,
+            hadLocalRemoteInteraction = readiness.hadLocalRemoteInteraction,
+            completionChannel = channel,
+        )
+        return copy(
+            currentStep = TvOobeStep.DONE,
+            completionChannel = channel,
+            selectedOperatingMode = resolved,
+            completed = true,
+        )
+    }
+
     fun next(): TvOobeState {
         var nextIdx = (currentStep.index + 1).coerceAtMost(TvOobeStep.DONE.index)
         var candidate = TvOobeStep.entries[nextIdx]
@@ -54,8 +92,14 @@ data class TvOobeState(
             nextIdx = (nextIdx + 1).coerceAtMost(TvOobeStep.DONE.index)
             candidate = TvOobeStep.entries[nextIdx]
         }
+        val mode = if (candidate == TvOobeStep.MODE_CHOICE && selectedOperatingMode == null) {
+            TvModeSelectionPolicy.defaultModeForSetup(readiness.hadLocalRemoteInteraction, completionChannel)
+        } else {
+            selectedOperatingMode
+        }
         return copy(
             currentStep = candidate,
+            selectedOperatingMode = mode,
             completed = candidate == TvOobeStep.DONE,
         )
     }
@@ -70,7 +114,11 @@ data class TvOobeState(
         return copy(currentStep = candidate, completed = false)
     }
 
-    fun skipToDone(): TvOobeState = copy(currentStep = TvOobeStep.DONE, completed = true)
+    fun skipToDone(): TvOobeState = copy(
+        currentStep = TvOobeStep.DONE,
+        selectedOperatingMode = effectiveOperatingMode,
+        completed = true,
+    )
 
     fun withReadiness(next: TvOobeReadiness): TvOobeState = copy(readiness = next)
 

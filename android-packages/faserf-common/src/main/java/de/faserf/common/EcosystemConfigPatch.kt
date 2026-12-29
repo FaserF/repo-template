@@ -195,6 +195,7 @@ internal object EcosystemConfigPatch {
             alwaysOnFleetBridge = obj.optBoolean("always_on_fleet_bridge", cur.alwaysOnFleetBridge),
             modularNav = ModularMediaNavConfig.applyPatch(cur.modularNav, obj),
             dynamicWallpaper = DynamicWallpaperConfig.applyPatch(cur.dynamicWallpaper, obj),
+            castOnly = CastOnlyConfig.applyPatch(cur.castOnly, obj),
         )
     }
 }

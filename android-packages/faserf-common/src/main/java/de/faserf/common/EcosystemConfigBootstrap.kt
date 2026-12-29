@@ -304,6 +304,7 @@ internal object EcosystemConfigBootstrap {
             dirty = true
         }
         DynamicWallpaperConfig.writeDelta(prev.dynamicWallpaper, next.dynamicWallpaper, ::b, ::i, ::s)
+        if (CastOnlyConfig.writeDelta(ed, prev.castOnly, next.castOnly)) dirty = true
         return dirty
     }
 }

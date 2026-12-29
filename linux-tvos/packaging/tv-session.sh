@@ -51,7 +51,8 @@ for conn in /sys/class/drm/card*-HDMI-*/status; do
   cevlon_log_info "DRM $(basename "$(dirname "$conn")"): $(cat "$conn")"
 done
 
-export LIBSEAT_BACKEND="$(cevlon_select_seat_backend)"
+LIBSEAT_BACKEND="$(cevlon_select_seat_backend)"
+export LIBSEAT_BACKEND
 if [ "$LIBSEAT_BACKEND" = "noop" ]; then
   export WLR_LIBINPUT_NO_DEVICES="${WLR_LIBINPUT_NO_DEVICES:-1}"
   if [ -e /dev/dri/card0 ]; then
@@ -101,8 +102,10 @@ fi
 
 BOOTSTRAP_ARG=""
 [ -r /etc/cevlon/bootstrap.json ] && BOOTSTRAP_ARG="--bootstrap=/etc/cevlon/bootstrap.json"
+CAST_ONLY_ARG=""
+[ "${CEVLON_CAST_ONLY:-0}" = "1" ] && CAST_ONLY_ARG="--cast-only"
 
-exec "$TVOS_APP_BIN" --tv-os --fullscreen $BOOTSTRAP_ARG "$@"
+exec "$TVOS_APP_BIN" --tv-os --fullscreen $BOOTSTRAP_ARG $CAST_ONLY_ARG "$@"
 EOF
 chmod +x "$INNER_SCRIPT"
 

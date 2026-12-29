@@ -148,3 +148,12 @@ def test_hdmi_watch_handles_systemctl_exit_3_cleanly():
             check=False,
         )
         assert res.returncode == 0, f"Unexpected exit {res.returncode}: {res.stderr}"
+
+
+def test_tv_session_forwards_cast_only_flag():
+    content = (PACKAGING / "tv-session.sh").read_text(encoding="utf-8")
+    assert 'CEVLON_CAST_ONLY:-0' in content
+    assert '--cast-only' in content
+    build_debs = (PACKAGING / "build-debs.sh").read_text(encoding="utf-8")
+    assert 'CEVLON_CAST_ONLY=0' in build_debs
+    assert 'uxplay' in build_debs

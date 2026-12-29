@@ -61,6 +61,7 @@ Priority: optional
 Architecture: ${ARCH}
 Maintainer: ${MAINTAINER}
 Depends: libc6, libgl1-mesa-dri, libmpv2 | libmpv1, libasound2t64 | libasound2, libx11-6, libxi6, libxrender1, libxtst6, libfreetype6, fontconfig
+Suggests: uxplay, avahi-daemon, gstreamer1.0-plugins-good
 Description: ${APP_NAME} Smart Home Launcher & 10-ft TV OS Shell
  Unified Compose Desktop / 10-ft Google TV-style launcher with libmpv Cinema,
  multi-provider Music, 58 sandboxed plugins, Home Assistant MQTT, and Cast.
@@ -91,6 +92,8 @@ cat > "$PKG2/etc/cevlon/tv-session.conf" <<'EOF'
 CEVLON_IMAGE_MODE=0
 # Set CEVLON_HDMI_ONLY=1 to keep built-in laptop eDP panels off and render strictly on HDMI.
 CEVLON_HDMI_ONLY=1
+# Set CEVLON_CAST_ONLY=1 to start in Chromecast-style Ambient Cast-Only mode (opt-in).
+CEVLON_CAST_ONLY=0
 EOF
 
 cat > "$PKG2/etc/sudoers.d/cevlon-tv-os" <<'EOF'

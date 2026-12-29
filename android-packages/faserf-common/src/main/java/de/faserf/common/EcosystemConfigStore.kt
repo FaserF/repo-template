@@ -225,6 +225,7 @@ class EcosystemConfigStore(context: Context) {
         alwaysOnFleetBridge = prefs.getBoolean("always_on_fleet_bridge", false),
         modularNav = ModularMediaNavConfig.load(prefs),
         dynamicWallpaper = DynamicWallpaperConfig.load(prefs),
+        castOnly = CastOnlyConfig.load(prefs),
     )
 
     fun update(transform: (FaserfRuntimeConfig) -> FaserfRuntimeConfig) {

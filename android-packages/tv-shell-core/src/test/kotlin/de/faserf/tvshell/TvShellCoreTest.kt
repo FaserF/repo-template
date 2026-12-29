@@ -66,11 +66,35 @@ class TvShellCoreTest {
         assertEquals(TvOobeStep.LANGUAGE, afterPair.currentStep)
         val afterLang = afterPair.next()
         assertEquals(TvOobeStep.DISPLAY_AUDIO, afterLang.currentStep)
-        val finished = afterLang.next()
+        val afterDisplay = afterLang.next()
+        assertEquals(TvOobeStep.MODE_CHOICE, afterDisplay.currentStep)
+        val finished = afterDisplay.next()
         assertEquals(TvOobeStep.DONE, finished.currentStep)
         assertTrue(finished.completed)
         assertFalse(TvOobeState.shouldAutoBypass(forceOobe = true, alreadyCompleted = true, bootstrapSkipOobe = true))
         assertTrue(TvOobeState.shouldAutoBypass(forceOobe = false, alreadyCompleted = false, bootstrapSkipOobe = true))
+    }
+
+    @Test
+    fun `zero touch qr defaults to cast only while remote interaction defaults to full tv`() {
+        val zeroTouch = TvOobeState().completeViaPhoneQr()
+        assertTrue(zeroTouch.completed)
+        assertEquals(TvOperatingMode.CAST_ONLY, zeroTouch.effectiveOperatingMode)
+
+        val zeroTouchExplicit = TvOobeState().completeViaPhoneQr(requestedMode = TvOperatingMode.FULL_TV)
+        assertEquals(TvOperatingMode.FULL_TV, zeroTouchExplicit.effectiveOperatingMode)
+
+        val remoteFlow = TvOobeState().recordLocalRemoteInteraction()
+        assertEquals(TvOperatingMode.FULL_TV, remoteFlow.effectiveOperatingMode)
+        assertEquals(TvOperatingMode.CAST_ONLY, remoteFlow.selectOperatingMode(TvOperatingMode.CAST_ONLY).effectiveOperatingMode)
+
+        assertEquals(TvOperatingMode.CAST_ONLY, TvOperatingMode.fromWire("cast-only"))
+        assertEquals(TvOperatingMode.FULL_TV, TvOperatingMode.fromWire("unknown"))
+
+        val cfg = CastReceiverConfig(castOnlyMode = true, airplayEnabled = true)
+        val roundtrip = CastReceiverConfig.fromMap(cfg.toMap())
+        assertEquals(cfg, roundtrip)
+        assertTrue(roundtrip.activeProtocolLabels().contains("AirPlay"))
     }
 
     @Test

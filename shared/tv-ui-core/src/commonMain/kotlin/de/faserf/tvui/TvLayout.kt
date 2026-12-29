@@ -22,8 +22,8 @@ object TvLayout {
     val RowTextInset = RowHorizontalPadding + RowIconSize + Gap
     val PanelHeadingInset = PanelContentPadding + RowHorizontalPadding
     val SectionGap = 16.dp
-    val ClockFont = 44.sp
-    val ClockLineHeight = 48.sp
+    val ClockFont = 46.sp
+    val ClockLineHeight = 50.sp
     val CardRadius = 20.dp
     val RowRadius = 12.dp
     val DialogRadius = 24.dp

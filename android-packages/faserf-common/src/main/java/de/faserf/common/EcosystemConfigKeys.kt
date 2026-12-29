@@ -135,7 +135,7 @@ object EcosystemConfigKeys {
         SettingSpec("virtual_android_notification_allowlist", SettingType.String, "", description = "Comma-separated package names allowed for notification mirroring", store = "ecosystem"),
         SettingSpec("virtual_android_poll_interval_seconds", SettingType.Int, "30", 15.0, 600.0, description = "Background poll interval in seconds for Virtual Android notifications", store = "ecosystem"),
         SettingSpec("virtual_android_mail_hub_badge_enabled", SettingType.Bool, "true", description = "Show Home Assistant mail_hub keepalive & unread badge", store = "ecosystem"),
-    ) + ModularMediaNavConfig.SPECS + RecommendationConfig.SPECS + DynamicWallpaperConfig.SPECS + LauncherSoundscapeConfig.SPECS
+    ) + ModularMediaNavConfig.SPECS + RecommendationConfig.SPECS + DynamicWallpaperConfig.SPECS + CastOnlyConfig.SPECS + LauncherSoundscapeConfig.SPECS
 
     private val byKey: Map<String, SettingSpec> = SPECS.associateBy { it.key }
     fun specFor(key: String): SettingSpec? = byKey[key]
@@ -278,6 +278,7 @@ object EcosystemConfigKeys {
         else -> ModularMediaNavConfig.getValue(c.modularNav, key)
             ?: RecommendationConfig.getValue(c.recommendation, key)
             ?: DynamicWallpaperConfig.getValue(c.dynamicWallpaper, key)
+            ?: CastOnlyConfig.getValue(c.castOnly, key)
             ?: LauncherSoundscapeConfig.getValue(c, key)
     }
 

@@ -173,6 +173,7 @@ data class FaserfRuntimeConfig(
     val alwaysOnFleetBridge: Boolean = false,
     val modularNav: ModularMediaNavConfig = ModularMediaNavConfig(),
     val dynamicWallpaper: DynamicWallpaperSettings = DynamicWallpaperSettings(),
+    val castOnly: CastOnlySettings = CastOnlySettings(),
 ) {
     val mqttConfigured: Boolean get() = mqttHost.isNotBlank()
     val haConfigured: Boolean get() = haUrl.isNotBlank()
@@ -180,6 +181,13 @@ data class FaserfRuntimeConfig(
     val hermesConfigured: Boolean get() = hermesUrl.isNotBlank()
     val morpheConfigured: Boolean get() = morphePortalUrl.isNotBlank()
     val seerrConnected: Boolean get() = seerrUrl.isNotBlank() || mediaHubUrl.isNotBlank()
+
+    /** Canonical Cevlon Hub URL: prefers configured Cevlon/Media Hub over legacy Hermes Hub. */
+    val resolvedPrimaryHubUrl: String
+        get() = mediaHubPublicUrl.trim().trimEnd('/')
+            .ifBlank { mediaHubUrl.trim().trimEnd('/') }
+            .ifBlank { if (hermesHubEnabled) hermesHubUrl.trim().trimEnd('/') else "" }
+            .ifBlank { hermesUrl.trim().trimEnd('/') }
 
     companion object {
         val VALID_VIDEO_PLAYER_MODES: List<String> = listOf("auto", "native_media3", "jellyfin_client")
