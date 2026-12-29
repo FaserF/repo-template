@@ -1,9 +1,14 @@
 # SPDX-License-Identifier: MIT
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
-from faserf_search_core import (
+_SRC = str(Path(__file__).resolve().parents[1] / "src")
+if _SRC not in sys.path:
+    sys.path.insert(0, _SRC)
+
+from faserf_search_core import (  # noqa: E402
     SearchPluginExtension,
     SearchPluginRegistry,
     clear_user_recents,
