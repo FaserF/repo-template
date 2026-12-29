@@ -47,10 +47,10 @@ else
 
 DEPENDS := $(OFILES:.o=.d)
 
-$(OUTPUT).nsp: $(OUTPUT).elf $(CURDIR)/$(CONFIG_JSON)
+$(OUTPUT).nsp: $(OUTPUT).elf $(TOPDIR)/$(CONFIG_JSON)
 	@mkdir -p $(dir $@)exefs
 	@elf2nso $(OUTPUT).elf $(dir $@)exefs/main
-	@npdmtool $(CURDIR)/$(CONFIG_JSON) $(dir $@)exefs/main.npdm
+	@npdmtool $(TOPDIR)/$(CONFIG_JSON) $(dir $@)exefs/main.npdm
 	@build_pfs0 $(dir $@)exefs $(OUTPUT).nsp
 	@echo "built ... $(notdir $@)"
 
