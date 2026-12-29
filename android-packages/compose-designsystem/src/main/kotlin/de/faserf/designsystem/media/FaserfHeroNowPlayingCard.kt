@@ -220,7 +220,7 @@ fun FaserfHeroNowPlayingCard(
                                     left = openBtnFocus
                                     if (showDismiss) right = dismissBtnFocus
                                 },
-                            onClick = { onOpenHandoff?.invoke() },
+                            onClick = { onOpenHandoff.invoke() },
                         )
                     }
                     if (showDismiss) {
@@ -236,7 +236,7 @@ fun FaserfHeroNowPlayingCard(
                                     down = playBtnFocus
                                     left = if (showHandoff) handoffBtnFocus else openBtnFocus
                                 },
-                            onClick = { onDismiss?.invoke() },
+                            onClick = { onDismiss.invoke() },
                         )
                     }
                 }

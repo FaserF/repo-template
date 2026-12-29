@@ -108,7 +108,7 @@ internal fun HeroCardTransportRow(
                         right = playBtnFocus
                     },
                 onClick = {
-                    if (leftIsSeek) onSeekDelta?.invoke(backDeltaMs) else onSkipPrevious?.invoke()
+                    if (leftIsSeek) onSeekDelta.invoke(backDeltaMs) else onSkipPrevious?.invoke()
                 },
             )
         }
@@ -151,7 +151,7 @@ internal fun HeroCardTransportRow(
                         left = playBtnFocus
                     },
                 onClick = {
-                    if (rightIsSeek) onSeekDelta?.invoke(fwdDeltaMs) else onSkipNext?.invoke()
+                    if (rightIsSeek) onSeekDelta.invoke(fwdDeltaMs) else onSkipNext?.invoke()
                 },
             )
         }
@@ -163,7 +163,7 @@ internal fun HeroCardTransportRow(
                     .border(0.75.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(999.dp))
                     .focusProperties { up = openBtnFocus }
                     .faserfFocus(shape = RoundedCornerShape(999.dp), accent = accentColor)
-                    .clickable(role = Role.Button, onClick = { onCycleSpeed?.invoke() })
+                    .clickable(role = Role.Button, onClick = { onCycleSpeed.invoke() })
                     .padding(horizontal = 8.dp, vertical = 6.dp)
                     .semantics { contentDescription = "Playback speed ${formatPlaybackSpeed(envelope.playbackSpeed)}" },
                 contentAlignment = Alignment.Center,
@@ -184,7 +184,7 @@ internal fun HeroCardTransportRow(
                 iconSize = sideIcon,
                 accent = accentColor,
                 modifier = Modifier.focusProperties { up = openBtnFocus },
-                onClick = { onSwitchAudioVideo?.invoke() },
+                onClick = { onSwitchAudioVideo.invoke() },
             )
         }
     }

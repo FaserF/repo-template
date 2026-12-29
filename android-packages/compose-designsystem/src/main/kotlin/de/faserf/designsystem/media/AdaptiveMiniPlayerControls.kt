@@ -137,7 +137,7 @@ internal fun MiniPlayerTopContextRow(
                 color = cs.tertiaryContainer.copy(alpha = 0.9f),
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .clickable { onProactiveHandoff?.invoke() },
+                    .clickable { onProactiveHandoff.invoke() },
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),

@@ -150,7 +150,6 @@ fun classifyMediaControlKind(
         NowPlayingSource.REMOTE_DEVICE -> if (durationMs > 0L) MediaControlKind.VIDEO_YT else MediaControlKind.TV_REMOTE_GENERIC
         NowPlayingSource.SYSTEM_MEDIA -> MediaControlKind.MUSIC
         NowPlayingSource.NONE -> MediaControlKind.TV_REMOTE_GENERIC
-        else -> MediaControlKind.MUSIC
     }
 }
 
