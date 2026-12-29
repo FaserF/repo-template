@@ -5,7 +5,6 @@ import de.faserf.notify.AndroidNotificationExtras
 import de.faserf.notify.EscalationPreset
 import de.faserf.notify.EscalationSpec
 import de.faserf.notify.EscalationTier
-import de.faserf.notify.LiveCardSpec
 import de.faserf.notify.NotificationEnvelope
 import de.faserf.notify.NotificationSource
 import de.faserf.notify.NotificationStyle
@@ -16,10 +15,10 @@ import de.faserf.notify.WindowsNotificationExtras
 import de.faserf.notify.escalation.EscalationEngine
 
 enum class WellbeingKind(val wireName: String, val defaultIntervalMin: Int, val defaultPreset: EscalationPreset) {
-    STAND_UP("stand_up", 50, EscalationPreset.STAND_UP_GENTLE_TO_FIRM),
-    EYE_CARE_20_20_20("eye_care_20_20_20", 20, EscalationPreset.EYE_CARE_FIRM),
-    HYDRATION_STRETCH("hydration_stretch", 75, EscalationPreset.STAND_UP_GENTLE_TO_FIRM),
-    SHORTS_LIMIT("shorts_limit", 15, EscalationPreset.SHORTS_AGGRESSIVE);
+    STAND_UP("stand_up", 60, EscalationPreset.STAND_UP_GENTLE_TO_FIRM),
+    EYE_CARE_20_20_20("eye_care_20_20_20", 30, EscalationPreset.EYE_CARE_FIRM),
+    HYDRATION_STRETCH("hydration_stretch", 90, EscalationPreset.STAND_UP_GENTLE_TO_FIRM),
+    SHORTS_LIMIT("shorts_limit", 30, EscalationPreset.SHORTS_AGGRESSIVE);
 
     companion object {
         fun fromWire(raw: String?): WellbeingKind? =
@@ -36,10 +35,15 @@ data class PresenceSuppression(
     val away: Boolean = false,
     val dndActive: Boolean = false,
     val dndPauseShorts: Boolean = false,
+    val fullscreenGame: Boolean = false,
+    val dayKey: String = "",
+    val naturalBreakSignal: Boolean = false,
+    val waitForNaturalBreak: Boolean = false,
 ) {
     fun suppresses(kind: WellbeingKind): Boolean = when {
         sleeping || away -> true
         inCall -> true
+        fullscreenGame -> true
         dndActive -> if (kind == WellbeingKind.SHORTS_LIMIT) dndPauseShorts else true
         cinema -> kind != WellbeingKind.SHORTS_LIMIT
         quietHours -> kind != WellbeingKind.SHORTS_LIMIT
@@ -61,6 +65,14 @@ data class WellbeingReminderState(
     val haLightHook: String = "",
     val haDeskHook: String = "",
     val haTtsHook: String = "",
+    val snoozeMinutes: Int = 15,
+    val dailyCap: Int = 4,
+    val remindersSentToday: Int = 0,
+    val dayKey: String = "",
+    val maxTier: EscalationTier = EscalationTier.STANDARD,
+    val escalateOptIn: Boolean = false,
+    val awaitingNaturalBreakSinceMs: Long = 0L,
+    val naturalBreakGraceMin: Int = 20,
 )
 
 data class WellbeingEvaluation(
@@ -69,9 +81,16 @@ data class WellbeingEvaluation(
     val suppressedReason: String = "",
 )
 
+data class ParsedWellbeingAction(
+    val verb: String,
+    val kinds: List<WellbeingKind>,
+    val snoozeMinutes: Int? = null,
+)
+
 /**
- * Pure-JVM cross-device Wellbeing & Reminder Engine unifying Stand-Up/Posture,
- * 20-20-20 Eye Care, Hydration/Stretch, and Shorts/Doomscroll reminders.
+ * Single unified calm-first cross-device Wellbeing & Reminder Engine covering
+ * Stand-Up/Posture, 20-20-20 Eye Care, Hydration/Stretch, and Shorts limits.
+ * Firm escalation (`NAGGING` / `CRITICAL_OVERLAY`) is strictly opt-in per reminder.
  */
 object WellbeingReminderEngine {
     const val UNIFIED_REPLACE_TAG = "wellbeing_break_unified"
@@ -79,23 +98,29 @@ object WellbeingReminderEngine {
     private const val DONE_STREAK_WINDOW_MS = 3L * 3_600_000L
     private const val MINUTE_MS = 60_000L
 
-    /** Parses `"wb:ack:<kind>"` or `"wb:snooze:<kind>"` (returns first kind for single-kind callers). */
+    /** Parses `"wb:ack:<kind>"`, `"wb:snooze:<kind>"`, or `"wb:snooze:<kind>:<minutes>"`. */
     fun parseAction(actionId: String): Pair<String, WellbeingKind>? {
-        val (verb, kinds) = parseActionKinds(actionId) ?: return null
-        return verb to kinds.first()
+        val parsed = parseActionFull(actionId) ?: return null
+        return parsed.verb to parsed.kinds.first()
     }
 
-    /** Parses single- or multi-kind action IDs such as `"wb:ack:eye_care_20_20_20,hydration_stretch"`. */
+    /** Parses single- or multi-kind action IDs (backward-compatible 3-part & new 4-part with snooze mins). */
     fun parseActionKinds(actionId: String): Pair<String, List<WellbeingKind>>? {
+        val parsed = parseActionFull(actionId) ?: return null
+        return parsed.verb to parsed.kinds
+    }
+
+    fun parseActionFull(actionId: String): ParsedWellbeingAction? {
         val parts = actionId.trim().split(":")
-        if (parts.size != 3 || parts[0] != "wb") return null
+        if (parts.size !in 3..4 || parts[0] != "wb") return null
         val verb = parts[1].lowercase()
         if (verb != "ack" && verb != "snooze") return null
         val kinds = parts[2].split(",")
             .mapNotNull { WellbeingKind.fromWire(it) }
             .distinct()
         if (kinds.isEmpty()) return null
-        return verb to kinds
+        val mins = parts.getOrNull(3)?.toIntOrNull()?.coerceIn(1, 120)
+        return ParsedWellbeingAction(verb = verb, kinds = kinds, snoozeMinutes = mins)
     }
 
     fun evaluateTick(
@@ -105,33 +130,83 @@ object WellbeingReminderEngine {
         suppression: PresenceSuppression = PresenceSuppression(),
         isGerman: Boolean = false,
     ): WellbeingEvaluation {
-        if (!state.enabled) return WellbeingEvaluation(state, suppressedReason = "disabled")
-        if (suppression.suppresses(state.kind)) {
-            return WellbeingEvaluation(state, suppressedReason = "presence_suppressed")
+        val rolled = if (suppression.dayKey.isNotBlank() && state.dayKey != suppression.dayKey) {
+            state.copy(
+                dayKey = suppression.dayKey,
+                remindersSentToday = 0,
+                awaitingNaturalBreakSinceMs = 0L,
+            )
+        } else {
+            state
         }
-        if (state.cooldownUntilMs > nowMs) {
-            return WellbeingEvaluation(state, suppressedReason = "cooldown")
+        if (!rolled.enabled) return WellbeingEvaluation(rolled, suppressedReason = "disabled")
+        if (suppression.suppresses(rolled.kind)) {
+            return WellbeingEvaluation(rolled, suppressedReason = "presence_suppressed")
         }
-        val nextElapsed = (state.elapsedMinutes + deltaMinutes.coerceAtLeast(0)).coerceAtLeast(0)
-        if (state.snoozeUntilMs > nowMs) {
-            return WellbeingEvaluation(state.copy(elapsedMinutes = nextElapsed), suppressedReason = "snoozed")
+        if (rolled.cooldownUntilMs > nowMs) {
+            return WellbeingEvaluation(rolled, suppressedReason = "cooldown")
         }
-        val due = nextElapsed >= state.intervalMinutes.coerceAtLeast(1)
+        if (rolled.dailyCap > 0 && rolled.remindersSentToday >= rolled.dailyCap) {
+            return WellbeingEvaluation(rolled, suppressedReason = "daily_cap")
+        }
+        val nextElapsed = (rolled.elapsedMinutes + deltaMinutes.coerceAtLeast(0)).coerceAtLeast(0)
+        if (rolled.snoozeUntilMs > nowMs) {
+            return WellbeingEvaluation(rolled.copy(elapsedMinutes = nextElapsed), suppressedReason = "snoozed")
+        }
+        val due = nextElapsed >= rolled.intervalMinutes.coerceAtLeast(1)
         if (!due) {
-            return WellbeingEvaluation(state.copy(elapsedMinutes = nextElapsed))
+            return WellbeingEvaluation(rolled.copy(elapsedMinutes = nextElapsed))
         }
-        val alreadyDueBefore = state.elapsedMinutes >= state.intervalMinutes
-        val repromptMs = state.escalation.repromptAfterSeconds.coerceAtLeast(60) * 1_000L
-        if (alreadyDueBefore && state.lastPromptMs > 0L && (nowMs - state.lastPromptMs) < repromptMs) {
-            return WellbeingEvaluation(state.copy(elapsedMinutes = nextElapsed), suppressedReason = "reprompt_cooldown")
+        val alreadyDueBefore = rolled.elapsedMinutes >= rolled.intervalMinutes
+        val repromptMs = rolled.escalation.repromptAfterSeconds.coerceAtLeast(60) * 1_000L
+        if (alreadyDueBefore && rolled.lastPromptMs > 0L && (nowMs - rolled.lastPromptMs) < repromptMs) {
+            return WellbeingEvaluation(rolled.copy(elapsedMinutes = nextElapsed), suppressedReason = "reprompt_cooldown")
         }
-        val nextEsc = if (alreadyDueBefore) EscalationEngine.escalate(state.escalation) else EscalationEngine.initial(state.kind.defaultPreset)
-        val updated = state.copy(elapsedMinutes = nextElapsed, lastPromptMs = nowMs, escalation = nextEsc)
+        if (suppression.waitForNaturalBreak && !suppression.naturalBreakSignal) {
+            val waitStart = if (rolled.awaitingNaturalBreakSinceMs == 0L) nowMs else rolled.awaitingNaturalBreakSinceMs
+            val graceMs = rolled.naturalBreakGraceMin.coerceAtLeast(1).toLong() * MINUTE_MS
+            if ((nowMs - waitStart) < graceMs) {
+                return WellbeingEvaluation(
+                    rolled.copy(elapsedMinutes = nextElapsed, awaitingNaturalBreakSinceMs = waitStart),
+                    suppressedReason = "awaiting_natural_break",
+                )
+            }
+        }
+        val rawEsc = if (alreadyDueBefore) EscalationEngine.escalate(rolled.escalation) else EscalationEngine.initial(rolled.kind.defaultPreset)
+        val cappedEsc = clampCalmEscalation(rawEsc, rolled.maxTier, rolled.escalateOptIn)
+        val updated = rolled.copy(
+            elapsedMinutes = nextElapsed,
+            lastPromptMs = nowMs,
+            escalation = cappedEsc,
+            remindersSentToday = rolled.remindersSentToday + 1,
+            awaitingNaturalBreakSinceMs = 0L,
+        )
         return WellbeingEvaluation(
             state = updated,
             triggeredEnvelope = buildReminderEnvelope(updated, nowMs, isGerman),
         )
     }
+
+    private fun clampCalmEscalation(
+        spec: EscalationSpec,
+        maxTier: EscalationTier,
+        escalateOptIn: Boolean,
+    ): EscalationSpec {
+        val allowedMax = if (escalateOptIn) maxTier else minTier(maxTier, EscalationTier.STANDARD)
+        val nextTier = minTier(spec.tier, allowedMax)
+        return if (nextTier == spec.tier && escalateOptIn) {
+            spec
+        } else {
+            spec.copy(
+                tier = nextTier,
+                holdToDismissMs = if (nextTier == EscalationTier.CRITICAL_OVERLAY && escalateOptIn) spec.holdToDismissMs else 0L,
+                requireAck = nextTier == EscalationTier.CRITICAL_OVERLAY && escalateOptIn,
+            )
+        }
+    }
+
+    private fun minTier(a: EscalationTier, b: EscalationTier): EscalationTier =
+        if (a.ordinal <= b.ordinal) a else b
 
     fun acknowledgeBreak(
         state: WellbeingReminderState,
@@ -156,18 +231,61 @@ object WellbeingReminderEngine {
             lastPromptMs = 0L,
             consecutiveDoneCount = streak,
             cooldownUntilMs = if (cooldownMs > 0L) nowMs + cooldownMs else 0L,
+            awaitingNaturalBreakSinceMs = 0L,
             escalation = EscalationEngine.initial(state.kind.defaultPreset),
         )
     }
 
-    fun snoozeReminder(state: WellbeingReminderState, nowMs: Long, snoozeMinutes: Int = 5): WellbeingReminderState {
-        val nextEsc = EscalationEngine.snooze(state.escalation)
-        val snoozeMs = snoozeMinutes.coerceAtLeast(1).toLong() * MINUTE_MS
+    fun snoozeReminder(
+        state: WellbeingReminderState,
+        nowMs: Long,
+        snoozeMinutes: Int = state.snoozeMinutes,
+    ): WellbeingReminderState {
+        val nextEsc = clampCalmEscalation(EscalationEngine.snooze(state.escalation), state.maxTier, state.escalateOptIn)
+        val snoozeMs = snoozeMinutes.coerceIn(1, 1440).toLong() * MINUTE_MS
         return state.copy(
             snoozeUntilMs = nowMs + snoozeMs,
             lastPromptMs = nowMs,
+            awaitingNaturalBreakSinceMs = 0L,
             escalation = nextEsc,
         )
+    }
+
+    /** Reconciles local reminder state with a Hub SSE snapshot (cross-device Ack/Snooze/Config). */
+    fun applyRemoteSync(
+        state: WellbeingReminderState,
+        remoteEnabled: Boolean? = null,
+        remoteIntervalMin: Int? = null,
+        remoteSnoozeMin: Int? = null,
+        remoteDailyCap: Int? = null,
+        remoteMaxTier: EscalationTier? = null,
+        remoteEscalateOptIn: Boolean? = null,
+        remoteSnoozedUntilMs: Long? = null,
+        remoteAckedAtMs: Long? = null,
+        remoteActiveMinutes: Int? = null,
+    ): WellbeingReminderState {
+        var next = state
+        if (remoteEnabled != null) next = next.copy(enabled = remoteEnabled)
+        if (remoteIntervalMin != null && remoteIntervalMin >= 1) next = next.copy(intervalMinutes = remoteIntervalMin)
+        if (remoteSnoozeMin != null && remoteSnoozeMin >= 1) next = next.copy(snoozeMinutes = remoteSnoozeMin)
+        if (remoteDailyCap != null && remoteDailyCap >= 0) next = next.copy(dailyCap = remoteDailyCap)
+        if (remoteMaxTier != null) next = next.copy(maxTier = remoteMaxTier)
+        if (remoteEscalateOptIn != null) next = next.copy(escalateOptIn = remoteEscalateOptIn)
+        if (remoteAckedAtMs != null && remoteAckedAtMs > next.lastBreakMs) {
+            next = next.copy(
+                elapsedMinutes = remoteActiveMinutes ?: 0,
+                lastBreakMs = remoteAckedAtMs,
+                snoozeUntilMs = 0L,
+                lastPromptMs = 0L,
+                awaitingNaturalBreakSinceMs = 0L,
+                escalation = EscalationEngine.initial(next.kind.defaultPreset),
+            )
+        } else if (remoteSnoozedUntilMs != null && remoteSnoozedUntilMs > 0L) {
+            next = next.copy(snoozeUntilMs = remoteSnoozedUntilMs)
+        } else if (remoteSnoozedUntilMs == 0L && next.snoozeUntilMs > 0L) {
+            next = next.copy(snoozeUntilMs = 0L)
+        }
+        return next
     }
 
     fun buildReminderEnvelope(
@@ -176,10 +294,7 @@ object WellbeingReminderEngine {
         isGerman: Boolean = false,
     ): NotificationEnvelope = buildUnifiedReminderEnvelope(listOf(state), nowMs, isGerman)
 
-    /**
-     * Builds one clean, text-only, replaceable break notification covering 1 or more due kinds.
-     * Drops the static 100% progress bar, uses metric units (~6 m), and merges duplicate prompts.
-     */
+    /** Builds one clean, text-only, replaceable break notification covering 1 or more due kinds. */
     fun buildUnifiedReminderEnvelope(
         states: List<WellbeingReminderState>,
         nowMs: Long,
@@ -191,6 +306,7 @@ object WellbeingReminderEngine {
             .maxByOrNull { it.escalation.tier.ordinal }
             ?.escalation
             ?: distinct.first().escalation
+        val snoozeMins = distinct.first().snoozeMinutes.coerceIn(1, 120)
         val kindsWire = distinct.joinToString(",") { it.kind.wireName }
         val (title, body, badge) = if (distinct.size == 1) {
             copyFor(distinct.first().kind, distinct.first().elapsedMinutes, isGerman)
@@ -214,8 +330,8 @@ object WellbeingReminderEngine {
             if (distinct.any { EscalationEngine.canSnooze(it.escalation) }) {
                 add(
                     NotifyAction(
-                        id = "wb:snooze:$kindsWire",
-                        label = if (isGerman) "5 Min" else "5 min",
+                        id = "wb:snooze:$kindsWire:$snoozeMins",
+                        label = if (isGerman) "$snoozeMins Min" else "$snoozeMins min",
                         semanticAction = "snooze",
                     ),
                 )

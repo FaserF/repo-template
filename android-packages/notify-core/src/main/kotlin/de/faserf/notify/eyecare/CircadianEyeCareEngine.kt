@@ -7,6 +7,7 @@ import kotlin.math.roundToInt
 
 /**
  * Pure-JVM configuration for opt-in circadian eye-care (all booleans default to `false`).
+ * Supports customizable schedules (`ha_sun` or `manual`), per-stage Kelvin, dim %, and transitions.
  */
 data class EyeCareConfig(
     val enabled: Boolean = false,
@@ -14,11 +15,28 @@ data class EyeCareConfig(
     val cinemaPauseUntilMs: Long = 0L,
     val windDownEnabled: Boolean = false,
     val readingComfortEnabled: Boolean = false,
+    val scheduleMode: String = SCHEDULE_HA_SUN,
+    val dayStartMin: Int = 7 * 60,
+    val eveningStartMin: Int = 18 * 60 + 30,
+    val nightStartMin: Int = 21 * 60 + 30,
+    val windDownStartMin: Int = 23 * 60 + 30,
+    val morningEndMin: Int = 6 * 60 + 30,
+    val eveningKelvin: Int = CircadianEyeCareEngine.STAGE1_KELVIN,
+    val nightKelvin: Int = CircadianEyeCareEngine.STAGE2_KELVIN,
+    val windDownKelvin: Int = CircadianEyeCareEngine.STAGE3_KELVIN,
+    val nightDimFraction: Float = 0.12f,
+    val windDownDimFraction: Float = 0.25f,
+    val transitionMinutes: Int = CircadianEyeCareEngine.TRANSITION_MINUTES,
+    val customFixedKelvin: Int = 3200,
+    val customFixedDimFraction: Float = 0.06f,
 ) {
     companion object {
         const val PROFILE_CIRCADIAN_3STAGE = "circadian_3stage"
         const val PROFILE_FIXED_EVENING = "fixed_evening"
         const val PROFILE_ALL_DAY_MILD = "all_day_mild"
+        const val PROFILE_CUSTOM = "custom"
+        const val SCHEDULE_HA_SUN = "ha_sun"
+        const val SCHEDULE_MANUAL = "manual"
         const val CINEMA_PAUSE_DURATION_MS = 2L * 3_600_000L
     }
 }
@@ -50,14 +68,8 @@ data class CircadianTargetState(
 }
 
 /**
- * Computes a smooth 3-stage circadian eye-care curve with 20-minute linear transitions
- * so TV and phone screens warm up gradually without abrupt brightness or color jumps.
- *
- * Stages (default `circadian_3stage`):
- * - Day (`07:00` .. sunset / `18:30`): neutral `6500K`, `0%` dim
- * - Stage 1 (sunset .. `21:30`): `3800K`, `0%` dim (preserves natural movie colors)
- * - Stage 2 (`21:30` .. `23:30`): `3000K`, `12%` extra dim, optional `+10%` reading comfort
- * - Stage 3 (`23:30` .. `06:30`): `2400K`, `25%` extra dim, optional `35%` desat / grayscale
+ * Computes a smooth circadian eye-care curve with configurable linear transitions
+ * so TV, Phone, Desktop, and Web screens warm up gradually without abrupt jumps.
  */
 object CircadianEyeCareEngine {
     const val DAY_KELVIN = 6500
@@ -66,12 +78,6 @@ object CircadianEyeCareEngine {
     const val STAGE3_KELVIN = 2400
     const val TRANSITION_MINUTES = 20
 
-    private const val DAY_START_MIN = 7 * 60 // 07:00
-    private const val MORNING_END_MIN = 6 * 60 + 30 // 06:30
-    private const val DEFAULT_SUNSET_MIN = 18 * 60 + 30 // 18:30
-    private const val STAGE2_START_MIN = 21 * 60 + 30 // 21:30
-    private const val STAGE3_START_MIN = 23 * 60 + 30 // 23:30
-
     fun evaluate(
         config: EyeCareConfig,
         hour: Int,
@@ -79,6 +85,7 @@ object CircadianEyeCareEngine {
         nowMs: Long,
         isDarkOutside: Boolean? = null,
         maxOverlayAlpha: Float = 0.72f,
+        sunsetMinuteOfDay: Int? = null,
     ): CircadianTargetState {
         if (!config.enabled) return CircadianTargetState.INACTIVE
         if (config.cinemaPauseUntilMs > nowMs) {
@@ -89,11 +96,27 @@ object CircadianEyeCareEngine {
         }
 
         val m = (hour.coerceIn(0, 23) * 60) + minute.coerceIn(0, 59)
+        val dayStart = config.dayStartMin.coerceIn(240, 660)
+        val morningEnd = config.morningEndMin.coerceIn(240, minOf(dayStart, 600))
+        val nightStart = config.nightStartMin.coerceIn(1080, 1410)
+        val windDownStart = config.windDownStartMin.coerceIn(nightStart, 1439)
+        val transition = config.transitionMinutes.coerceIn(0, 60)
+        val evK = config.eveningKelvin.coerceIn(1800, DAY_KELVIN)
+        val nightK = config.nightKelvin.coerceIn(1800, DAY_KELVIN)
+        val wdK = config.windDownKelvin.coerceIn(1800, DAY_KELVIN)
+        val nightDim = config.nightDimFraction.coerceIn(0f, 0.55f)
+        val wdDim = config.windDownDimFraction.coerceIn(0f, 0.55f)
+
         if (config.profile == EyeCareConfig.PROFILE_FIXED_EVENING) {
-            val isEvening = m >= 20 * 60 + 30 || m < MORNING_END_MIN
+            val fixedStart = if (config.scheduleMode == EyeCareConfig.SCHEDULE_HA_SUN && sunsetMinuteOfDay != null) {
+                sunsetMinuteOfDay.coerceIn(900, 1320)
+            } else {
+                20 * 60 + 30
+            }
+            val isEvening = m >= fixedStart || m < morningEnd
             if (!isEvening) return CircadianTargetState.INACTIVE.copy(stageLabel = "day")
-            val kelvin = 3200
-            val dim = 0.06f
+            val kelvin = config.customFixedKelvin.coerceIn(1800, DAY_KELVIN)
+            val dim = config.customFixedDimFraction.coerceIn(0f, 0.55f)
             return CircadianTargetState(
                 active = true,
                 cinemaPaused = false,
@@ -107,60 +130,61 @@ object CircadianEyeCareEngine {
             )
         }
 
-        val stage1Start = if (isDarkOutside == true && m in 15 * 60 until STAGE2_START_MIN) {
-            minOf(m, DEFAULT_SUNSET_MIN)
+        val configuredEveningStart = if (config.scheduleMode == EyeCareConfig.SCHEDULE_HA_SUN && sunsetMinuteOfDay != null) {
+            sunsetMinuteOfDay.coerceIn(900, nightStart - 1)
         } else {
-            DEFAULT_SUNSET_MIN
+            config.eveningStartMin.coerceIn(900, nightStart - 1)
+        }
+        val stage1Start = if (config.scheduleMode == EyeCareConfig.SCHEDULE_HA_SUN && isDarkOutside == true && m in 15 * 60 until nightStart) {
+            minOf(m, configuredEveningStart)
+        } else {
+            configuredEveningStart
         }
 
+        val baseDayK = if (config.profile == EyeCareConfig.PROFILE_ALL_DAY_MILD) 5000 else DAY_KELVIN
+        val baseDayDim = if (config.profile == EyeCareConfig.PROFILE_ALL_DAY_MILD) 0.02f else 0f
+        val endK = if (config.windDownEnabled) wdK else nightK
+        val endDim = if (config.windDownEnabled) wdDim else maxOf(nightDim, 0.16f).coerceAtMost(0.55f)
+
         val target: Triple<Int, Float, String> = when {
-            m in DAY_START_MIN until stage1Start -> {
+            m in dayStart until stage1Start -> {
                 if (config.profile == EyeCareConfig.PROFILE_ALL_DAY_MILD) {
-                    Triple(5000, 0.02f, "day_mild")
+                    Triple(baseDayK, baseDayDim, "day_mild")
                 } else {
                     Triple(DAY_KELVIN, 0f, "day")
                 }
             }
-            m in stage1Start until (stage1Start + TRANSITION_MINUTES) && isDarkOutside != true -> {
-                val t = (m - stage1Start).toFloat() / TRANSITION_MINUTES
-                val baseK = if (config.profile == EyeCareConfig.PROFILE_ALL_DAY_MILD) 5000 else DAY_KELVIN
-                Triple(lerpInt(baseK, STAGE1_KELVIN, t), 0f, "evening_transition")
+            transition > 0 && m in stage1Start until (stage1Start + transition) && isDarkOutside != true -> {
+                val t = (m - stage1Start).toFloat() / transition
+                Triple(lerpInt(baseDayK, evK, t), lerpFloat(baseDayDim, 0f, t), "evening_transition")
             }
-            m in stage1Start until STAGE2_START_MIN -> {
-                Triple(STAGE1_KELVIN, 0f, "evening_warm")
+            m in stage1Start until nightStart -> {
+                Triple(evK, 0f, "evening_warm")
             }
-            m in STAGE2_START_MIN until (STAGE2_START_MIN + TRANSITION_MINUTES) -> {
-                val t = (m - STAGE2_START_MIN).toFloat() / TRANSITION_MINUTES
-                Triple(lerpInt(STAGE1_KELVIN, STAGE2_KELVIN, t), lerpFloat(0f, 0.12f, t), "night_transition")
+            transition > 0 && m in nightStart until (nightStart + transition) -> {
+                val t = (m - nightStart).toFloat() / transition
+                Triple(lerpInt(evK, nightK, t), lerpFloat(0f, nightDim, t), "night_transition")
             }
-            m in STAGE2_START_MIN until STAGE3_START_MIN -> {
-                Triple(STAGE2_KELVIN, 0.12f, "night_comfort")
+            m in nightStart until windDownStart -> {
+                Triple(nightK, nightDim, "night_comfort")
             }
-            m in STAGE3_START_MIN until (STAGE3_START_MIN + TRANSITION_MINUTES) -> {
-                val t = (m - STAGE3_START_MIN).toFloat() / TRANSITION_MINUTES
-                val endK = if (config.windDownEnabled) STAGE3_KELVIN else STAGE2_KELVIN
-                val endDim = if (config.windDownEnabled) 0.25f else 0.16f
-                Triple(lerpInt(STAGE2_KELVIN, endK, t), lerpFloat(0.12f, endDim, t), "wind_down_transition")
+            transition > 0 && m in windDownStart until (windDownStart + transition) -> {
+                val t = (m - windDownStart).toFloat() / transition
+                Triple(lerpInt(nightK, endK, t), lerpFloat(nightDim, endDim, t), "wind_down_transition")
             }
-            m >= STAGE3_START_MIN || m < MORNING_END_MIN -> {
-                val endK = if (config.windDownEnabled) STAGE3_KELVIN else STAGE2_KELVIN
-                val endDim = if (config.windDownEnabled) 0.25f else 0.16f
+            m >= windDownStart || m < morningEnd -> {
                 Triple(endK, endDim, if (config.windDownEnabled) "wind_down" else "night_comfort")
             }
             else -> {
-                // Smooth dawn fade from 06:30 to 07:00
-                val span = (DAY_START_MIN - MORNING_END_MIN).coerceAtLeast(1)
-                val t = (m - MORNING_END_MIN).toFloat() / span
-                val startK = if (config.windDownEnabled) STAGE3_KELVIN else STAGE2_KELVIN
-                val endK = if (config.profile == EyeCareConfig.PROFILE_ALL_DAY_MILD) 5000 else DAY_KELVIN
-                val startDim = if (config.windDownEnabled) 0.25f else 0.16f
-                Triple(lerpInt(startK, endK, t), lerpFloat(startDim, 0f, t), "dawn_fade")
+                val span = (dayStart - morningEnd).coerceAtLeast(1)
+                val t = (m - morningEnd).toFloat() / span
+                Triple(lerpInt(endK, baseDayK, t), lerpFloat(endDim, baseDayDim, t), "dawn_fade")
             }
         }
 
         val (kelvin, extraDim, stage) = target
-        val isLateNight = m >= STAGE2_START_MIN || m < MORNING_END_MIN
-        val isWindDown = config.windDownEnabled && (m >= STAGE3_START_MIN || m < MORNING_END_MIN)
+        val isLateNight = m >= nightStart || m < morningEnd
+        val isWindDown = config.windDownEnabled && (m >= windDownStart || m < morningEnd)
         val desat = if (isWindDown) 0.35f else 0f
         val readingScale = if (config.readingComfortEnabled && isLateNight) 1.10f else 1.0f
         val active = kelvin < DAY_KELVIN - 100 || extraDim > 0.005f || desat > 0f
@@ -215,7 +239,6 @@ object CircadianEyeCareEngine {
         val wr = (rgb ushr 16) and 0xFF
         val wg = (rgb ushr 8) and 0xFF
         val wb = rgb and 0xFF
-        // Blend warm hue toward deep black proportionally to extra-dim so shadows stay clean.
         val dimWeight = if (totalAlpha > 0f) (dim / totalAlpha).coerceIn(0f, 0.85f) else 0f
         val r = (wr * (1f - dimWeight)).roundToInt().coerceIn(0, 255)
         val g = (wg * (1f - dimWeight)).roundToInt().coerceIn(0, 255)
