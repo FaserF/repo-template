@@ -45,6 +45,55 @@ enum class TvOperatingMode(
     }
 }
 
+/**
+ * Persisted startup mode for Desktop hosts (Windows/Linux).
+ * Defaults to [DESKTOP] so normal PC usage stays unchanged unless opted into Big Picture / Cast-Only.
+ */
+enum class DesktopStartupMode(
+    val wire: String,
+    val labelEn: String,
+    val labelDe: String,
+) {
+    DESKTOP("desktop", "Desktop (Default)", "Desktop (Standard)"),
+    TV_BIG_PICTURE("tv", "TV (Big Picture)", "TV (Big Picture)"),
+    CAST_ONLY("cast_only", "Cast-Only (Ambient)", "Nur Cast (Ambient)"),
+    ;
+
+    fun localizedLabel(language: String): String =
+        if (language.lowercase().startsWith("de")) labelDe else labelEn
+
+    companion object {
+        fun fromWire(raw: String?): DesktopStartupMode = when (raw?.trim()?.lowercase()) {
+            "tv", "big_picture", "big-picture", "tv_big_picture", "couch" -> TV_BIG_PICTURE
+            "cast_only", "cast-only", "castonly", "ambient", "chromecast" -> CAST_ONLY
+            else -> DESKTOP
+        }
+    }
+}
+
+/** Monitor selection policy when entering fullscreen TV / Cast-Only mode on multi-monitor PCs. */
+enum class FullscreenMonitorTarget(
+    val wire: String,
+    val labelEn: String,
+    val labelDe: String,
+) {
+    CURRENT("current", "Current Monitor", "Aktueller Monitor"),
+    PRIMARY("primary", "Primary Monitor", "Primärer Monitor"),
+    REMEMBERED("remembered", "Remembered Monitor", "Gemerkter Monitor"),
+    ;
+
+    fun localizedLabel(language: String): String =
+        if (language.lowercase().startsWith("de")) labelDe else labelEn
+
+    companion object {
+        fun fromWire(raw: String?): FullscreenMonitorTarget = when (raw?.trim()?.lowercase()) {
+            "primary", "main" -> PRIMARY
+            "remembered", "saved", "last" -> REMEMBERED
+            else -> CURRENT
+        }
+    }
+}
+
 /** Channel through which first-run setup was completed. */
 enum class SetupCompletionChannel(val wire: String) {
     LOCAL_REMOTE("local_remote"),

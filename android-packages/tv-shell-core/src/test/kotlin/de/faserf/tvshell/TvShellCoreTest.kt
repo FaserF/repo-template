@@ -91,6 +91,16 @@ class TvShellCoreTest {
         assertEquals(TvOperatingMode.CAST_ONLY, TvOperatingMode.fromWire("cast-only"))
         assertEquals(TvOperatingMode.FULL_TV, TvOperatingMode.fromWire("unknown"))
 
+        assertEquals(DesktopStartupMode.DESKTOP, DesktopStartupMode.fromWire(null))
+        assertEquals(DesktopStartupMode.DESKTOP, DesktopStartupMode.fromWire("unknown"))
+        assertEquals(DesktopStartupMode.TV_BIG_PICTURE, DesktopStartupMode.fromWire("big_picture"))
+        assertEquals(DesktopStartupMode.CAST_ONLY, DesktopStartupMode.fromWire("cast-only"))
+        assertEquals("cast_only", DesktopStartupMode.CAST_ONLY.wire)
+
+        assertEquals(FullscreenMonitorTarget.CURRENT, FullscreenMonitorTarget.fromWire(null))
+        assertEquals(FullscreenMonitorTarget.PRIMARY, FullscreenMonitorTarget.fromWire("main"))
+        assertEquals(FullscreenMonitorTarget.REMEMBERED, FullscreenMonitorTarget.fromWire("last"))
+
         val cfg = CastReceiverConfig(castOnlyMode = true, airplayEnabled = true)
         val roundtrip = CastReceiverConfig.fromMap(cfg.toMap())
         assertEquals(cfg, roundtrip)

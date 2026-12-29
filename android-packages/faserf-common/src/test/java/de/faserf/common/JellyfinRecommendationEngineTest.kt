@@ -166,7 +166,7 @@ class JellyfinRecommendationEngineTest {
 
         val hiddenGems = JellyfinRecommendationEngine.filterEveningFeedByPreset(allFeed, "hidden_gems")
         assertFalse(hiddenGems.isEmpty)
-        assertEquals(6, JellyfinRecommendationEngine.availableEveningPresets().size)
+        assertEquals(7, JellyfinRecommendationEngine.availableEveningPresets().size)
     }
 
     @Test

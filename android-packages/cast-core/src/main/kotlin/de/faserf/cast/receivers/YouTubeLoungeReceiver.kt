@@ -3,7 +3,6 @@ package de.faserf.cast.receivers
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
-import org.json.JSONArray
 import java.io.Closeable
 import java.net.DatagramPacket
 import java.net.Inet4Address
@@ -12,7 +11,6 @@ import java.net.InetSocketAddress
 import java.net.MulticastSocket
 import java.net.NetworkInterface
 import java.net.URI
-import java.net.URLEncoder
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
@@ -21,20 +19,28 @@ import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Clean-room YouTube Lounge MDX receiver + local DIAL SSDP responder (`urn:dial-multiscreen-org:service:dial:1`).
+ * SmartTube-style official YouTube Lounge MDX v3 receiver + local DIAL SSDP responder.
  *
- * Allows the official YouTube phone app to discover this device over LAN (or pair via 12-digit TV Link code)
- * and cast videos/playlists/play/pause/seek/volume directly to Cevlon.
+ * Supports:
+ * - Official 12-digit **Link with TV Code** remote pairing (`generate_screen_id` + `get_pairing_code`),
+ * - Persistent `screenId` across restarts via [onScreenIdAllocated],
+ * - Full 2-phase `bc/bind` long-poll stream (`setPlaylist`, `addVideo`, `insertVideo`, `removeVideo`,
+ *   `play`, `pause`, `stopVideo`, `next`, `previous`, `seekTo`, `setVolume`, `setPlaybackQuality`,
+ *   `setSubtitlesTrack`, `loungeStatus`, `remoteConnected`, `remoteDisconnected`),
+ * - Live state feedback (`publishPlaybackState`) back to paired official YouTube phone apps,
+ * - LAN DIAL `/apps/YouTube` direct launch & `pairingCode=` auto-registration.
  */
 class YouTubeLoungeReceiver(
     private val deviceName: String,
-    private val screenId: String = UUID.randomUUID().toString(),
+    initialScreenId: String = "",
     private val callback: ExternalCastReceiverCallback,
     private val httpPort: Int = 0,
     private val enableSsdp: Boolean = true,
     private val enableCloudLounge: Boolean = true,
+    private val onScreenIdAllocated: (String) -> Unit = {},
 ) : Closeable {
     private val running = AtomicBoolean(false)
     private val executor = Executors.newCachedThreadPool { r ->
@@ -43,18 +49,28 @@ class YouTubeLoungeReceiver(
     private val httpClient = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(10))
         .build()
+    private val ridCounter = AtomicInteger(2)
 
     @Volatile private var httpServer: HttpServer? = null
     @Volatile private var ssdpSocket: MulticastSocket? = null
     @Volatile var boundPort: Int = 0
         private set
+    @Volatile var screenId: String = initialScreenId.trim()
+        private set
     @Volatile var currentPairingCode: String = ""
         private set
     @Volatile var activeLoungeToken: String = ""
         private set
+    @Volatile private var activeSid: String = ""
+    @Volatile private var activeGsessionId: String = ""
+    @Volatile var status: YouTubeLoungeStatus = YouTubeLoungeStatus(screenId = screenId)
+        private set
 
     fun start() {
         if (!running.compareAndSet(false, true)) return
+        if (screenId.isBlank()) {
+            screenId = UUID.randomUUID().toString()
+        }
         val srv = HttpServer.create(InetSocketAddress(InetAddress.getByName("0.0.0.0"), httpPort), 0)
         srv.executor = executor
         srv.createContext("/ssdp/device-desc.xml") { ex -> handleDeviceDesc(ex) }
@@ -67,11 +83,63 @@ class YouTubeLoungeReceiver(
         if (enableCloudLounge) executor.execute(::runLoungeLoop)
     }
 
+    /** Generates or refreshes the official 12-digit YouTube TV link code (`XXX XXX XXX XXX`). */
+    fun refreshPairingCode(): String? {
+        ensureScreenIdAllocated()
+        val token = activeLoungeToken.ifBlank { fetchLoungeToken().orEmpty() }
+        if (token.isBlank()) return null
+        activeLoungeToken = token
+        val code = fetchPairingCode(token) ?: return null
+        val formatted = YouTubeLoungeProtocol.formatPairingCode(code)
+        currentPairingCode = formatted
+        status = status.copy(pairingCode = formatted, screenId = screenId, lastError = "")
+        callback.onExternalCastEvent(IncomingExternalCastEvent.PairingCodeUpdated(formatted))
+        return formatted
+    }
+
+    /** Unlinks all previously paired YouTube phone apps by allocating a fresh `screenId`. */
+    fun resetAndUnlinkAll(): String? {
+        activeLoungeToken = ""
+        activeSid = ""
+        activeGsessionId = ""
+        currentPairingCode = ""
+        val fresh = generateOfficialScreenId() ?: UUID.randomUUID().toString()
+        screenId = fresh
+        onScreenIdAllocated(fresh)
+        status = YouTubeLoungeStatus(screenId = fresh, pairedClients = emptyList(), connected = false)
+        callback.onExternalCastEvent(IncomingExternalCastEvent.RemoteClientsUpdated("youtube_lounge", emptyList()))
+        return refreshPairingCode()
+    }
+
+    /** Publishes live playback state back to paired official YouTube phone apps via `bc/bind`. */
+    fun publishPlaybackState(state: ExternalCastPlaybackState) {
+        val sid = activeSid
+        val gsession = activeGsessionId
+        if (!running.get() || sid.isBlank() || gsession.isBlank()) return
+        executor.execute {
+            runCatching {
+                val url = "$BIND_URL?device=LOUNGE_SCREEN&RID=${ridCounter.incrementAndGet()}&SID=${YouTubeLoungeProtocol.enc(sid)}&gsessionid=${YouTubeLoungeProtocol.enc(gsession)}&CVER=1&VER=8"
+                val stateBody = YouTubeLoungeProtocol.buildStateChangePayload(state)
+                postForm(url, stateBody)
+                val volUrl = "$BIND_URL?device=LOUNGE_SCREEN&RID=${ridCounter.incrementAndGet()}&SID=${YouTubeLoungeProtocol.enc(sid)}&gsessionid=${YouTubeLoungeProtocol.enc(gsession)}&CVER=1&VER=8"
+                postForm(volUrl, YouTubeLoungeProtocol.buildVolumeChangedPayload(state.volumePercent, state.muted))
+            }
+        }
+    }
+
     override fun close() {
         if (!running.compareAndSet(true, false)) return
+        status = status.copy(connected = false)
         runCatching { ssdpSocket?.close() }
         runCatching { httpServer?.stop(0) }
         executor.shutdownNow()
+    }
+
+    private fun ensureScreenIdAllocated() {
+        if (screenId.isNotBlank()) return
+        val official = generateOfficialScreenId() ?: UUID.randomUUID().toString()
+        screenId = official
+        onScreenIdAllocated(official)
     }
 
     private fun handleDeviceDesc(ex: HttpExchange) {
@@ -101,9 +169,13 @@ class YouTubeLoungeReceiver(
         when (ex.requestMethod.uppercase()) {
             "POST" -> {
                 val body = ex.requestBody.readBytes().toString(StandardCharsets.UTF_8)
-                val videoId = extractQueryParam(body, "v")
+                val pairingCode = YouTubeLoungeProtocol.extractQueryParam(body, "pairingCode")
+                if (pairingCode.isNotBlank()) {
+                    executor.execute { registerDialPairingCode(pairingCode) }
+                }
+                val videoId = YouTubeLoungeProtocol.extractQueryParam(body, "v")
                 if (videoId.isNotBlank()) {
-                    val startSec = extractQueryParam(body, "t").toLongOrNull() ?: 0L
+                    val startSec = YouTubeLoungeProtocol.extractQueryParam(body, "t").toLongOrNull() ?: 0L
                     callback.onExternalCastEvent(
                         IncomingExternalCastEvent.PlayYouTubeVideo(videoId = videoId, startSeconds = startSec),
                     )
@@ -165,56 +237,130 @@ class YouTubeLoungeReceiver(
     }
 
     private fun runLoungeLoop() {
-        val token = fetchLoungeToken() ?: return
-        activeLoungeToken = token
-        val code = fetchPairingCode(token)
-        if (!code.isNullOrBlank()) {
-            currentPairingCode = code
-            callback.onExternalCastEvent(IncomingExternalCastEvent.PairingCodeUpdated(code))
-        }
-        val base = "https://www.youtube.com/api/lounge/bc/bind"
-        val reqBody = "app=youtube-desktop&mdx-version=3&loungeIdToken=${enc(token)}&id=${enc(screenId)}&name=${enc(deviceName)}&TYPE=xmlhttp&VER=8"
+        ensureScreenIdAllocated()
         while (running.get()) {
-            runCatching {
-                val req = HttpRequest.newBuilder(URI.create("$base?device=LOUNGE_SCREEN&RID=1&CVER=1"))
-                    .timeout(Duration.ofSeconds(45))
-                    .header("Content-Type", "application/x-www-form-urlencoded")
-                    .POST(HttpRequest.BodyPublishers.ofString(reqBody))
-                    .build()
-                val resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
-                if (resp.statusCode() in 200..299) {
-                    parseLoungeEvents(resp.body()).forEach(callback::onExternalCastEvent)
+            val ok = runCatching {
+                val token = activeLoungeToken.ifBlank { fetchLoungeToken().orEmpty() }
+                if (token.isBlank()) {
+                    status = status.copy(connected = false, lastError = "Unable to obtain YouTube lounge token")
+                    return@runCatching false
                 }
-            }
-            if (running.get()) runCatching { Thread.sleep(2_000L) }
+                activeLoungeToken = token
+                if (currentPairingCode.isBlank()) refreshPairingCode()
+
+                val bindBody = "app=youtube-desktop&mdx-version=3&loungeIdToken=${YouTubeLoungeProtocol.enc(token)}" +
+                    "&id=${YouTubeLoungeProtocol.enc(screenId)}&name=${YouTubeLoungeProtocol.enc(deviceName)}" +
+                    "&theme=cl&capabilities=dsp,mic,pas,dpa,ntb,que&TYPE=xmlhttp&VER=8"
+                val phase1 = postForm("$BIND_URL?device=LOUNGE_SCREEN&RID=0&CVER=1&VER=8", bindBody)
+                val tokens = YouTubeLoungeProtocol.extractSessionIds(phase1)
+                if (tokens == null) {
+                    status = status.copy(connected = false, lastError = "Missing YouTube Lounge SID/gsessionid")
+                    return@runCatching false
+                }
+                activeSid = tokens.sid
+                activeGsessionId = tokens.gsessionId
+                status = status.copy(connected = true, screenId = screenId, lastError = "")
+                dispatchRawLounge(phase1)
+                var aid = YouTubeLoungeProtocol.extractMaxAid(phase1, 0L)
+
+                while (running.get()) {
+                    val rpcUrl = "$BIND_URL?device=LOUNGE_SCREEN&RID=rpc&SID=${YouTubeLoungeProtocol.enc(tokens.sid)}" +
+                        "&gsessionid=${YouTubeLoungeProtocol.enc(tokens.gsessionId)}&CI=0&TYPE=xmlhttp&AID=$aid&VER=8"
+                    val req = HttpRequest.newBuilder(URI.create(rpcUrl))
+                        .timeout(Duration.ofSeconds(65))
+                        .GET()
+                        .build()
+                    val resp = httpClient.send(req, HttpResponse.BodyHandlers.ofLines())
+                    if (resp.statusCode() !in 200..299) break
+                    val chunk = StringBuilder()
+                    resp.body().use { lines ->
+                        lines.forEach { line ->
+                            chunk.append(line).append('\n')
+                            if (line.trim().endsWith("]")) {
+                                val text = chunk.toString()
+                                chunk.clear()
+                                aid = YouTubeLoungeProtocol.extractMaxAid(text, aid)
+                                dispatchRawLounge(text)
+                            }
+                        }
+                    }
+                    if (chunk.isNotEmpty()) {
+                        val rem = chunk.toString()
+                        aid = YouTubeLoungeProtocol.extractMaxAid(rem, aid)
+                        dispatchRawLounge(rem)
+                    }
+                }
+                true
+            }.onFailure { err ->
+                status = status.copy(connected = false, lastError = err.message.orEmpty())
+            }.getOrDefault(false)
+            if (!ok && running.get()) runCatching { Thread.sleep(3_000L) }
+            else if (running.get()) runCatching { Thread.sleep(1_000L) }
         }
     }
 
-    private fun fetchLoungeToken(): String? = runCatching {
-        val req = HttpRequest.newBuilder(URI.create("https://www.youtube.com/api/lounge/pairing/get_lounge_token_batch"))
+    private fun dispatchRawLounge(raw: String) {
+        for (ev in YouTubeLoungeProtocol.parseLoungeEvents(raw)) {
+            if (ev is IncomingExternalCastEvent.RemoteClientsUpdated) {
+                status = status.copy(pairedClients = ev.clientNames)
+            }
+            callback.onExternalCastEvent(ev)
+        }
+    }
+
+    private fun generateOfficialScreenId(): String? = runCatching {
+        val req = HttpRequest.newBuilder(URI.create("https://www.youtube.com/api/lounge/pairing/generate_screen_id"))
             .timeout(Duration.ofSeconds(10))
-            .header("Content-Type", "application/x-www-form-urlencoded")
-            .POST(HttpRequest.BodyPublishers.ofString("screen_ids=${enc(screenId)}"))
+            .GET()
             .build()
         val resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
-        val json = org.json.JSONObject(resp.body())
-        json.optJSONArray("screens")?.optJSONObject(0)?.optString("loungeToken")?.takeIf { it.isNotBlank() }
+        resp.body().trim().takeIf { resp.statusCode() in 200..299 && it.isNotBlank() }
+    }.getOrNull()
+
+    private fun fetchLoungeToken(): String? = runCatching {
+        val body = postForm(
+            "https://www.youtube.com/api/lounge/pairing/get_lounge_token_batch",
+            "screen_ids=${YouTubeLoungeProtocol.enc(screenId)}",
+        )
+        YouTubeLoungeProtocol.parseLoungeToken(body)
     }.getOrNull()
 
     private fun fetchPairingCode(loungeToken: String): String? = runCatching {
-        val req = HttpRequest.newBuilder(URI.create("https://www.youtube.com/api/lounge/pairing/get_pairing_code"))
-            .timeout(Duration.ofSeconds(10))
+        val body = postForm(
+            "https://www.youtube.com/api/lounge/pairing/get_pairing_code",
+            "access_type=permanent&app=youtube-desktop&lounge_token=${YouTubeLoungeProtocol.enc(loungeToken)}" +
+                "&screen_id=${YouTubeLoungeProtocol.enc(screenId)}&screen_name=${YouTubeLoungeProtocol.enc(deviceName)}",
+        )
+        body.trim().takeIf { it.length in 6..20 }
+    }.getOrNull()
+
+    private fun registerDialPairingCode(pairingCode: String) {
+        val token = activeLoungeToken.ifBlank { fetchLoungeToken().orEmpty() }
+        if (token.isBlank()) return
+        runCatching {
+            postForm(
+                "https://www.youtube.com/api/lounge/pairing/register_pairing_code",
+                "access_type=permanent&app=youtube-desktop&pairing_code=${YouTubeLoungeProtocol.enc(pairingCode)}" +
+                    "&screen_id=${YouTubeLoungeProtocol.enc(screenId)}&screen_name=${YouTubeLoungeProtocol.enc(deviceName)}",
+            )
+        }
+    }
+
+    private fun postForm(url: String, formBody: String): String {
+        val req = HttpRequest.newBuilder(URI.create(url))
+            .timeout(Duration.ofSeconds(15))
             .header("Content-Type", "application/x-www-form-urlencoded")
-            .POST(HttpRequest.BodyPublishers.ofString("access_type=permanent&app=youtube-desktop&lounge_token=${enc(loungeToken)}&screen_id=${enc(screenId)}&screen_name=${enc(deviceName)}"))
+            .POST(HttpRequest.BodyPublishers.ofString(formBody))
             .build()
         val resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
-        resp.body().trim().takeIf { it.length in 6..16 }
-    }.getOrNull()
+        return if (resp.statusCode() in 200..299) resp.body() else ""
+    }
 
     companion object {
         const val SSDP_MULTICAST_GROUP = "239.255.255.250"
         const val SSDP_PORT = 1900
         const val DIAL_ST = "urn:dial-multiscreen-org:service:dial:1"
+        private const val BIND_URL = "https://www.youtube.com/api/lounge/bc/bind"
 
         internal fun buildSsdpResponse(location: String, st: String, usn: String): String =
             "HTTP/1.1 200 OK\r\n" +
@@ -225,67 +371,19 @@ class YouTubeLoungeReceiver(
                 "ST: $st\r\n" +
                 "USN: $usn\r\n\r\n"
 
-        /** Parses chunked YouTube Lounge `bc/bind` JSON command arrays into typed cast events. */
-        internal fun parseLoungeEvents(raw: String): List<IncomingExternalCastEvent> {
-            val events = mutableListOf<IncomingExternalCastEvent>()
-            val start = raw.indexOf('[')
-            if (start < 0) return events
-            val payload = raw.substring(start).trim()
-            val arr = runCatching { JSONArray(payload) }.getOrNull() ?: return events
-            for (i in 0 until arr.length()) {
-                val entry = arr.optJSONArray(i) ?: continue
-                val cmdTuple = entry.optJSONArray(1) ?: continue
-                val cmd = cmdTuple.optString(0)
-                val args = cmdTuple.optJSONObject(1)
-                when (cmd) {
-                    "setPlaylist" -> {
-                        val videoId = args?.optString("videoId").orEmpty()
-                        if (videoId.isNotBlank()) {
-                            events += IncomingExternalCastEvent.PlayYouTubeVideo(
-                                videoId = videoId,
-                                listId = args?.optString("listId").orEmpty(),
-                                startSeconds = args?.optString("currentTime")?.toDoubleOrNull()?.toLong() ?: 0L,
-                            )
-                        }
-                    }
-                    "play" -> events += IncomingExternalCastEvent.Play("youtube_lounge")
-                    "pause" -> events += IncomingExternalCastEvent.Pause("youtube_lounge")
-                    "stopVideo" -> events += IncomingExternalCastEvent.Stop("youtube_lounge")
-                    "seekTo" -> {
-                        val ms = (args?.optString("newTime")?.toDoubleOrNull() ?: 0.0) * 1000.0
-                        events += IncomingExternalCastEvent.SeekMs("youtube_lounge", ms.toLong().coerceAtLeast(0L))
-                    }
-                    "setVolume" -> {
-                        val vol = args?.optString("volume")?.toIntOrNull() ?: continue
-                        events += IncomingExternalCastEvent.SetVolume("youtube_lounge", vol.coerceIn(0, 100))
-                    }
-                }
-            }
-            return events
-        }
-
-        private fun extractQueryParam(body: String, key: String): String =
-            body.split('&')
-                .firstOrNull { it.startsWith("$key=") }
-                ?.substringAfter('=')
-                ?.let { runCatching { java.net.URLDecoder.decode(it, StandardCharsets.UTF_8) }.getOrDefault(it) }
-                .orEmpty()
-
-        private fun enc(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8)
-
-        private fun xmlEscape(value: String): String = value
-            .replace("&", "&amp;")
-            .replace("<", "&lt;")
-            .replace(">", "&gt;")
-            .replace("\"", "&quot;")
+        /** Backward-compatible delegator to [YouTubeLoungeProtocol.parseLoungeEvents]. */
+        internal fun parseLoungeEvents(raw: String): List<IncomingExternalCastEvent> =
+            YouTubeLoungeProtocol.parseLoungeEvents(raw)
 
         private fun resolveLanIp(): String = runCatching {
-            NetworkInterface.getNetworkInterfaces().asSequence()
+            NetworkInterface.getNetworkInterfaces().toList()
                 .filter { it.isUp && !it.isLoopback }
-                .flatMap { it.inetAddresses.asSequence() }
-                .filterIsInstance<Inet4Address>()
-                .firstOrNull { !it.isLinkLocalAddress }
+                .flatMap { it.inetAddresses.toList() }
+                .firstOrNull { it is Inet4Address && !it.isLoopbackAddress && !it.isLinkLocalAddress }
                 ?.hostAddress
         }.getOrNull() ?: "127.0.0.1"
+
+        private fun xmlEscape(value: String): String =
+            value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
     }
 }

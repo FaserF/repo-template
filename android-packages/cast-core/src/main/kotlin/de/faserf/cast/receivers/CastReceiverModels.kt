@@ -47,6 +47,54 @@ sealed interface IncomingExternalCastEvent {
         val code: String,
         override val sourceProtocol: String = "youtube_lounge",
     ) : IncomingExternalCastEvent
+
+    data class Next(override val sourceProtocol: String) : IncomingExternalCastEvent
+    data class Previous(override val sourceProtocol: String) : IncomingExternalCastEvent
+
+    data class QueueAdd(
+        override val sourceProtocol: String,
+        val uriOrId: String,
+        val title: String = "",
+        val artist: String = "",
+        val playNext: Boolean = false,
+    ) : IncomingExternalCastEvent
+
+    data class QueueReorder(
+        override val sourceProtocol: String,
+        val fromIndex: Int,
+        val toIndex: Int,
+    ) : IncomingExternalCastEvent
+
+    data class QueueRemove(
+        override val sourceProtocol: String,
+        val index: Int,
+    ) : IncomingExternalCastEvent
+
+    data class SelectTrack(
+        override val sourceProtocol: String,
+        val kind: String,
+        val trackId: String,
+    ) : IncomingExternalCastEvent
+
+    data class SetShuffle(
+        override val sourceProtocol: String,
+        val enabled: Boolean,
+    ) : IncomingExternalCastEvent
+
+    data class SetRepeat(
+        override val sourceProtocol: String,
+        val mode: String,
+    ) : IncomingExternalCastEvent
+
+    data class TransferOutput(
+        override val sourceProtocol: String,
+        val targetDeviceId: String,
+    ) : IncomingExternalCastEvent
+
+    data class RemoteClientsUpdated(
+        override val sourceProtocol: String,
+        val clientNames: List<String>,
+    ) : IncomingExternalCastEvent
 }
 
 /** Callback implemented by host players (`mpv` on Linux/Desktop, Cinema/Video/Music on Android TV). */
@@ -61,6 +109,19 @@ data class ExternalCastPlaybackState(
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     val volumePercent: Int = 100,
+    val muted: Boolean = false,
     val currentUri: String = "",
     val currentTitle: String = "",
+    val activeVirtualApp: String = "",
+    val videoId: String = "",
+    val listId: String = "",
+    val queueSize: Int = 0,
+    val queueIndex: Int = 0,
+    val shuffle: Boolean = false,
+    val repeatMode: String = "off",
+    val qualityLabel: String = "",
+    val audioTrackId: String = "",
+    val subtitleTrackId: String = "",
+    val chapterTitle: String = "",
+    val lyricsLine: String = "",
 )
