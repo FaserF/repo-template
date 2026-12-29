@@ -1,0 +1,20 @@
+# Reusable Android / Gradle build image for FaserF Build Queue Runner.
+# Mount shared host caches at runtime:
+#   -v /path/to/android-sdk:/opt/android-sdk
+#   -v /path/to/gradle-cache:/opt/gradle-cache
+#   -v /path/to/workspace:/workspace
+FROM eclipse-temurin:21-jdk-noble
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    ANDROID_HOME=/opt/android-sdk \
+    ANDROID_SDK_ROOT=/opt/android-sdk \
+    GRADLE_USER_HOME=/opt/gradle-cache \
+    GRADLE_OPTS="-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=2 -Xmx3g" \
+    PATH="/opt/android-sdk/cmdline-tools/latest/bin:/opt/android-sdk/platform-tools:${PATH}"
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        bash ca-certificates curl git python3 unzip zip \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /workspace

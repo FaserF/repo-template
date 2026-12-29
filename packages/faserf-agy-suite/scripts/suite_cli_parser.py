@@ -124,7 +124,7 @@ def build_parser() -> argparse.ArgumentParser:
     au_login.add_argument("--client-id", default="")
     au_login.add_argument("--no-browser", action="store_true")
     au_set = au_sub.add_parser("set-service")
-    au_set.add_argument("service", choices=("mcphub", "omniroute", "paseo", "opencode", "agx", "vector"))
+    au_set.add_argument("service", choices=("mcphub", "omniroute", "paseo", "opencode", "agx", "vector", "build_runner"))
     au_set.add_argument("--url", default="")
     au_set.add_argument("--token-stdin", action="store_true")
 
@@ -313,5 +313,20 @@ def build_parser() -> argparse.ArgumentParser:
     sc_co.add_argument("--branch", default="")
     sc_co.add_argument("--summary", default="")
     sc_co.add_argument("--node", default=None)
+
+    bd_p = sub.add_parser("build", help="Submit/inspect builds on the shared Dell FIFO Build Queue")
+    bd_sub = bd_p.add_subparsers(dest="action", required=True)
+    bd_sub.add_parser("health")
+    bd_sub.add_parser("list")
+    bd_run = bd_sub.add_parser("run")
+    bd_run.add_argument("--type", required=True, choices=("android", "jellyfin"), dest="runner_type")
+    bd_run.add_argument("--cmd", required=True, dest="build_cmd")
+    bd_run.add_argument("--cwd", default=".")
+    bd_run.add_argument("--timeout", type=int, default=1200)
+    bd_run.add_argument("--download-dir", default="")
+    bd_run.add_argument("--no-wait", action="store_true")
+    for act in ("status", "logs", "cancel"):
+        bsp = bd_sub.add_parser(act)
+        bsp.add_argument("job_id")
 
     return p

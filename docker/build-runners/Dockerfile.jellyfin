@@ -1,0 +1,18 @@
+# Reusable Jellyfin Plugin / .NET 10 build image for FaserF Build Queue Runner.
+# Mount shared host caches at runtime:
+#   -v /path/to/nuget-cache:/opt/nuget-cache
+#   -v /path/to/workspace:/workspace
+FROM mcr.microsoft.com/dotnet/sdk:10.0-noble
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    NUGET_PACKAGES=/opt/nuget-cache \
+    DOTNET_CLI_TELEMETRY_OPTOUT=1 \
+    DOTNET_NOLOGO=1 \
+    DOTNET_EnableWriteXorExecute=0
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        bash ca-certificates curl git jq unzip zip \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /workspace

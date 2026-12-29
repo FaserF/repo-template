@@ -148,6 +148,13 @@ def default_config() -> dict[str, Any]:
                 "default_owner": "",
                 "default_visibility": "private",
             },
+            "build_runners": {
+                "enabled": True,
+                "enforce_queue": True,
+                "url": "",
+                "timeout_s": 1200,
+                "poll_interval_s": 2.0,
+            },
             "offload": {"enabled": True, "default_model": "auto/fast"},
             "prompt_optimizer": {
                 "enabled": False,

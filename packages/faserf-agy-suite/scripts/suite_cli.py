@@ -431,6 +431,34 @@ def main(argv: list[str] | None = None) -> int:
         res = install_repo_hooks(Path(args.repo), force=args.force)
         _print_json(res)
         return 0 if res.get("ok") else 1
+    if args.cmd == "build":
+        import build_runner_client as _brc
+
+        act = args.action
+        if act == "health":
+            res = _brc.health_check()
+            _print_json(res)
+            return 0 if res.get("ok") else 1
+        if act == "list":
+            _print_json(_brc.list_jobs())
+            return 0
+        if act == "status":
+            _print_json(_brc.get_job_status(args.job_id))
+            return 0
+        if act == "logs":
+            print(_brc.get_job_logs(args.job_id))
+            return 0
+        if act == "cancel":
+            _print_json(_brc.cancel_job(args.job_id))
+            return 0
+        if args.no_wait:
+            _print_json(_brc.submit_build(args.runner_type, args.build_cmd, cwd=args.cwd, timeout_s=args.timeout))
+            return 0
+        res = _brc.run_and_wait(
+            args.runner_type, args.build_cmd, cwd=args.cwd, timeout_s=args.timeout, download_dir=args.download_dir
+        )
+        _print_json(res)
+        return 0 if res.get("status") == "succeeded" else int(res.get("exit_code") or 1)
     return 1
 
 

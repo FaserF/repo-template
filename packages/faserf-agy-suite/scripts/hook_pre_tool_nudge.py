@@ -69,10 +69,13 @@ def main() -> int:
 
     if t_name == "run_command" and gr.get("command_guard_enabled", True):
         cmd_line = str(t_args.get("CommandLine") or "")
+        br_cfg = suite_cfg.get("modules", {}).get("build_runners", {})
+        enforce_bq = bool(br_cfg.get("enabled", True) and br_cfg.get("enforce_queue", True))
         verdict = evaluate_command(
             cmd_line,
             protocol_413_guard_enabled=bool(gr.get("protocol_413_guard_enabled", True)),
             pull_rebase_nudge_enabled=bool(gr.get("pull_rebase_nudge_enabled", True)),
+            enforce_build_queue=enforce_bq,
         )
         if verdict and verdict.get("decision") in ("deny", "force_ask"):
             print(json.dumps(verdict, ensure_ascii=False))

@@ -24,6 +24,7 @@ All rules apply while `faserf-agy-suite` is enabled (configurable via `/suite-se
 - When `tokrim` (`tkr`) compacts CLI output, inspect the referenced `.raw` file instead of re-running commands.
 - Never invoke native `swarm` unprompted; always use **`/swarm-review`** (comprehensive repo/feature/UI/CI/parity audits, incl. deep route/flag/stub/docs-freshness/E2E checks, and fix passes) and **`/fswarm`** (`hybrid` mode; auto `zero_host_dag` below 15% quota) whenever it meaningfully saves tokens on non-trivial multi-module work, refactors > 2 files, or parallel audits/fixes.
 - Hybrid `/fswarm` default policy: offload read-only audits/pre-scans/triage/docs/CI checks to external backends (`agx`, `omniroute`, `hermes`) to maximize AGY token savings; keep deep multi-file edits & builds on parallel subagents / native AGY while quota >= 15%, and auto-switch to `zero_host_dag` below 15% quota.
+- **Shared Dell Build Queue (`android` / `jellyfin`):** Always route Gradle/Android and `.NET`/Jellyfin builds through `suite_build_run` MCP tool or `suite_cli.py build run --type android|jellyfin --cwd . --cmd "..."`. Raw `./gradlew` build/test tasks and `dotnet build|test|publish|pack|restore` are hard-blocked by `PreToolUse` unless `LOCAL_BUILD_OK=1` is explicitly set.
 
 ## 3. GitHub CLI, MCPHub & Direct SSH
 

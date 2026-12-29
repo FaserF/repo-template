@@ -24,6 +24,59 @@ _ROOT_OR_HOME_RE = re.compile(
 _SHELL_SPLIT_RE = re.compile(r"\s*(?:&&|\|\||;|\||\n)\s*")
 _RANK = {"deny": 2, "force_ask": 1, "allow": 0}
 _READONLY_STASH_SUBS = frozenset({"list", "show"})
+_GRADLE_BUILD_TASKS = frozenset({
+    "build", "assemble", "assembledebug", "assemblerelease", "bundle", "bundledebug",
+    "bundlerelease", "test", "testdebugunittest", "testreleaseunittest", "check", "lint",
+    "lintdebug", "lintrelease", "compiledebugkotlin", "compilereleasekotlin",
+    "connectedandroidtest", "connecteddebugandroidtest",
+})
+_DOTNET_BUILD_SUBS = frozenset({"build", "test", "publish", "pack", "restore"})
+
+
+def _has_local_build_override(cmd_line: str) -> bool:
+    """Return True when LOCAL_BUILD_OK=1 is explicitly set in env prefix or process."""
+    import os
+
+    if os.environ.get("LOCAL_BUILD_OK") == "1":
+        return True
+    return bool(re.search(r"(?:^|\s|;|&&|\|\|)LOCAL_BUILD_OK=1(?:\s|$)", cmd_line))
+
+
+def _is_build_queue_invocation(cmd: str) -> bool:
+    """Return True when the command submits a job to suite_cli.py build (so quoted --cmd isn't blocked)."""
+    return bool(re.search(r"\bsuite_cli\.py\s+build\s+run\b", cmd))
+
+
+def _eval_build_segment(tokens: list[str], *, raw_cmd: str) -> dict[str, str] | None:
+    """Hard-block raw Gradle/.NET builds so agents route through the Dell Build Queue."""
+    if _has_local_build_override(raw_cmd) or _is_build_queue_invocation(raw_cmd):
+        return None
+    exe = tokens[0].rsplit("/", 1)[-1].lower()
+    if exe in ("gradlew", "gradlew.bat", "gradle", "gradle.bat"):
+        args = [t.lower().rsplit(":", 1)[-1] for t in tokens[1:] if not t.startswith("-")]
+        if any(a in _GRADLE_BUILD_TASKS or a.startswith(("assemble", "bundle", "compile", "test")) for a in args):
+            return {
+                "decision": "deny",
+                "reason": (
+                    "[faserf-agy-suite] Direct Gradle builds are blocked to prevent duplicate toolchains "
+                    "and OOM. Use `suite_build_run` MCP tool or "
+                    "`python3 scripts/suite_cli.py build run --type android --cwd . --cmd \"...\"`. "
+                    "Bypass only for emergencies with `LOCAL_BUILD_OK=1`."
+                ),
+            }
+    if exe in ("dotnet", "dotnet.exe") and len(tokens) >= 2:
+        sub = next((t.lower() for t in tokens[1:] if not t.startswith("-")), "")
+        if sub in _DOTNET_BUILD_SUBS:
+            return {
+                "decision": "deny",
+                "reason": (
+                    "[faserf-agy-suite] Direct `dotnet "
+                    f"{sub}` is blocked to route through the shared Build Queue. Use `suite_build_run` "
+                    "MCP tool or `python3 scripts/suite_cli.py build run --type jellyfin --cwd . --cmd \"...\"`. "
+                    "Bypass only for emergencies with `LOCAL_BUILD_OK=1`."
+                ),
+            }
+    return None
 
 
 def _pick_higher(cur: dict[str, str] | None, cand: dict[str, str] | None) -> dict[str, str] | None:
@@ -153,6 +206,7 @@ def evaluate_command(
     *,
     protocol_413_guard_enabled: bool = True,
     pull_rebase_nudge_enabled: bool = True,
+    enforce_build_queue: bool = False,
 ) -> dict[str, str] | None:
     """Evaluate a shell command string and return deny/force_ask/allow-hint or None."""
     cmd = str(command_line or "").strip()
@@ -185,6 +239,8 @@ def evaluate_command(
             )
         elif exe in ("rm", "rmdir", "remove-item"):
             worst = _pick_higher(worst, _eval_rm_segment(tokens))
+        elif enforce_build_queue and exe in ("gradlew", "gradlew.bat", "gradle", "gradle.bat", "dotnet", "dotnet.exe"):
+            worst = _pick_higher(worst, _eval_build_segment(tokens, raw_cmd=cmd))
         elif exe in ("gh", "gh.exe") and len(tokens) >= 4 and tokens[1:4] == ["workflow", "run", "release.yml"]:
             worst = _pick_higher(
                 worst,
@@ -202,6 +258,7 @@ def evaluate_command(
                         tokens[c_idx + 1],
                         protocol_413_guard_enabled=protocol_413_guard_enabled,
                         pull_rebase_nudge_enabled=pull_rebase_nudge_enabled,
+                        enforce_build_queue=enforce_build_queue,
                     ),
                 )
     return worst

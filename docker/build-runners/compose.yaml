@@ -1,0 +1,53 @@
+# Komodo-ready reusable build runner & FIFO queue stack.
+# Build images:
+#   docker compose --profile builders build
+# Start queue daemon:
+#   docker compose up -d build-queue
+services:
+  builder-android:
+    profiles: ["builders"]
+    build:
+      context: .
+      dockerfile: Dockerfile.android
+    image: faserf/builder-android:latest
+
+  builder-jellyfin:
+    profiles: ["builders"]
+    build:
+      context: .
+      dockerfile: Dockerfile.jellyfin
+    image: faserf/builder-jellyfin:latest
+
+  build-queue:
+    build:
+      context: .
+      dockerfile: Dockerfile.queue
+    image: faserf/build-queue:latest
+    container_name: build-queue
+    restart: unless-stopped
+    ports:
+      - "${BUILD_QUEUE_PORT:-8765}:8765"
+    environment:
+      BUILD_QUEUE_TOKEN: ${BUILD_QUEUE_TOKEN}
+      BUILD_QUEUE_HOST: "0.0.0.0"
+      BUILD_QUEUE_PORT: "8765"
+      QUEUE_DATA_DIR: /data
+      HOST_DATA_DIR: ${HOST_DATA_DIR:-/opt/docker/data/build-runners}
+      HOST_GITHUB_DIR: ${HOST_GITHUB_DIR:-/opt/docker/data/antigravity/dell/workspaces}
+      CONTAINER_GITHUB_PREFIX: ${CONTAINER_GITHUB_PREFIX:-/root/GitHub}
+      HOST_ANDROID_SDK: ${HOST_ANDROID_SDK:-/opt/docker/data/github-runners/android-sdk}
+      HOST_GRADLE_CACHE: ${HOST_GRADLE_CACHE:-/opt/docker/data/github-runners/gradle-cache}
+      HOST_NUGET_CACHE: ${HOST_NUGET_CACHE:-/opt/docker/data/github-runners/nuget-cache}
+      ANDROID_BUILDER_CPUS: ${ANDROID_BUILDER_CPUS:-2.5}
+      ANDROID_BUILDER_MEMORY: ${ANDROID_BUILDER_MEMORY:-4g}
+      JELLYFIN_BUILDER_CPUS: ${JELLYFIN_BUILDER_CPUS:-2.0}
+      JELLYFIN_BUILDER_MEMORY: ${JELLYFIN_BUILDER_MEMORY:-2g}
+      ARTIFACT_TTL_HOURS: ${ARTIFACT_TTL_HOURS:-24}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${HOST_DATA_DIR:-/opt/docker/data/build-runners}:/data
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

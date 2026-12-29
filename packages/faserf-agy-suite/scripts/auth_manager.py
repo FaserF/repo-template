@@ -72,6 +72,7 @@ def get_service_token(service: str) -> str:
         "opencode": ("OPENCODE_TOKEN", "PASEO_TOKEN"),
         "agx": ("AGX_API_KEY", "AGX_TOKEN"),
         "vector": ("AGY_VECTOR_DB_DSN", "PG_DSN"),
+        "build_runner": ("FASERF_BUILD_QUEUE_TOKEN",),
     }
     for env_key in env_map.get(service, ()):
         val = os.environ.get(env_key, "").strip()
@@ -84,7 +85,7 @@ def get_service_token(service: str) -> str:
 
 def set_service_credentials(service: str, *, url: str = "", token: str = "") -> dict[str, Any]:
     """Store service endpoint and optional token in auth.local.json."""
-    if service not in {"mcphub", "omniroute", "paseo", "opencode", "agx", "vector"}:
+    if service not in {"mcphub", "omniroute", "paseo", "opencode", "agx", "vector", "build_runner"}:
         raise ValueError(f"Unsupported service: {service}")
     data = load_auth()
     entry = dict(data["services"].get(service) or {})

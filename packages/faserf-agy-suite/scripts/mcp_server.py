@@ -246,6 +246,10 @@ def _call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
     if name == "suite_fleet_status":
         nodes = fleet_status()
         return {"content": [{"type": "text", "text": json.dumps(nodes, indent=2)}], "structuredContent": {"nodes": nodes}}
+    if name in ("suite_build_run", "suite_build_status"):
+        from mcp_build_handlers import handle_build_tool
+
+        return handle_build_tool(name, args)
     if name == "suite_fswarm_plan":
         plan = plan_fswarm(
             str(args["goal"]),
