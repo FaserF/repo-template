@@ -273,6 +273,7 @@ jobs:
             SRC_GLOB="app/build/outputs/apk/debug/*.apk"
           fi
           shopt -s nullglob
+          # shellcheck disable=SC2206
           MATCHED_APKS=( $SRC_GLOB )
           shopt -u nullglob
           if [ "${#MATCHED_APKS[@]}" -eq 0 ]; then

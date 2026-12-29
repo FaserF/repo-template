@@ -1,5 +1,5 @@
 name: Reusable Windows Desktop & OmniDesk Build
-description: "Build, optionally test, and package a Compose Desktop Windows app with cached OmniDesk Rust sidecars"
+# Build, optionally test, and package a Compose Desktop Windows app with cached OmniDesk Rust sidecars
 
 on:
   workflow_call:
