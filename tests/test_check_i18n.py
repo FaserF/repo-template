@@ -201,3 +201,28 @@ def test_percent_prose_and_dart_interpolation_ignored(tmp_path: Path) -> None:
     )
     _, issues = check_i18n.check_repo(tmp_path)
     assert [i for i in issues if i.severity == "error"] == []
+
+
+def test_desktop_split_strings_xml_merged(tmp_path: Path) -> None:
+    _write(
+        tmp_path / "desktop/app/src/main/resources/i18n/values/strings.xml",
+        '<resources><string name="base_ok">OK</string></resources>',
+    )
+    _write(
+        tmp_path / "desktop/app/src/main/resources/i18n/values-de/strings.xml",
+        '<resources><string name="base_ok">OK</string></resources>',
+    )
+    _write(
+        tmp_path / "desktop/app/src/main/resources/i18n/values/strings_ext.xml",
+        '<resources><string name="ext_hello">Hello</string></resources>',
+    )
+    _write(
+        tmp_path / "desktop/app/src/main/resources/i18n/values-de/strings_ext.xml",
+        '<resources><string name="ext_hello">Hallo</string></resources>',
+    )
+    _write(
+        tmp_path / "desktop/app/src/main/kotlin/App.kt",
+        'fun ui() { val a = tr("base_ok"); val b = tr("ext_hello") }',
+    )
+    _, issues = check_i18n.check_repo(tmp_path)
+    assert [i for i in issues if i.severity == "error"] == []

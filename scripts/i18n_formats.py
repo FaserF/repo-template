@@ -240,7 +240,7 @@ def _discover_xml_suites(repo_root: Path, ignore_paths: list[str]) -> list[Local
         if _is_ignored(rel_dir, ignore_paths):
             dirnames[:] = []
             continue
-        if "strings.xml" not in filenames:
+        if not any(f.startswith("strings") and f.endswith(".xml") for f in filenames):
             continue
         m = VALUES_DIR_RE.match(cur.name)
         if not m:
@@ -260,16 +260,22 @@ def _discover_xml_suites(repo_root: Path, ignore_paths: list[str]) -> list[Local
             if not sib.is_dir():
                 continue
             sm = VALUES_DIR_RE.match(sib.name)
-            xml_file = sib / "strings.xml"
-            if not sm or not xml_file.is_file():
+            if not sm:
+                continue
+            xml_files = sorted(f for f in sib.glob("strings*.xml") if f.is_file())
+            if not xml_files:
                 continue
             lang = "en" if sm.group(1) is None else _normalize_lang(sm.group(1))
-            vals, non_trans, errs = _parse_android_xml(xml_file, repo_root, suite_name)
-            suite.locales[lang] = vals
-            suite.file_map[lang] = xml_file
-            if lang == "en":
-                suite.non_translatable.update(non_trans)
-            suite.parse_issues.extend(errs)
+            merged: dict[str, str] = {}
+            for xml_file in xml_files:
+                vals, non_trans, errs = _parse_android_xml(xml_file, repo_root, suite_name)
+                merged.update(vals)
+                if lang == "en":
+                    suite.non_translatable.update(non_trans)
+                suite.parse_issues.extend(errs)
+            suite.locales[lang] = merged
+            default_xml = sib / "strings.xml"
+            suite.file_map[lang] = default_xml if default_xml.is_file() else xml_files[0]
         suites.append(suite)
     return suites
 
