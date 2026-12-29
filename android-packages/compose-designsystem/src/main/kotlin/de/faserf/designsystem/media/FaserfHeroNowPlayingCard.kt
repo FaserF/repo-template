@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.SmartDisplay
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -336,6 +337,7 @@ private fun HeroCardIconBtn(
 private fun heroCardSourceIcon(source: NowPlayingSource): ImageVector = when (source) {
     NowPlayingSource.CINEMA -> Icons.Rounded.Movie
     NowPlayingSource.VIDEO -> Icons.Rounded.SmartDisplay
+    NowPlayingSource.REMOTE_DEVICE -> Icons.Rounded.Tv
     NowPlayingSource.MUSIC, NowPlayingSource.SYSTEM_MEDIA, NowPlayingSource.NONE -> Icons.Rounded.MusicNote
 }
 

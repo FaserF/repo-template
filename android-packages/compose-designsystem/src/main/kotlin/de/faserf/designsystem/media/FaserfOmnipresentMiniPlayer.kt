@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,15 +20,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SettingsRemote
-import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SmartDisplay
-import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -36,10 +35,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -55,6 +59,7 @@ enum class NowPlayingSource {
     VIDEO,
     CINEMA,
     SYSTEM_MEDIA,
+    REMOTE_DEVICE,
 }
 
 enum class MiniPlayerPresentation {
@@ -85,8 +90,19 @@ data class NowPlayingEnvelope(
     val isRetained: Boolean = false,
     val canDismiss: Boolean = false,
     val sessionFingerprint: String = "",
+    val controlKind: MediaControlKind = MediaControlKind.MUSIC,
+    val targetDeviceId: String = "",
+    val targetDeviceName: String = "",
+    val targetDeviceKind: TargetDeviceKind = TargetDeviceKind.LOCAL,
+    val appLabel: String = "",
+    val canSeek: Boolean = true,
+    val canHandoff: Boolean = false,
+    val handoffHint: String = "",
+    val volumePercent: Int? = null,
+    val isMuted: Boolean = false,
+    val playbackSpeed: Float = 1.0f,
 ) {
-    val isActive: Boolean get() = source != NowPlayingSource.NONE && title.isNotBlank()
+    val isActive: Boolean get() = source != NowPlayingSource.NONE && (title.isNotBlank() || source == NowPlayingSource.REMOTE_DEVICE)
 
     val progressFraction: Float
         get() = if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
@@ -97,6 +113,7 @@ data class NowPlayingEnvelope(
             NowPlayingSource.VIDEO -> "Video"
             NowPlayingSource.CINEMA -> "Cinema"
             NowPlayingSource.SYSTEM_MEDIA -> "Media"
+            NowPlayingSource.REMOTE_DEVICE -> targetDeviceName.ifBlank { "TV" }
             NowPlayingSource.NONE -> ""
         }
 
@@ -139,6 +156,13 @@ fun FaserfOmnipresentMiniPlayer(
     onDismiss: (() -> Unit)? = null,
     showQuickRemote: Boolean = false,
     artworkSlot: (@Composable () -> Unit)? = null,
+    onSeekDelta: ((Long) -> Unit)? = null,
+    onVolumeStep: ((Int) -> Unit)? = null,
+    onCycleSpeed: (() -> Unit)? = null,
+    onOpenHandoff: (() -> Unit)? = null,
+    onProactiveHandoff: (() -> Unit)? = null,
+    onCycleTarget: ((Int) -> Unit)? = null,
+    availableTargetsCount: Int = 1,
 ) {
     AnimatedVisibility(
         visible = envelope.isActive,
@@ -160,8 +184,15 @@ fun FaserfOmnipresentMiniPlayer(
                 onTogglePlayPause = onTogglePlayPause,
                 onSkipPrevious = onSkipPrevious,
                 onSkipNext = onSkipNext,
+                onSeekDelta = onSeekDelta,
+                onVolumeStep = onVolumeStep,
+                onCycleSpeed = onCycleSpeed,
                 onSwitchAudioVideo = onSwitchAudioVideo,
                 onOpenQuickRemote = onOpenQuickRemote,
+                onOpenHandoff = onOpenHandoff,
+                onProactiveHandoff = onProactiveHandoff,
+                onCycleTarget = onCycleTarget,
+                availableTargetsCount = availableTargetsCount,
                 onDismiss = onDismiss,
                 artworkSlot = artworkSlot,
             )
@@ -171,8 +202,15 @@ fun FaserfOmnipresentMiniPlayer(
                 onTogglePlayPause = onTogglePlayPause,
                 onSkipPrevious = onSkipPrevious,
                 onSkipNext = onSkipNext,
+                onSeekDelta = onSeekDelta,
+                onVolumeStep = onVolumeStep,
+                onCycleSpeed = onCycleSpeed,
                 onSwitchAudioVideo = onSwitchAudioVideo,
                 onOpenQuickRemote = onOpenQuickRemote,
+                onOpenHandoff = onOpenHandoff,
+                onProactiveHandoff = onProactiveHandoff,
+                onCycleTarget = onCycleTarget,
+                availableTargetsCount = availableTargetsCount,
                 onDismiss = onDismiss,
                 artworkSlot = artworkSlot,
             )
@@ -270,44 +308,75 @@ private fun PhoneDockIslandPlayer(
     onTogglePlayPause: () -> Unit,
     onSkipPrevious: (() -> Unit)?,
     onSkipNext: (() -> Unit)?,
+    onSeekDelta: ((Long) -> Unit)?,
+    onVolumeStep: ((Int) -> Unit)?,
+    onCycleSpeed: (() -> Unit)?,
     onSwitchAudioVideo: (() -> Unit)?,
     onOpenQuickRemote: (() -> Unit)?,
+    onOpenHandoff: (() -> Unit)?,
+    onProactiveHandoff: (() -> Unit)?,
+    onCycleTarget: ((Int) -> Unit)?,
+    availableTargetsCount: Int,
     onDismiss: (() -> Unit)?,
     artworkSlot: (@Composable () -> Unit)?,
 ) {
     val look = LocalFaserfEcosystemLook.current
     val cs = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(22.dp)
+    var dragAccum by remember { mutableFloatStateOf(0f) }
+    val swipeMod = if (availableTargetsCount > 1 && onCycleTarget != null) {
+        Modifier.pointerInput(availableTargetsCount) {
+            detectHorizontalDragGestures(
+                onDragStart = { dragAccum = 0f },
+                onDragEnd = {
+                    if (dragAccum > 60f) onCycleTarget(-1)
+                    else if (dragAccum < -60f) onCycleTarget(1)
+                    dragAccum = 0f
+                },
+                onHorizontalDrag = { _, delta -> dragAccum += delta },
+            )
+        }
+    } else {
+        Modifier
+    }
     Surface(
         shape = shape,
         color = cs.surfaceContainerHigh.copy(alpha = look.defaultTintAlpha.coerceIn(0.76f, 1.0f)),
         border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.5f)),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 12.dp)
+            .then(swipeMod),
     ) {
         Column {
+            MiniPlayerTopContextRow(
+                envelope = envelope,
+                availableTargetsCount = availableTargetsCount,
+                onCycleTarget = onCycleTarget,
+                onProactiveHandoff = onProactiveHandoff,
+                onOpenHandoff = onOpenHandoff,
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onOpenPlayer)
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(11.dp))
                         .background(cs.surfaceContainerHighest),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (artworkSlot != null) artworkSlot()
-                    else Icon(sourceIcon(envelope.source), null, tint = cs.primary, modifier = Modifier.size(20.dp))
+                    else Icon(sourceIcon(envelope.source), null, tint = cs.primary, modifier = Modifier.size(19.dp))
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = envelope.title,
+                        text = envelope.title.ifBlank { envelope.appLabel.ifBlank { envelope.sourceLabel } },
                         color = cs.onSurface,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -315,45 +384,26 @@ private fun PhoneDockIslandPlayer(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = envelope.subtitle.ifBlank { envelope.sourceLabel },
+                        text = envelope.subtitle.ifBlank { envelope.appLabel.ifBlank { envelope.sourceLabel } },
                         color = cs.onSurfaceVariant,
                         fontSize = 11.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (envelope.canSwitchAudioVideo && onSwitchAudioVideo != null) {
-                    IconButton(onClick = onSwitchAudioVideo, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.Rounded.SwapHoriz, contentDescription = "Switch audio and video", tint = cs.primary, modifier = Modifier.size(18.dp))
-                    }
-                }
-                if (onOpenQuickRemote != null) {
-                    QuickRemoteIconChip(onClick = onOpenQuickRemote, isTv = false)
-                }
-                IconButton(
-                    onClick = onTogglePlayPause,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(cs.primary),
-                ) {
-                    Icon(
-                        imageVector = if (envelope.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = if (envelope.isPlaying) "Pause" else "Play",
-                        tint = cs.onPrimary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-                if (onSkipNext != null) {
-                    IconButton(onClick = onSkipNext, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Rounded.SkipNext, contentDescription = "Next", tint = cs.onSurface, modifier = Modifier.size(18.dp))
-                    }
-                }
-                if (onDismiss != null && envelope.canDismiss) {
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Dismiss", tint = cs.onSurfaceVariant, modifier = Modifier.size(16.dp))
-                    }
-                }
+                AdaptiveMiniPlayerActions(
+                    envelope = envelope,
+                    onTogglePlayPause = onTogglePlayPause,
+                    onSkipPrevious = onSkipPrevious,
+                    onSkipNext = onSkipNext,
+                    onSeekDelta = onSeekDelta,
+                    onVolumeStep = onVolumeStep,
+                    onCycleSpeed = onCycleSpeed,
+                    onSwitchAudioVideo = onSwitchAudioVideo,
+                    onOpenQuickRemote = onOpenQuickRemote,
+                    onOpenHandoff = onOpenHandoff,
+                    onDismiss = onDismiss,
+                )
             }
             if (envelope.durationMs > 0L) {
                 LinearProgressIndicator(
@@ -376,8 +426,15 @@ private fun OverlayBarPlayer(
     onTogglePlayPause: () -> Unit,
     onSkipPrevious: (() -> Unit)?,
     onSkipNext: (() -> Unit)?,
+    onSeekDelta: ((Long) -> Unit)?,
+    onVolumeStep: ((Int) -> Unit)?,
+    onCycleSpeed: (() -> Unit)?,
     onSwitchAudioVideo: (() -> Unit)?,
     onOpenQuickRemote: (() -> Unit)?,
+    onOpenHandoff: (() -> Unit)?,
+    onProactiveHandoff: (() -> Unit)?,
+    onCycleTarget: ((Int) -> Unit)?,
+    availableTargetsCount: Int,
     onDismiss: (() -> Unit)?,
     artworkSlot: (@Composable () -> Unit)?,
 ) {
@@ -387,8 +444,15 @@ private fun OverlayBarPlayer(
         onTogglePlayPause = onTogglePlayPause,
         onSkipPrevious = onSkipPrevious,
         onSkipNext = onSkipNext,
+        onSeekDelta = onSeekDelta,
+        onVolumeStep = onVolumeStep,
+        onCycleSpeed = onCycleSpeed,
         onSwitchAudioVideo = onSwitchAudioVideo,
         onOpenQuickRemote = onOpenQuickRemote,
+        onOpenHandoff = onOpenHandoff,
+        onProactiveHandoff = onProactiveHandoff,
+        onCycleTarget = onCycleTarget,
+        availableTargetsCount = availableTargetsCount,
         onDismiss = onDismiss,
         artworkSlot = artworkSlot,
     )
@@ -417,5 +481,6 @@ private fun QuickRemoteIconChip(onClick: () -> Unit, isTv: Boolean) {
 private fun sourceIcon(source: NowPlayingSource): ImageVector = when (source) {
     NowPlayingSource.CINEMA -> Icons.Rounded.Movie
     NowPlayingSource.VIDEO -> Icons.Rounded.SmartDisplay
+    NowPlayingSource.REMOTE_DEVICE -> Icons.Rounded.Tv
     NowPlayingSource.MUSIC, NowPlayingSource.SYSTEM_MEDIA, NowPlayingSource.NONE -> Icons.Rounded.MusicNote
 }

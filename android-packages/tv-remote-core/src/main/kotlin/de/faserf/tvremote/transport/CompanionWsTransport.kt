@@ -125,23 +125,34 @@ class CompanionWsTransport(
             when (obj.optString("type")) {
                 "now_playing" -> {
                     val data = obj.optJSONObject("data") ?: obj
-                    _nowPlaying.value = NowPlayingState(
-                        title = data.optString("title"),
-                        artist = data.optString("artist"),
-                        appPackage = data.optString("package"),
-                        appLabel = data.optString("app_label"),
-                        isPlaying = data.optBoolean("playing", false),
-                        positionMs = data.optLong("position_ms", 0L),
-                        durationMs = data.optLong("duration_ms", 0L),
-                        volumePercent = if (data.has("volume")) data.optInt("volume") else null,
-                        isMuted = data.optBoolean("muted", false),
-                        fixedHdmiVolume = data.optBoolean("fixed_hdmi", false),
-                    )
+                    _nowPlaying.value = parseNowPlayingJson(data)
+                }
+                "vitals" -> {
+                    val data = obj.optJSONObject("data") ?: obj
+                    val parsed = parseVitalsNowPlayingJson(data)
+                    if (parsed != null) _nowPlaying.value = parsed
                 }
             }
         }.onFailure { err ->
             FaserfLogger.w(TAG, "Failed parsing Companion WS message: ${err.message}", err)
         }
+    }
+
+    suspend fun sendMediaCommand(
+        action: String,
+        deltaMs: Long? = null,
+        positionMs: Long? = null,
+        speed: Float? = null,
+        volumePercent: Int? = null,
+    ): Result<Unit> {
+        val payload = JSONObject()
+            .put("type", "media_cmd")
+            .put("action", action)
+        if (deltaMs != null) payload.put("delta_ms", deltaMs)
+        if (positionMs != null) payload.put("position_ms", positionMs)
+        if (speed != null) payload.put("speed", speed.toDouble())
+        if (volumePercent != null) payload.put("volume_percent", volumePercent)
+        return sendJsonOrFallback("media_cmd", payload)
     }
 
     override suspend fun sendKey(key: RemoteKey): Result<Unit> =
@@ -272,5 +283,62 @@ class CompanionWsTransport(
 
         fun buildAppLaunchPayload(packageName: String): JSONObject =
             JSONObject().put("type", "app_launch").put("package", packageName.trim())
+
+        fun parseNowPlayingJson(data: JSONObject): NowPlayingState {
+            val stateStr = data.optString("state").lowercase()
+            val title = data.optString("title")
+            val isPlaying = if (data.has("playing")) data.optBoolean("playing", false) else stateStr == "playing"
+            val active = if (data.has("active")) data.optBoolean("active", false) else title.isNotBlank() || isPlaying
+            val volPct = when {
+                data.has("volume") && !data.isNull("volume") -> data.optInt("volume")
+                data.has("volume_level") && !data.isNull("volume_level") -> (data.optDouble("volume_level", 0.0) * 100.0).toInt()
+                else -> null
+            }
+            return NowPlayingState(
+                title = title,
+                artist = data.optString("artist"),
+                album = data.optString("album"),
+                artworkUri = data.optString("artwork_uri"),
+                appPackage = data.optString("package").ifBlank { data.optString("app_id") },
+                appLabel = data.optString("app_label"),
+                isPlaying = isPlaying,
+                isActive = active,
+                canSkipNext = data.optBoolean("can_skip_next", false),
+                canSkipPrev = data.optBoolean("can_skip_prev", false),
+                positionMs = data.optLong("position_ms", 0L).coerceAtLeast(0L),
+                durationMs = data.optLong("duration_ms", 0L).coerceAtLeast(0L),
+                volumePercent = volPct?.coerceIn(0, 100),
+                isMuted = data.optBoolean("muted", data.optBoolean("is_volume_muted", false)),
+                fixedHdmiVolume = data.optBoolean("fixed_hdmi", false),
+            )
+        }
+
+        fun parseVitalsNowPlayingJson(data: JSONObject): NowPlayingState? {
+            val np = data.optJSONObject("now_playing")
+            val media = data.optJSONObject("media")
+            if (np == null && media == null) return null
+            val base = parseNowPlayingJson(np ?: media ?: return null)
+            val fgPkg = data.optString("foreground_app").ifBlank { data.optString("foreground") }
+            val fgLabel = data.optString("foreground_app_name")
+            val volPct = base.volumePercent ?: when {
+                media?.has("volume_level") == true && !media.isNull("volume_level") -> (media.optDouble("volume_level", 0.0) * 100.0).toInt()
+                data.has("volume_level") && !data.isNull("volume_level") -> (data.optDouble("volume_level", 0.0) * 100.0).toInt()
+                else -> null
+            }?.coerceIn(0, 100)
+            val muted = if (np?.has("muted") == true) {
+                base.isMuted
+            } else {
+                media?.optBoolean("is_volume_muted", data.optBoolean("is_volume_muted", false)) ?: base.isMuted
+            }
+            return base.copy(
+                appPackage = base.appPackage.ifBlank { media?.optString("app_id").orEmpty() },
+                title = base.title.ifBlank { media?.optString("title").orEmpty() },
+                artist = base.artist.ifBlank { media?.optString("artist").orEmpty() },
+                foregroundPackage = fgPkg,
+                foregroundLabel = fgLabel,
+                volumePercent = volPct,
+                isMuted = muted,
+            )
+        }
     }
 }
