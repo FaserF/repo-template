@@ -53,6 +53,28 @@ class CrossfadeFilterAudioProcessor : BaseAudioProcessor() {
     @Volatile var onFftSpectrumSnapshot: ((FftSpectralSnapshot) -> Unit)? = null
     @Volatile var onPcmWindow: ((FloatArray, Int) -> Unit)? = null
 
+    @Volatile private var rampActive: Boolean = false
+    @Volatile private var rampStartGain: Double = 1.0
+    @Volatile private var rampEndGain: Double = 1.0
+    @Volatile private var rampTotalFrames: Long = 1L
+    @Volatile private var rampElapsedFrames: Long = 0L
+
+    /** Starts a sample-accurate PCM gain ramp applied per audio frame inside [queueInput]. */
+    fun startGainRamp(fromGain: Double, toGain: Double, durationMs: Long) {
+        val sr = inputAudioFormat.sampleRate.takeIf { it > 0 } ?: 48_000
+        rampStartGain = fromGain.coerceIn(0.0, 2.0)
+        rampEndGain = toGain.coerceIn(0.0, 2.0)
+        rampTotalFrames = ((sr.toLong() * durationMs.coerceAtLeast(1L)) / 1000L).coerceAtLeast(1L)
+        rampElapsedFrames = 0L
+        rampActive = true
+    }
+
+    /** Clears any active sample-accurate PCM gain ramp. */
+    fun clearGainRamp() {
+        rampActive = false
+        rampElapsedFrames = 0L
+    }
+
     private val sceneProcessor = FullDspSceneProcessor(48_000)
     private val fftMonoRing = FloatArray(2048)
     private var fftWritePos = 0
@@ -118,7 +140,7 @@ class CrossfadeFilterAudioProcessor : BaseAudioProcessor() {
         if (stereoScratch.size < totalSamples) {
             stereoScratch = FloatArray(totalSamples)
         }
-        val totalGain = linearGain * 10.0.pow(eqPreset.preampDb / 20.0)
+        val baseGain = linearGain * 10.0.pow(eqPreset.preampDb / 20.0)
         var ch = 0
         var writeIdx = 0
         while (inputBuffer.remaining() >= 2) {
@@ -130,7 +152,15 @@ class CrossfadeFilterAudioProcessor : BaseAudioProcessor() {
                 stateZ2[i][ch] = c.b2 * s - c.a2 * y
                 s = y
             }
-            val scaled = (s * totalGain).toFloat()
+            val frameGain = if (rampActive) {
+                val t = (rampElapsedFrames.toDouble() / rampTotalFrames.toDouble()).coerceIn(0.0, 1.0)
+                if (ch == channels - 1) {
+                    if (rampElapsedFrames < rampTotalFrames) rampElapsedFrames++
+                    else rampActive = false
+                }
+                rampStartGain + (rampEndGain - rampStartGain) * t
+            } else 1.0
+            val scaled = (s * baseGain * frameGain).toFloat()
             stereoScratch[writeIdx++] = scaled
             ch = (ch + 1) % channels
         }
@@ -180,6 +210,7 @@ class CrossfadeFilterAudioProcessor : BaseAudioProcessor() {
 
     override fun onReset() {
         sceneProcessor.reset()
+        clearGainRamp()
         fftWritePos = 0
         coeffs = emptyList()
         stateZ1 = emptyArray()
