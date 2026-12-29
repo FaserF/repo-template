@@ -11,6 +11,9 @@
 #include <string>
 
 #ifdef __SWITCH__
+#ifndef PACKED
+#define PACKED __attribute__((packed))
+#endif
 #define TESLA_INIT_IMPL
 #include <tesla.hpp>
 #endif
@@ -68,7 +71,7 @@ public:
             if (cevlon::json::MiniParser(notif).parse_flat_object(s, r)) {
                 std::string label = s["title"].empty() ? "Home Assistant" : s["title"];
                 if (!s["message"].empty()) label += ": " + s["message"];
-                list->addItem(new tsl::elm::CategoryHeader(label));
+                list->addItem(new tsl::elm::ListItem(label));
             }
         }
 
@@ -80,7 +83,7 @@ public:
                 track_label = "Music: " + s["title"] + " (" + r["volume"] + "%)";
             }
         }
-        list->addItem(new tsl::elm::CategoryHeader(track_label));
+        list->addItem(new tsl::elm::ListItem(track_label));
 
         auto* toggle_music = new tsl::elm::ListItem("Play / Pause Background Music");
         toggle_music->setClickListener([](u64 keys) {
@@ -116,7 +119,7 @@ public:
         });
         list->addItem(stop_music);
 
-        list->addItem(new tsl::elm::CategoryHeader("System"));
+        list->addItem(new tsl::elm::ListItem("System Controls"));
 
         const bool ulaunch_on = cevlon::ctl::is_ulaunch_active("sdmc:");
         auto* ulaunch_item = new tsl::elm::ListItem(
