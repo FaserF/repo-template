@@ -152,7 +152,7 @@ jobs:
       - name: Zero-optional-dep import smoke & Python package tests
         run: |
           set -euo pipefail
-          PYTHONPATH=packages/faserf-addon-sdk/src python -c "import faserf_addon_sdk, faserf_addon_sdk.ws_bus"
+          PYTHONPATH=packages/faserf-addon-sdk/src:packages/faserf-update-core/src python -c "import faserf_addon_sdk, faserf_addon_sdk.ws_bus"
           python -m pip install --quiet pytest pytest-asyncio pyyaml aiohttp httpx hatchling fastapi
           for dep in packages/faserf-update-core packages/faserf-hub-core packages/faserf-scrum-core; do
             [ -f "$dep/pyproject.toml" ] && python -m pip install --quiet --no-build-isolation "$dep" || true

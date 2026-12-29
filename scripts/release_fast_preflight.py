@@ -162,11 +162,20 @@ def _check_composite_actions(repo_root: Path) -> list[str]:
         runs = data.get("runs") or {}
         if isinstance(runs, dict) and runs.get("using") == "composite":
             for idx, step in enumerate(runs.get("steps") or [], start=1):
-                if isinstance(step, dict) and "run" in step and not step.get("shell"):
-                    step_name = step.get("name") or f"step #{idx}"
+                if not isinstance(step, dict):
+                    continue
+                step_name = step.get("name") or f"step #{idx}"
+                if "run" in step and not step.get("shell"):
                     issues.append(
                         f"{rel}: composite step '{step_name}' uses 'run' without explicit 'shell'"
                     )
+                uses = str(step.get("uses") or "")
+                if uses.startswith("android-actions/setup-android@"):
+                    with_cfg = step.get("with") or {}
+                    if not isinstance(with_cfg, dict) or not str(with_cfg.get("packages") or "").strip():
+                        issues.append(
+                            f"{rel}: step '{step_name}' uses android-actions/setup-android without explicit 'with.packages'"
+                        )
     return issues
 
 
