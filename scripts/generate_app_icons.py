@@ -32,7 +32,7 @@ except ImportError:
         rasterize_vector_file,
     )
 
-__version__ = "12.6.6"
+__version__ = "12.6.7"
 
 __all__ = [
     "ALL_TARGETS",

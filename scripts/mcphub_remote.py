@@ -38,7 +38,7 @@ except ImportError:
         compact_output,
     )
 
-__version__ = "12.6.6"
+__version__ = "12.6.7"
 
 DEFAULT_TIMEOUT_SECONDS = 60
 

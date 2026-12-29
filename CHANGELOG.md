@@ -1,5 +1,22 @@
 # Changelog
 
+## 12.6.7 (2026-12-29)
+
+### ✨ New Features
+
+- **media,designsystem:** Add MultiSourceLyricsClient and Wave-2 expressive media primitives ([a5e8eabb](https://github.com/FaserF/repo-template/commit/a5e8eabb))
+- **media-core:** Add direct Spotify/YTM clients, offline snapshot, offload safety, cache keying, smart shuffle and PCM crossfade ramp ([ba71e01a](https://github.com/FaserF/repo-template/commit/ba71e01a))
+- **config-backup:** Add full-payload AES-256-GCM envelope and GitHub Secret Gist client ([2ed7ff31](https://github.com/FaserF/repo-template/commit/2ed7ff31))
+- **media-core,pwa-engine:** Add MusicCredentialVault, FreeTierContentPolicy, PasskeyAuthTabLauncher & EmergencyMediaPwaHost ([a4f3b6d0](https://github.com/FaserF/repo-template/commit/a4f3b6d0))
+
+### 🐛 Bug Fixes
+
+- **docker:** Include universal-search and ai-core in install_frontend_with_fallback.sh ([3be3d2aa](https://github.com/FaserF/repo-template/commit/3be3d2aa))
+
+### 🔧 Maintenance
+
+- **deps:** Update dependency org.mozilla:rhino to v1.7.15.1 [security] ([#75](https://github.com/FaserF/repo-template/issues/75)) ([4100616e](https://github.com/FaserF/repo-template/commit/4100616e))
+
 ## 12.6.6 (2026-12-29)
 
 ### ✨ New Features

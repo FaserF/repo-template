@@ -1,6 +1,6 @@
 {
   "name": "@faserf/ai-core",
-  "version": "12.6.6",
+  "version": "12.6.7",
   "description": "Shared TypeScript LLM output parsers, SWR TTL cache, and recommendation v2.0 DTOs/clients for FaserF UIs",
   "license": "MIT",
   "type": "module",

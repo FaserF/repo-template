@@ -40,7 +40,7 @@ else:
         strip_internal_issue_refs,
     )
 
-__version__ = "12.6.6"
+__version__ = "12.6.7"
 
 
 def categorize_commits(

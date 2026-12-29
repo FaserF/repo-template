@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-__version__ = "12.6.6"
+__version__ = "12.6.7"
 
 try:
     from scripts import gate_refs
