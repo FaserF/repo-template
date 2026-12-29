@@ -26,9 +26,9 @@ class VirtualAppTaskLauncherTest {
     }
 
     @Test
-    fun `core alias apps returns exactly the 15 core virtual apps with unique subdomain slugs`() {
+    fun `core alias apps returns exactly the 13 core virtual apps with unique subdomain slugs`() {
         val coreAliases = VirtualAppRegistry.coreAliasApps()
-        assertEquals(15, coreAliases.size)
+        assertEquals(13, coreAliases.size)
         val slugs = VirtualAppRegistry.allApps.map { it.pwaSubdomainSlug }
         assertEquals(25, slugs.toSet().size)
         assertNotNull(VirtualAppRegistry.findBySubdomainSlug("music"))
