@@ -11,7 +11,7 @@ object EcosystemConfigKeys {
     val SPECS: List<SettingSpec> = listOf(
         SettingSpec("device_id", SettingType.String, "", store = "ecosystem"),
         SettingSpec("device_name", SettingType.String, "Android TV", store = "ecosystem"),
-        SettingSpec("topic_prefix", SettingType.String, "smarthome", store = "ecosystem"),
+        SettingSpec("topic_prefix", SettingType.String, "cevlon", store = "ecosystem"),
         SettingSpec("discovery_prefix", SettingType.String, "homeassistant", store = "ecosystem"),
         SettingSpec("active_preset", SettingType.Enum, LauncherPreset.DEFAULT.id, enumValues = LauncherPreset.entries.map { it.id }, description = "Active launcher configuration preset", store = "ecosystem"),
         SettingSpec("hide_unavailable_features", SettingType.Bool, "false", description = "Hide features requiring unconfigured servers instead of graying them out", store = "ecosystem"),
@@ -28,6 +28,7 @@ object EcosystemConfigKeys {
         SettingSpec("ha_screensaver_path", SettingType.String, "", store = "ecosystem"),
         SettingSpec("use_ha_webview_dream", SettingType.Bool, "true", store = "ecosystem"),
         SettingSpec("spatial_depth_mode", SettingType.Enum, "subtle", enumValues = listOf("off", "subtle", "cinema"), description = "3D spatial depth mode (off, subtle, cinema)", store = "ecosystem"),
+        SettingSpec("motion_mode", SettingType.Enum, "full", enumValues = listOf("full", "subtle", "reduced"), description = "QoL micro-animation mode (full, subtle, reduced)", store = "ecosystem"),
         SettingSpec("media_hub_url", SettingType.String, "", store = "ecosystem"),
         SettingSpec("media_hub_public_url", SettingType.String, "", description = "Public or Tailnet URL for Media Hub QR pairing", store = "ecosystem"),
         SettingSpec("media_hub_token", SettingType.String, "", secret = true, store = "ecosystem"),
@@ -95,10 +96,12 @@ object EcosystemConfigKeys {
         SettingSpec("video_settings_json", SettingType.String, "{}", description = "Serialized VideoSettingsConfig JSON", store = "ecosystem"),
         SettingSpec("youtube_oauth_json", SettingType.String, "", secret = true, description = "Encrypted YouTube OAuth session JSON", store = "ecosystem"),
         SettingSpec("hide_managed_media_icons", SettingType.Bool, "true", description = "Hide raw YouTube/SmartTube/Spotify/YT Music icons when native Video/Music hubs are active", store = "ecosystem"),
-        SettingSpec("dbf_base_url", SettingType.String, "", description = "Optional self-hosted DBF server URL", store = "ecosystem"),
+        SettingSpec("dbf_base_url", SettingType.String, "", description = "Self-hosted DBF server URL (required for live boards & GPS nearby)", store = "ecosystem"),
+        SettingSpec("dbf_data_source", SettingType.String, "auto", description = "DBF data source (auto, efa=MVV, hafas=BVG, etc.)", store = "ecosystem"),
         SettingSpec("dbf_favorite_stations", SettingType.String, "", description = "Comma-separated DBF favorite station names (optional :walkMinutes suffix)", store = "ecosystem"),
         SettingSpec("dbf_walk_time_minutes", SettingType.Int, "5", 1.0, 45.0, description = "Default walking time in minutes to transit station", store = "ecosystem"),
         SettingSpec("dbf_auto_location_enabled", SettingType.Bool, "true", description = "Auto-detect nearest DBF station via device location", store = "ecosystem"),
+        SettingSpec("bahnvorhersage_base_url", SettingType.String, "", description = "Self-hosted Bahn-Vorhersage API URL (required for A-to-B planning & ML scores)", store = "ecosystem"),
         SettingSpec("paperless_url", SettingType.String, "", description = "Paperless-ngx server URL", store = "ecosystem"),
         SettingSpec("paperless_token", SettingType.String, "", secret = true, description = "Paperless-ngx API token", store = "ecosystem"),
         SettingSpec("shielddns_url", SettingType.String, "", description = "ShieldDNS server URL", store = "ecosystem"),
@@ -160,6 +163,7 @@ object EcosystemConfigKeys {
         "ha_screensaver_path" -> c.haScreensaverPath
         "use_ha_webview_dream" -> c.useHaWebViewDream
         "spatial_depth_mode" -> c.spatialDepthMode
+        "motion_mode" -> c.motionMode
         "show_notifications" -> c.screensaverShowNotifications
         "show_ai_briefing" -> c.screensaverShowAiBriefing
         "show_appliances" -> c.screensaverShowAppliances
@@ -236,9 +240,11 @@ object EcosystemConfigKeys {
         "youtube_oauth_json" -> c.youtubeOAuthJson
         "hide_managed_media_icons" -> c.hideManagedMediaIcons
         "dbf_base_url" -> c.dbfBaseUrl
+        "dbf_data_source" -> c.dbfDataSource
         "dbf_favorite_stations" -> c.dbfFavoriteStations
         "dbf_walk_time_minutes" -> c.dbfWalkTimeMinutes
         "dbf_auto_location_enabled" -> c.dbfAutoLocationEnabled
+        "bahnvorhersage_base_url" -> c.bahnvorhersageBaseUrl
         "paperless_url" -> c.paperlessUrl
         "paperless_token" -> c.paperlessToken
         "shielddns_url" -> c.shieldDnsUrl

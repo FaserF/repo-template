@@ -32,6 +32,7 @@ class MqttClientManager(
     private val scope: CoroutineScope,
     private val onConnected: suspend () -> Unit = {},
     private val context: Context? = null,
+    private val cellularSleepPolicy: (isCellular: Boolean, isCharging: Boolean) -> Boolean = { _, _ -> false },
 ) {
     private val _state = MutableStateFlow(MqttLinkState.Disconnected)
     val state: StateFlow<MqttLinkState> = _state.asStateFlow()
@@ -40,6 +41,8 @@ class MqttClientManager(
     val lastError: StateFlow<String> = _lastError.asStateFlow()
 
     @Volatile private var client: MqttClient? = null
+    @Volatile private var wakeBurstUntilMs: Long = 0L
+    @Volatile private var cellularSleeping: Boolean = false
     private var connectJob: Job? = null
     private var wakeSignal = CompletableDeferred<Unit>()
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
@@ -67,12 +70,27 @@ class MqttClientManager(
             while (true) {
                 val cfg = configStore.current
                 if (!cfg.mqttConfigured) {
+                    cellularSleeping = false
                     _state.value = MqttLinkState.Disconnected
                     awaitWake(timeoutMs = 60_000L)
                     continue
                 }
+                if (shouldSleepOnCellular()) {
+                    closeExistingClient()
+                    cellularSleeping = true
+                    _state.value = MqttLinkState.Disconnected
+                    awaitWake(timeoutMs = 300_000L)
+                    continue
+                }
+                cellularSleeping = false
                 if (client?.isConnected == true) {
-                    awaitWake(timeoutMs = 120_000L)
+                    val burstRemainingMs = remainingWakeBurstMs()
+                    val waitMs = if (isCellularOnly() && burstRemainingMs > 0L) {
+                        burstRemainingMs.coerceAtMost(120_000L)
+                    } else {
+                        120_000L
+                    }
+                    awaitWake(timeoutMs = waitMs)
                     continue
                 }
                 if (!isNetworkAvailable()) {
@@ -93,7 +111,13 @@ class MqttClientManager(
                 if (ok) {
                     lastAuthFailSig = ""
                     backoffMs = 2_000L
-                    awaitWake(timeoutMs = 300_000L)
+                    val burstRemainingMs = remainingWakeBurstMs()
+                    val waitMs = if (isCellularOnly() && burstRemainingMs > 0L) {
+                        burstRemainingMs.coerceAtMost(300_000L)
+                    } else {
+                        300_000L
+                    }
+                    awaitWake(timeoutMs = waitMs)
                 } else {
                     awaitWake(timeoutMs = backoffMs)
                     backoffMs = (backoffMs * 2).coerceAtMost(120_000L)
@@ -121,19 +145,47 @@ class MqttClientManager(
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
-    private fun adaptiveKeepAliveSeconds(): Int {
-        val ctx = context ?: return KEEPALIVE_WIFI_SEC
-        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return KEEPALIVE_WIFI_SEC
-        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return KEEPALIVE_WIFI_SEC
-        return if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
+    /** Wakes a cellular-sleeping MQTT client for [durationMs] to handle interactive RPC/sync. */
+    fun requestWakeBurst(durationMs: Long = DEFAULT_WAKE_BURST_MS) {
+        val clamped = durationMs.coerceAtLeast(1_000L)
+        val target = System.currentTimeMillis() + clamped
+        if (target > wakeBurstUntilMs) wakeBurstUntilMs = target
+        cellularSleeping = false
+        signalWake()
+    }
+
+    fun isCellularSleeping(): Boolean = cellularSleeping
+
+    fun isConnected(): Boolean = client?.isConnected == true
+
+    private fun remainingWakeBurstMs(): Long = (wakeBurstUntilMs - System.currentTimeMillis()).coerceAtLeast(0L)
+
+    private fun isCellularOnly(): Boolean {
+        val ctx = context ?: return false
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
             !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
             !caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
-        ) {
-            KEEPALIVE_CELLULAR_SEC
-        } else {
-            KEEPALIVE_WIFI_SEC
-        }
     }
+
+    private fun isDeviceCharging(): Boolean {
+        val ctx = context ?: return false
+        val intent = ctx.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+            ?: return false
+        val status = intent.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1)
+        return status == android.os.BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == android.os.BatteryManager.BATTERY_STATUS_FULL
+    }
+
+    internal fun shouldSleepOnCellular(
+        cellular: Boolean = isCellularOnly(),
+        charging: Boolean = isDeviceCharging(),
+        nowMs: Long = System.currentTimeMillis(),
+    ): Boolean = shouldSleepOnCellularEval(cellular, charging, nowMs, wakeBurstUntilMs, cellularSleepPolicy)
+
+    private fun adaptiveKeepAliveSeconds(): Int =
+        if (isCellularOnly()) KEEPALIVE_CELLULAR_SEC else KEEPALIVE_WIFI_SEC
 
     private fun registerNetworkObserver() {
         val ctx = context ?: return
@@ -141,6 +193,8 @@ class MqttClientManager(
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) = signalWake()
+            override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) = signalWake()
+            override fun onLost(network: Network) = signalWake()
         }
         networkCallback = cb
         runCatching { cm.registerDefaultNetworkCallback(cb) }
@@ -268,6 +322,15 @@ class MqttClientManager(
     companion object {
         const val KEEPALIVE_WIFI_SEC = 120
         const val KEEPALIVE_CELLULAR_SEC = 300
+        const val DEFAULT_WAKE_BURST_MS = 60_000L
+
+        internal fun shouldSleepOnCellularEval(
+            isCellular: Boolean,
+            isCharging: Boolean,
+            nowMs: Long,
+            wakeBurstUntilMs: Long,
+            policy: (isCellular: Boolean, isCharging: Boolean) -> Boolean,
+        ): Boolean = isCellular && !isCharging && nowMs >= wakeBurstUntilMs && policy(true, false)
 
         fun topicMatches(filter: String, topic: String): Boolean {
             if (filter == topic) return true

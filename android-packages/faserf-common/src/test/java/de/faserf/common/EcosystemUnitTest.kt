@@ -9,9 +9,9 @@ import org.junit.Test
 class EcosystemUnitTest {
     @Test
     fun mqttTopicMatcherHandlesWildcards() {
-        assertTrue(MqttClientManager.topicMatches("faserf/discovery/#", "faserf/discovery/media_hub/abc"))
-        assertTrue(MqttClientManager.topicMatches("faserf/device/+/notify/command", "faserf/device/tv1/notify/command"))
-        assertFalse(MqttClientManager.topicMatches("faserf/device/+/notify/command", "faserf/device/tv1/remote/command"))
+        assertTrue(MqttClientManager.topicMatches("cevlon/discovery/#", "cevlon/discovery/media_hub/abc"))
+        assertTrue(MqttClientManager.topicMatches("cevlon/device/+/notify/command", "cevlon/device/tv1/notify/command"))
+        assertFalse(MqttClientManager.topicMatches("cevlon/device/+/notify/command", "cevlon/device/tv1/remote/command"))
     }
 
     @Test
@@ -25,7 +25,7 @@ class EcosystemUnitTest {
 
     @Test
     fun mqttDiscoveryBuilderProducesExpectedTopics() {
-        assertEquals("faserf/device/tv1/availability", HaMqttDiscovery.availabilityTopic("faserf", "tv1"))
+        assertEquals("cevlon/device/tv1/availability", HaMqttDiscovery.availabilityTopic("cevlon", "tv1"))
         assertEquals("homeassistant/update/tv1_launcher/config", HaMqttDiscovery.configTopic("update", "tv1_launcher"))
     }
 

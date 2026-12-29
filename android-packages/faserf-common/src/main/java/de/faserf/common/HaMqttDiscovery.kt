@@ -9,7 +9,7 @@ import org.json.JSONObject
  */
 object HaMqttDiscovery {
     fun baseTopic(topicPrefix: String, deviceId: String): String {
-        val prefix = topicPrefix.trim().trim('/').ifEmpty { "faserf" }
+        val prefix = topicPrefix.trim().trim('/').ifEmpty { "cevlon" }
         return "$prefix/device/$deviceId"
     }
 

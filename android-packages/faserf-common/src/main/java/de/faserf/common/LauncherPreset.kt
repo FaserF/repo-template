@@ -96,7 +96,8 @@ object LauncherPresetEngine {
                 shieldDnsUrl = "", shieldDnsToken = "", shieldDnsDotHost = "",
                 aegisBotUrl = "", aegisBotToken = "",
                 tailscaleApiUrl = "", tailscaleApiKey = "",
-                dbfBaseUrl = "", morphePortalUrl = "", morphePortalToken = "",
+                dbfBaseUrl = "", dbfDataSource = "auto", bahnvorhersageBaseUrl = "",
+                morphePortalUrl = "", morphePortalToken = "",
                 virtualAndroidUrl = "", virtualAndroidApiToken = "",
             )
         }
@@ -104,7 +105,7 @@ object LauncherPresetEngine {
             LauncherPreset.MINIMAL_STANDALONE -> base.copy(
                 activePreset = preset.id,
                 hideUnavailableFeatures = true,
-                topicPrefix = base.topicPrefix.ifBlank { "smarthome" },
+                topicPrefix = base.topicPrefix.ifBlank { "cevlon" },
                 appsOnlyMode = false,
                 tvHomeTabEnabled = false,
                 tvMediaTabEnabled = false,
@@ -139,7 +140,7 @@ object LauncherPresetEngine {
             LauncherPreset.DEFAULT -> base.copy(
                 activePreset = preset.id,
                 hideUnavailableFeatures = false,
-                topicPrefix = base.topicPrefix.ifBlank { "smarthome" },
+                topicPrefix = base.topicPrefix.ifBlank { "cevlon" },
                 appsOnlyMode = false,
                 tvHomeTabEnabled = true,
                 tvMediaTabEnabled = true,
@@ -176,7 +177,7 @@ object LauncherPresetEngine {
             LauncherPreset.FASERF_DEFAULT -> base.copy(
                 activePreset = preset.id,
                 hideUnavailableFeatures = false,
-                topicPrefix = "faserf",
+                topicPrefix = "cevlon",
                 haDashboardPath = base.haDashboardPath.ifBlank { "dashboard-home" },
                 haScreensaverPath = base.haScreensaverPath.ifBlank { "dashboard-tv-screensaver" },
                 useHaWebViewDream = true,

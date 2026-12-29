@@ -54,7 +54,7 @@ class MutualDiscoveryClient(
 
     fun start() {
         stop()
-        val prefix = configStore.current.topicPrefix.trim('/').ifEmpty { "faserf" }
+        val prefix = configStore.current.topicPrefix.trim('/').ifEmpty { "cevlon" }
         mqtt.registerHandler("$prefix/discovery/#") { topic, payload ->
             handleMqttAnnouncement(topic, payload)
         }

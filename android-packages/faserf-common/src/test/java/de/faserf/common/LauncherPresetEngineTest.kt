@@ -39,7 +39,7 @@ class LauncherPresetEngineTest {
         )
         assertEquals(LauncherPreset.DEFAULT.id, cfg.activePreset)
         assertFalse(cfg.hideUnavailableFeatures)
-        assertEquals("smarthome", cfg.topicPrefix)
+        assertEquals("cevlon", cfg.topicPrefix)
         assertTrue(cfg.tvHomeTabEnabled)
         assertTrue(cfg.tvMediaTabEnabled)
         assertFalse(cfg.tvHermesTabEnabled)
@@ -57,7 +57,7 @@ class LauncherPresetEngineTest {
             isTv = true,
         )
         assertEquals(LauncherPreset.FASERF_DEFAULT.id, tvCfg.activePreset)
-        assertEquals("faserf", tvCfg.topicPrefix)
+        assertEquals("cevlon", tvCfg.topicPrefix)
         assertEquals("dashboard-home", tvCfg.haDashboardPath)
         assertEquals("dashboard-tv-screensaver", tvCfg.haScreensaverPath)
         assertTrue(tvCfg.tvHomeTabEnabled)
