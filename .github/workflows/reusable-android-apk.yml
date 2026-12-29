@@ -35,6 +35,30 @@ on:
         description: "Extra Gradle CLI args (e.g. -PBASE_URL=...)"
         type: string
         default: ""
+      gradle_task:
+        description: "Override Gradle assemble task (e.g. assembleStandardRelease, assembleFullFleetRelease)"
+        type: string
+        default: ""
+      apk_glob:
+        description: "Override output APK glob relative to project_dir (e.g. app/build/outputs/apk/standard/release/*.apk)"
+        type: string
+        default: ""
+      checkout_repo_template:
+        description: "Checkout caller repo into workspace/ and FaserF/repo-template as sibling repo-template/"
+        type: boolean
+        default: false
+      sdk_packages:
+        description: "Optional space-separated sdkmanager package specs (e.g. 'platforms;android-37.1' 'build-tools;37.0.0')"
+        type: string
+        default: ""
+      retention_days:
+        description: "Artifact retention days"
+        type: number
+        default: 5
+      skip_release_attach:
+        description: "Never attach to GitHub Releases or sync companion release"
+        type: boolean
+        default: false
       run_unit_tests:
         description: "Run JVM unit tests (testDebugUnitTest) before assembling APK"
         type: boolean
@@ -112,24 +136,75 @@ jobs:
     env:
       GRADLE_OPTS: "-Dorg.gradle.parallel=true -Dorg.gradle.caching=true"
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Checkout repository
+        if: ${{ inputs.checkout_repo_template != true }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Checkout repository (composite layout)
+        if: ${{ inputs.checkout_repo_template == true }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: workspace
+
+      - name: Checkout FaserF/repo-template sibling
+        if: ${{ inputs.checkout_repo_template == true }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: FaserF/repo-template
+          ref: ${{ inputs.template_ref || 'v12' }}
+          path: repo-template
+
+      - name: Resolve working directory
+        id: workdir
+        env:
+          PROJECT_DIR: ${{ inputs.project_dir }}
+          COMPOSITE: ${{ inputs.checkout_repo_template }}
+        run: |
+          if [ "$COMPOSITE" = "true" ]; then
+            if [ -z "$PROJECT_DIR" ] || [ "$PROJECT_DIR" = "." ]; then
+              WORK_DIR="workspace"
+            else
+              WORK_DIR="workspace/${PROJECT_DIR#./}"
+            fi
+          else
+            WORK_DIR="${PROJECT_DIR:-.}"
+          fi
+          echo "WORK_DIR=$WORK_DIR" >> "$GITHUB_ENV"
+          echo "work_dir=$WORK_DIR" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: ${{ inputs.java_version }}
 
+      - name: Setup Android SDK
+        if: ${{ inputs.sdk_packages != '' }}
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
         with:
           gradle-version: ${{ inputs.gradle_version }}
           cache-read-only: false
 
+      - name: Install requested Android SDK packages
+        if: ${{ inputs.sdk_packages != '' }}
+        env:
+          SDK_PACKAGES: ${{ inputs.sdk_packages }}
+        run: |
+          set -euo pipefail
+          if [ "$(uname -s)" = "Linux" ] && [ -n "${ANDROID_SDK_ROOT:-}" ] && [ -d "$ANDROID_SDK_ROOT" ]; then
+            sudo chown -R "$(id -u):$(id -g)" "$ANDROID_SDK_ROOT" || true
+          fi
+          yes | sdkmanager --licenses >/dev/null || true
+          eval "sdkmanager ${SDK_PACKAGES}"
+
       - name: Decode Android Release Keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
+          mkdir -p "${WORK_DIR}/app"
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "${{ inputs.project_dir }}/app/release.jks"
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "${WORK_DIR}/app/release.jks"
             echo "HAS_KEYSTORE=true" >> "$GITHUB_ENV"
           elif [ "${{ inputs.require_signing }}" = "true" ]; then
             echo "::error::Missing ANDROID_KEYSTORE_BASE64; refusing unsigned release build."
@@ -140,13 +215,17 @@ jobs:
           fi
 
       - name: Lint & Build Android APK
-        working-directory: ${{ inputs.project_dir }}
+        working-directory: ${{ env.WORK_DIR }}
         env:
           KEYSTORE_FILE: release.jks
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS_PRIMARY: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_ALIAS_FALLBACK: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
           KEY_PASSWORD_PRIMARY: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          GRADLE_TASK_OVERRIDE: ${{ inputs.gradle_task }}
+          GRADLE_ARGS_RAW: ${{ inputs.gradle_args }}
+          APK_GLOB_OVERRIDE: ${{ inputs.apk_glob }}
+          APK_FILENAME: ${{ inputs.apk_filename }}
         run: |
           set -euo pipefail
           EFF_ALIAS="${KEY_ALIAS_PRIMARY:-$KEY_ALIAS_FALLBACK}"
@@ -170,18 +249,38 @@ jobs:
           if [ "${{ inputs.run_lint }}" = "true" ]; then
             TASKS+=(lintDebug)
           fi
-          if [ "$HAS_KEYSTORE" = "true" ]; then
+          if [ -n "$GRADLE_TASK_OVERRIDE" ]; then
+            TASKS+=("$GRADLE_TASK_OVERRIDE")
+          elif [ "$HAS_KEYSTORE" = "true" ]; then
             TASKS+=(assembleRelease)
-            $GRADLE_CMD "${TASKS[@]}" ${{ inputs.gradle_args }}
-            cp app/build/outputs/apk/release/*.apk "${{ inputs.apk_filename }}"
           else
             TASKS+=(assembleDebug)
-            $GRADLE_CMD "${TASKS[@]}" ${{ inputs.gradle_args }}
-            cp app/build/outputs/apk/debug/*.apk "${{ inputs.apk_filename }}"
           fi
+          EXTRA_ARGS=()
+          if [ -n "$GRADLE_ARGS_RAW" ]; then
+            read -r -a EXTRA_ARGS <<< "$GRADLE_ARGS_RAW"
+          fi
+          $GRADLE_CMD "${TASKS[@]}" "${EXTRA_ARGS[@]}"
+          if [ -n "$APK_GLOB_OVERRIDE" ]; then
+            SRC_GLOB="$APK_GLOB_OVERRIDE"
+          elif [ "$HAS_KEYSTORE" = "true" ]; then
+            SRC_GLOB="app/build/outputs/apk/release/*.apk"
+          else
+            SRC_GLOB="app/build/outputs/apk/debug/*.apk"
+          fi
+          shopt -s nullglob
+          MATCHED_APKS=( $SRC_GLOB )
+          shopt -u nullglob
+          if [ "${#MATCHED_APKS[@]}" -eq 0 ]; then
+            echo "::error::No APK matched glob '$SRC_GLOB'"
+            exit 1
+          fi
+          SELECTED_APK="${MATCHED_APKS[0]}"
+          echo "Copying APK ${SELECTED_APK} -> ${APK_FILENAME}"
+          cp "$SELECTED_APK" "$APK_FILENAME"
 
       - name: Verify APK Signature & 16 KB Alignment
-        working-directory: ${{ inputs.project_dir }}
+        working-directory: ${{ env.WORK_DIR }}
         run: |
           BT_DIR=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1 || true)
           if [ -n "$BT_DIR" ] && [ -x "$BT_DIR/apksigner" ]; then
@@ -195,6 +294,18 @@ jobs:
               exit 1
             fi
             "$BT_DIR/zipalign" -c -P 16 -v 4 "${{ inputs.apk_filename }}" | tail -n 20
+            CHECK_16K=""
+            for cand in "../repo-template/scripts/check_16kb_alignment.py" "scripts/check_16kb_alignment.py"; do
+              if [ -f "$cand" ]; then
+                CHECK_16K="$cand"
+                break
+              fi
+            done
+            if [ -z "$CHECK_16K" ]; then
+              curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v12' }}/scripts/check_16kb_alignment.py" -o /tmp/check_16kb_alignment.py
+              CHECK_16K="/tmp/check_16kb_alignment.py"
+            fi
+            python3 "$CHECK_16K" "${{ inputs.apk_filename }}"
           fi
 
       - name: Collect Project Statistics (optional)
@@ -218,23 +329,24 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ inputs.artifact_name }}
-          path: ${{ inputs.project_dir }}/${{ inputs.apk_filename }}
-          retention-days: 5
+          path: ${{ env.WORK_DIR }}/${{ inputs.apk_filename }}
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention_days }}
 
       - name: Attach APK to GitHub Release
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' && inputs.skip_release_attach != true
         uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3
         with:
-          files: ${{ inputs.project_dir }}/${{ inputs.apk_filename }}
+          files: ${{ env.WORK_DIR }}/${{ inputs.apk_filename }}
 
       - name: Sync APK to Companion Release
-        if: ${{ inputs.sync_repo != '' }}
+        if: ${{ inputs.sync_repo != '' && inputs.skip_release_attach != true }}
         env:
           GH_TOKEN: ${{ secrets.BOT_PAT }}
           TARGET_TAG: ${{ inputs.sync_tag || github.event.release.tag_name }}
         run: |
           if [ -n "$GH_TOKEN" ] && [ -n "$TARGET_TAG" ] && gh release view "$TARGET_TAG" --repo "${{ inputs.sync_repo }}" >/dev/null 2>&1; then
-            gh release upload "$TARGET_TAG" "${{ inputs.project_dir }}/${{ inputs.apk_filename }}" --repo "${{ inputs.sync_repo }}" --clobber
+            gh release upload "$TARGET_TAG" "${{ env.WORK_DIR }}/${{ inputs.apk_filename }}" --repo "${{ inputs.sync_repo }}" --clobber
           fi
 
   virtual-e2e:
