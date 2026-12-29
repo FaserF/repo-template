@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material.icons.rounded.SettingsRemote
 import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.Tv
@@ -258,7 +259,7 @@ private fun TvTopPillPlayer(
                     contentAlignment = Alignment.Center,
                 ) {
                     if (artworkSlot != null) artworkSlot()
-                    else Icon(sourceIcon(envelope.source), null, tint = cs.primary, modifier = Modifier.size(15.dp))
+                    else Icon(envelopeIcon(envelope), null, tint = cs.primary, modifier = Modifier.size(15.dp))
                 }
                 Column(modifier = Modifier.weight(1f, fill = false)) {
                     Text(
@@ -372,7 +373,7 @@ private fun PhoneDockIslandPlayer(
                     contentAlignment = Alignment.Center,
                 ) {
                     if (artworkSlot != null) artworkSlot()
-                    else Icon(sourceIcon(envelope.source), null, tint = cs.primary, modifier = Modifier.size(19.dp))
+                    else Icon(envelopeIcon(envelope), null, tint = cs.primary, modifier = Modifier.size(19.dp))
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -478,9 +479,15 @@ private fun QuickRemoteIconChip(onClick: () -> Unit, isTv: Boolean) {
     }
 }
 
-private fun sourceIcon(source: NowPlayingSource): ImageVector = when (source) {
+private fun envelopeIcon(envelope: NowPlayingEnvelope): ImageVector = when (envelope.source) {
     NowPlayingSource.CINEMA -> Icons.Rounded.Movie
     NowPlayingSource.VIDEO -> Icons.Rounded.SmartDisplay
-    NowPlayingSource.REMOTE_DEVICE -> Icons.Rounded.Tv
-    NowPlayingSource.MUSIC, NowPlayingSource.SYSTEM_MEDIA, NowPlayingSource.NONE -> Icons.Rounded.MusicNote
+    NowPlayingSource.SYSTEM_MEDIA, NowPlayingSource.REMOTE_DEVICE -> when (envelope.controlKind) {
+        MediaControlKind.MOVIE_SERIES -> Icons.Rounded.Movie
+        MediaControlKind.VIDEO_YT -> Icons.Rounded.SmartDisplay
+        MediaControlKind.PODCAST -> Icons.Rounded.Podcasts
+        MediaControlKind.TV_REMOTE_GENERIC -> Icons.Rounded.Tv
+        MediaControlKind.MUSIC -> if (envelope.source == NowPlayingSource.REMOTE_DEVICE) Icons.Rounded.Tv else Icons.Rounded.MusicNote
+    }
+    NowPlayingSource.MUSIC, NowPlayingSource.NONE -> Icons.Rounded.MusicNote
 }

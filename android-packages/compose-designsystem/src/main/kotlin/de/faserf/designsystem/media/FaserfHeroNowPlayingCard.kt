@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.SmartDisplay
@@ -157,7 +158,7 @@ fun FaserfHeroNowPlayingCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        imageVector = heroCardSourceIcon(envelope.source),
+                        imageVector = heroCardEnvelopeIcon(envelope),
                         contentDescription = null,
                         tint = accentColor,
                         modifier = Modifier.size(11.dp),
@@ -212,7 +213,7 @@ fun FaserfHeroNowPlayingCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     if (artworkSlot != null) artworkSlot()
-                    else Icon(heroCardSourceIcon(envelope.source), null, tint = accentColor, modifier = Modifier.size(if (compact) 22.dp else 28.dp))
+                    else Icon(heroCardEnvelopeIcon(envelope), null, tint = accentColor, modifier = Modifier.size(if (compact) 22.dp else 28.dp))
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
@@ -334,11 +335,17 @@ private fun HeroCardIconBtn(
     }
 }
 
-private fun heroCardSourceIcon(source: NowPlayingSource): ImageVector = when (source) {
+private fun heroCardEnvelopeIcon(envelope: NowPlayingEnvelope): ImageVector = when (envelope.source) {
     NowPlayingSource.CINEMA -> Icons.Rounded.Movie
     NowPlayingSource.VIDEO -> Icons.Rounded.SmartDisplay
-    NowPlayingSource.REMOTE_DEVICE -> Icons.Rounded.Tv
-    NowPlayingSource.MUSIC, NowPlayingSource.SYSTEM_MEDIA, NowPlayingSource.NONE -> Icons.Rounded.MusicNote
+    NowPlayingSource.SYSTEM_MEDIA, NowPlayingSource.REMOTE_DEVICE -> when (envelope.controlKind) {
+        MediaControlKind.MOVIE_SERIES -> Icons.Rounded.Movie
+        MediaControlKind.VIDEO_YT -> Icons.Rounded.SmartDisplay
+        MediaControlKind.PODCAST -> Icons.Rounded.Podcasts
+        MediaControlKind.TV_REMOTE_GENERIC -> Icons.Rounded.Tv
+        MediaControlKind.MUSIC -> if (envelope.source == NowPlayingSource.REMOTE_DEVICE) Icons.Rounded.Tv else Icons.Rounded.MusicNote
+    }
+    NowPlayingSource.MUSIC, NowPlayingSource.NONE -> Icons.Rounded.MusicNote
 }
 
 private fun formatDurationMs(ms: Long): String {
