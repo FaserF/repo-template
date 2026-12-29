@@ -39,9 +39,20 @@ object FaserfLogger {
         return clean
     }
 
+    fun formatError(error: Throwable): String {
+        val msg = error.message?.trim().orEmpty()
+        val type = error::class.java.simpleName.ifBlank { error.javaClass.name }
+        return if (msg.isNotEmpty()) "$type: $msg" else type
+    }
+
     fun log(level: Level, source: String, message: String, error: Throwable? = null, component: String = "launcher") {
         if (level.rank < minLevel.rank || minLevel == Level.SILENT) return
-        val safeMsg = redact(message)
+        val enriched = if (error != null && message.trimEnd().endsWith(":")) {
+            "${message.trimEnd()} ${formatError(error)}"
+        } else {
+            message
+        }
+        val safeMsg = redact(enriched)
         val record = JSONObject()
             .put("ts", Instant.now().toString())
             .put("level", level.label)
@@ -58,7 +69,7 @@ object FaserfLogger {
             when (level) {
                 Level.DEBUG -> Log.d(tag, safeMsg)
                 Level.INFO -> Log.i(tag, safeMsg)
-                Level.WARNING -> Log.w(tag, safeMsg)
+                Level.WARNING -> if (error != null) Log.w(tag, safeMsg, error) else Log.w(tag, safeMsg)
                 Level.ERROR, Level.CRITICAL -> Log.e(tag, safeMsg, error)
                 Level.SILENT -> Unit
             }

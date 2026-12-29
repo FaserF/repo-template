@@ -334,6 +334,26 @@ def install_asyncio_exception_handler(
     loop.set_exception_handler(_handler)
 
 
+NOISY_THIRD_PARTY_LOGGERS: tuple[str, ...] = ("httpx", "httpcore", "urllib3.connectionpool")
+
+
+def format_exception_detail(exc: BaseException) -> str:
+    """Return ``ClassName: message`` when non-empty, else ``ClassName`` (never blank)."""
+    msg = str(exc).strip()
+    return f"{type(exc).__name__}: {msg}" if msg else type(exc).__name__
+
+
+def silence_noisy_loggers(
+    level: int = logging.INFO,
+    *,
+    names: tuple[str, ...] = NOISY_THIRD_PARTY_LOGGERS,
+) -> None:
+    """Raise noisy HTTP client loggers to WARNING unless root level is DEBUG/TRACE."""
+    target = logging.WARNING if level > logging.DEBUG else logging.DEBUG
+    for name in names:
+        logging.getLogger(name).setLevel(target)
+
+
 def setup_addon_logging(
     app_name: str,
     *,
@@ -352,6 +372,10 @@ def setup_addon_logging(
     root.setLevel(cfg.level)
     if not any(isinstance(f, SecretRedactingFilter) for f in root.filters):
         root.addFilter(redactor)
+    # Remove bare StreamHandlers (e.g. from an earlier logging.basicConfig()) so lines emit once.
+    for handler in list(root.handlers):
+        if type(handler) is logging.StreamHandler and not getattr(handler, "_faserf_stream", False):
+            root.removeHandler(handler)
     if not any(getattr(h, "_faserf_stream", False) for h in root.handlers):
         stream = logging.StreamHandler(sys.stdout)
         stream.setFormatter(formatter)
@@ -360,6 +384,7 @@ def setup_addon_logging(
         root.addHandler(stream)
     if not any(isinstance(h, RingBufferHandler) for h in root.handlers):
         root.addHandler(buf)
+    silence_noisy_loggers(cfg.level)
 
     app_logger = logging.getLogger(app_name)
     app_logger.setLevel(cfg.level)

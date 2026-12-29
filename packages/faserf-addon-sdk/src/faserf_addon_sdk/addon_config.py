@@ -64,6 +64,10 @@ def configure_logging(
         if not any(isinstance(f, _PathFilter) for f in access_logger.filters):
             access_logger.addFilter(_PathFilter())
 
+    from .logging_utils import silence_noisy_loggers
+
+    silence_noisy_loggers(level)
+
     logger = logging.getLogger(app_name)
     logger.setLevel(level)
     return logger
