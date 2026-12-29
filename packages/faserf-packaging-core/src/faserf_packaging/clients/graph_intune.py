@@ -348,11 +348,18 @@ class GraphIntuneClient(IntuneScriptsMixin, EntraIdMixin, GraphBaseClient):
         return resp.json() if resp.content else payload
 
     def update_app(self, token: str, app_id: str, patch: dict[str, Any]) -> dict[str, Any]:
-        """Update Intune mobileApp metadata."""
+        """Update Intune mobileApp metadata (auto-resolves ``@odata.type`` when omitted)."""
         url = f"{GRAPH_BETA}/deviceAppManagement/mobileApps/{app_id}"
-        resp = self._session.patch(url, headers=self._headers(token), json=patch, timeout=self._timeout)
+        payload = dict(patch)
+        if "@odata.type" not in payload:
+            existing = self._session.get(url, headers=self._headers(token), params={"$select": "id"}, timeout=self._timeout)
+            existing.raise_for_status()
+            odata_type = existing.json().get("@odata.type")
+            if odata_type:
+                payload["@odata.type"] = odata_type
+        resp = self._session.patch(url, headers=self._headers(token), json=payload, timeout=self._timeout)
         resp.raise_for_status()
-        return resp.json() if resp.content else {"id": app_id, **patch}
+        return resp.json() if resp.content else {"id": app_id, **payload}
 
     def delete_app(self, token: str, app_id: str) -> bool:
         """Delete an Intune mobileApp by ID."""
