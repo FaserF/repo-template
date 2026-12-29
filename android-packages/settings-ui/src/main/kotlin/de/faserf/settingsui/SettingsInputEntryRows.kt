@@ -145,7 +145,7 @@ internal fun PixelSecretInputEditor(
                         entry.onClear.invoke()
                     },
                 ) {
-                    Text("Clear")
+                    Text(stringResource(R.string.settings_action_clear))
                 }
             }
         }
@@ -192,7 +192,7 @@ internal fun PixelListInputEditor(
             OutlinedTextField(
                 value = draft,
                 onValueChange = { draft = it },
-                placeholder = { Text("Add item") },
+                placeholder = { Text(stringResource(R.string.settings_list_add_item)) },
                 singleLine = true,
                 enabled = entry.available,
                 modifier = Modifier.weight(1f),

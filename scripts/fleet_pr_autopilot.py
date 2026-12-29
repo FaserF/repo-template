@@ -26,7 +26,7 @@ from typing import Any
 
 import yaml
 
-__version__ = "1.0.0"
+__version__ = "12.5.6"
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 log = logging.getLogger("fleet_pr_autopilot")

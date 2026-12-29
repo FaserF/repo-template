@@ -36,12 +36,17 @@ class VirtualAppRegistryTest {
                 .filterNot { it.id == VirtualAppRegistry.CORE_VIRTUAL_ANDROID }
                 .all { it.enabledByDefault },
         )
+        val integrations = VirtualAppRegistry.findById(VirtualAppRegistry.CORE_INTEGRATIONS)!!
+        assertTrue(integrations.defaultHiddenInLauncher)
+        assertTrue(!integrations.defaultAliasOnPhone && !integrations.defaultAliasOnTv)
+        assertTrue(!integrations.hasSystemAlias)
         val updates = VirtualAppRegistry.findById(VirtualAppRegistry.CORE_UPDATES)!!
         assertTrue(updates.defaultHiddenInLauncher)
         assertTrue(!updates.defaultAliasOnPhone && !updates.defaultAliasOnTv)
+        assertTrue(!updates.hasSystemAlias)
         assertTrue(
             VirtualAppRegistry.allApps
-                .filterNot { it.id in setOf(VirtualAppRegistry.CORE_UPDATES, VirtualAppRegistry.CORE_VIRTUAL_ANDROID, VirtualAppRegistry.HERMES_CODING_FLEET, VirtualAppRegistry.HERMES_TEAM_AGORA) }
+                .filterNot { it.id in setOf(VirtualAppRegistry.CORE_INTEGRATIONS, VirtualAppRegistry.CORE_UPDATES, VirtualAppRegistry.CORE_VIRTUAL_ANDROID, VirtualAppRegistry.HERMES_CODING_FLEET, VirtualAppRegistry.HERMES_TEAM_AGORA) }
                 .all { it.defaultAliasOnPhone && !it.defaultHiddenInLauncher },
         )
 
@@ -61,6 +66,8 @@ class VirtualAppRegistryTest {
         assertEquals(all.size, all.map { it.deepLinkUri }.toSet().size)
 
         val expectedDeepLinks = mapOf(
+            "integrations" to "faserf-app://settings?section=plugins_updates&tab=installed",
+            "updates" to "faserf-app://settings?section=plugins_updates&tab=updates",
             "messaging_hub" to "faserf-app://messaging-hub",
             "google_home" to "faserf-app://google-home",
             "virtual_android" to "faserf-app://virtual-android",

@@ -120,7 +120,7 @@ describe("@faserf/ai-core recommendations client", () => {
 
     const fetchImpl = vi.fn<typeof fetch>().mockImplementation(async (input) => {
       const url = String(input);
-      const body = url.includes("/digest/weekly") ? sampleDigest : sampleFeed;
+      const body = url.includes("/StreamHub/Newsletter/Digest") ? sampleDigest : sampleFeed;
       return new Response(JSON.stringify(body), {
         status: 200,
         headers: { "Content-Type": "application/json" },
@@ -156,10 +156,11 @@ describe("@faserf/ai-core recommendations client", () => {
     expect(DEFAULT_EVENING_PRESETS.map((p) => p.id)).toEqual([
       "all",
       "catch_up_new",
-      "quick_anime",
+      "anime",
       "binge_series",
       "movie_night",
       "hidden_gems",
+      "surprise",
     ]);
   });
 });

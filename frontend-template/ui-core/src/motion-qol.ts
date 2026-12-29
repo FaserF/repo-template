@@ -44,11 +44,13 @@ export const EMPTY_BACKSPACE_DEBOUNCE_MS = 240;
 
 export function scaledShakeKeyframesPx(mode: FaserfMotionMode): number[] {
   const scale = motionAmplitudeScale(mode);
+  if (scale === 0) return REJECT_SHAKE_KEYFRAMES_PX.map(() => 0);
   return REJECT_SHAKE_KEYFRAMES_PX.map((v) => Number((v * scale).toFixed(2)));
 }
 
 export function edgeBumpOffset(direction: EdgeBumpDirection, mode: FaserfMotionMode): { x: number; y: number } {
   const mag = EDGE_BUMP_PX * motionAmplitudeScale(mode);
+  if (mag === 0) return { x: 0, y: 0 };
   switch (direction) {
     case "left":
       return { x: -mag, y: 0 };
