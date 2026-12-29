@@ -8,7 +8,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-__version__ = "12.6.0"
+__version__ = "12.6.1"
 
 ZERO_SHA = "0" * 40
 STAMP_FILENAME = "faserf-preflight-tree"
