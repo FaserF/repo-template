@@ -2,10 +2,13 @@
 
 ## 12.6.3 (2026-12-29)
 
+### ✨ New Features
+
+- **android:** Predictive back multi-layer peek, SDK 37.2, and Android 18 compat ([6486ed36](https://github.com/FaserF/repo-template/commit/6486ed36))
+
 ### 🐛 Bug Fixes
 
 - **cast-core,preflight:** Make cast receivers Android-safe and block desktop JDK imports ([f9991582](https://github.com/FaserF/repo-template/commit/f9991582))
-
 ## 12.6.2 (2026-12-29)
 
 ### ✨ New Features
