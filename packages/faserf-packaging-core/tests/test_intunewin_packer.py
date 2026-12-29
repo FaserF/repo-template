@@ -31,7 +31,9 @@ def test_intunewin_round_trip_and_extraction(tmp_path: Path) -> None:
         16 - (result.unencrypted_content_size % 16)
     ) + 48
     graph_enc = result.to_graph_encryption_info()
+    assert graph_enc["@odata.type"] == "#microsoft.graph.fileEncryptionInfo"
     assert set(graph_enc.keys()) == {
+        "@odata.type",
         "encryptionKey",
         "macKey",
         "initializationVector",

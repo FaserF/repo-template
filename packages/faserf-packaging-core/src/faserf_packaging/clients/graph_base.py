@@ -93,18 +93,6 @@ class GraphBaseClient:
         file_path: Path,
         chunk_size: int = DEFAULT_CHUNK_SIZE,
     ) -> None:
-        total_size = file_path.stat().st_size
-        if total_size <= chunk_size:
-            with file_path.open("rb") as fh:
-                resp = self._session.put(
-                    upload_url,
-                    headers={"x-ms-blob-type": "BlockBlob"},
-                    data=fh.read(),
-                    timeout=max(self._timeout, 300),
-                )
-                resp.raise_for_status()
-            return
-
         sep = "&" if "?" in upload_url else "?"
         block_ids: list[str] = []
         with file_path.open("rb") as fh:

@@ -213,6 +213,7 @@ class IntuneWinPackageResult:
     def to_graph_encryption_info(self) -> dict[str, str]:
         """Return camelCase fileEncryptionInfo payload for Microsoft Graph."""
         return {
+            "@odata.type": "#microsoft.graph.fileEncryptionInfo",
             "encryptionKey": self.encryption_key_b64,
             "macKey": self.mac_key_b64,
             "initializationVector": self.iv_b64,
