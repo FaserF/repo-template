@@ -204,17 +204,46 @@ class InnerTubeAudioClient(
         videoIdOrQuery: String,
         artist: String = "",
         title: String = "",
+        targetDurationMs: Long = 0L,
     ): AudioStreamResult? = withContext(Dispatchers.IO) {
         val directId = stripProviderPrefix(videoIdOrQuery).takeIf { ytIdRegex.matches(it) }
         val vid = directId ?: run {
             val q = listOf(artist, title).filter { it.isNotBlank() }.joinToString(" ").ifBlank { stripProviderPrefix(videoIdOrQuery) }
             if (q.isBlank()) return@withContext null
-            searchSongs(q, limit = 5).firstOrNull()?.id?.takeIf { ytIdRegex.matches(it) } ?: return@withContext null
+            val candidates = searchSongs(q, limit = 8)
+            pickBestCandidate(candidates, title, artist, targetDurationMs)?.id
+                ?.takeIf { ytIdRegex.matches(it) } ?: return@withContext null
         }
         val visionVisitor = fetchVisitorData("VISIONOS", "1.02", VISIONOS_UA)
         resolvePlayerStream(vid, clientName = "VISIONOS", clientVersion = "1.02", userAgent = VISIONOS_UA, visitorData = visionVisitor)
             ?: resolvePlayerStream(vid, clientName = "ANDROID_VR", clientVersion = "1.60.19", userAgent = ANDROID_VR_UA, visitorData = fetchVisitorData("ANDROID_VR", "1.60.19", ANDROID_VR_UA))
             ?: resolvePlayerStream(vid, clientName = "IOS", clientVersion = "20.10.4", userAgent = IOS_UA, visitorData = fetchVisitorData("IOS", "20.10.4", IOS_UA))
+    }
+
+    internal fun pickBestCandidate(
+        candidates: List<PlaybackTrack>,
+        targetTitle: String,
+        targetArtist: String,
+        targetDurationMs: Long,
+    ): PlaybackTrack? {
+        if (candidates.isEmpty()) return null
+        if (targetTitle.isBlank()) return candidates.first()
+        val targetSec = targetDurationMs.takeIf { it > 0L }?.let { it / 1000.0 }
+        val scored = candidates.mapNotNull { cand ->
+            val candSec = cand.durationMs.takeIf { it > 0L }?.let { it / 1000.0 }
+            val verdict = FuzzyTitleMatcher.evaluate(
+                targetTitle = targetTitle,
+                targetArtist = targetArtist,
+                targetDurationSec = targetSec,
+                candidateTitle = cand.title,
+                candidateArtist = cand.artist,
+                candidateDurationSec = candSec,
+            )
+            if (verdict.accepted) cand to (verdict.titleScore + verdict.artistScore) else null
+        }
+        return scored.maxByOrNull { it.second }?.first ?: candidates.firstOrNull { cand ->
+            targetSec == null || cand.durationMs <= 0L || kotlin.math.abs(targetSec - cand.durationMs / 1000.0) <= 15.0
+        }
     }
 
     private fun resolvePlayerStream(
@@ -223,6 +252,7 @@ class InnerTubeAudioClient(
         clientVersion: String,
         userAgent: String,
         visitorData: String? = null,
+        allowRetryOn400: Boolean = true,
     ): AudioStreamResult? {
         val payload = JSONObject().apply {
             put("context", JSONObject().put("client", buildClientObject(clientName, clientVersion, visitorData)))
@@ -239,12 +269,30 @@ class InnerTubeAudioClient(
         val req = reqBuilder
             .post(payload.toString().toRequestBody(jsonMedia))
             .build()
-        return runCatching {
+        var needsRetry = false
+        val result = runCatching {
             http.newCall(req).execute().use { resp ->
+                if (resp.code == 400 && allowRetryOn400) {
+                    cachedVisitorData.remove(clientName)
+                    needsRetry = true
+                    return@use null
+                }
                 if (!resp.isSuccessful) return@use null
                 parseBestAudioFormat(videoId, resp.body?.string().orEmpty(), userAgent)
             }
         }.getOrNull()
+        if (result == null && needsRetry) {
+            val freshVisitor = fetchVisitorData(clientName, clientVersion, userAgent)
+            return resolvePlayerStream(
+                videoId = videoId,
+                clientName = clientName,
+                clientVersion = clientVersion,
+                userAgent = userAgent,
+                visitorData = freshVisitor,
+                allowRetryOn400 = false,
+            )
+        }
+        return result
     }
 
     internal fun parseBestAudioFormat(videoId: String, rawJson: String, userAgent: String): AudioStreamResult? {
