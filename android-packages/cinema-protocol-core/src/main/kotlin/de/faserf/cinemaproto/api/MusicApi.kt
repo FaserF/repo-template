@@ -139,28 +139,33 @@ class MusicApi(
     fun buildAudioStreamUrl(
         trackId: String,
         preset: MusicBitratePreset = MusicBitratePreset.ORIGINAL,
-        container: String = "mp3",
+        container: String = "aac",
     ): String {
+        val authKey = transport.apiKeyQueryParam
+        val tok = transport.config.token?.trim().orEmpty()
         if (preset == MusicBitratePreset.ORIGINAL || preset.bitrateBps == null) {
             return transport.buildUrl(
                 "/Audio/$trackId/stream",
-                mapOf(
-                    "Static" to "true",
-                    "api_key" to transport.config.token,
-                ),
+                buildMap {
+                    put("Static", "true")
+                    if (tok.isNotBlank()) put(authKey, tok)
+                },
             )
         }
         return transport.buildUrl(
             "/Audio/$trackId/universal",
-            mapOf(
-                "UserId" to transport.userId,
-                "DeviceId" to transport.config.deviceId,
-                "MaxStreamingBitrate" to preset.bitrateBps.toString(),
-                "AudioBitRate" to preset.bitrateBps.toString(),
-                "Container" to container,
-                "TranscodingContainer" to container,
-                "api_key" to transport.config.token,
-            ),
+            buildMap {
+                val uid = transport.userId.trim()
+                if (uid.isNotBlank() && !uid.equals("me", ignoreCase = true)) put("UserId", uid)
+                put("DeviceId", transport.config.deviceId)
+                put("MaxStreamingBitrate", preset.bitrateBps.toString())
+                put("AudioBitRate", preset.bitrateBps.toString())
+                put("Container", "opus,webm|opus,mp3,aac,m4a|aac,flac,wav")
+                put("TranscodingContainer", container)
+                put("TranscodingProtocol", "http")
+                put("AudioCodec", container)
+                if (tok.isNotBlank()) put(authKey, tok)
+            },
         )
     }
 

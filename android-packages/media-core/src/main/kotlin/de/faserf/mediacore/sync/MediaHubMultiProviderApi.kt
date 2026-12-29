@@ -114,12 +114,14 @@ class MediaHubMultiProviderApi(
         album: String = "",
         durationMs: Long = 0L,
         isrc: String = "",
+        trackUri: String = "",
     ): ResolvedStream? {
         val cleanId = trackId.trim()
-        if (cleanId.isEmpty() && title.isBlank()) return null
+        val cleanUri = trackUri.trim().ifBlank { cleanId }
+        if (cleanId.isEmpty() && cleanUri.isEmpty() && title.isBlank()) return null
         val payload = JSONObject()
             .put("id", cleanId)
-            .put("uri", cleanId)
+            .put("uri", cleanUri)
             .put("provider", provider.apiKey)
             .put("quality_kbps", qualityKbps.coerceIn(64, 1411))
         if (title.isNotBlank()) payload.put("title", title.trim())
@@ -132,22 +134,9 @@ class MediaHubMultiProviderApi(
         if (resolved.ok && resolved.body.isNotBlank()) {
             parseResolvedStream(resolved.body, cleanId, provider, qualityKbps)?.let { return it }
         }
-
-        val base = api.baseUrl()
-        if (base.isBlank() || cleanId.isEmpty()) return null
-        val directUrl = api.audioStreamUrl(cleanId)
-        return ResolvedStream(
-            trackId = cleanId,
-            provider = provider,
-            url = directUrl,
-            headers = api.authHeaders(),
-            quality = "${qualityKbps.coerceIn(64, 1411)}k",
-            bitrateKbps = qualityKbps.coerceIn(64, 1411),
-            isProxied = true,
-            isHls = false,
-            mimeType = "audio/mpeg",
-            proxyFallbackUrl = directUrl,
-        )
+        // Return null when server cannot resolve so client waterfall advances cleanly to INNERTUBE_DIRECT
+        // instead of feeding a guaranteed HTTP 404 `/api/v1/audio/stream` URL to ExoPlayer.
+        return null
     }
 
     suspend fun fetchLyrics(

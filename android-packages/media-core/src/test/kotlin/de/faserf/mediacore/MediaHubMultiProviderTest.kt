@@ -183,14 +183,7 @@ class MediaHubMultiProviderTest {
 
         failResolve = true
         val fallback = multi.resolveStreamUrl("sp:77", provider = MusicSourceProvider.SPOTIFY, qualityKbps = 320)
-        assertNotNull(fallback)
-        assertEquals(
-            "$baseUrl/api/v1/audio/stream?track_id=sp%3A77",
-            fallback!!.url,
-        )
-        assertEquals("Bearer hub-token", fallback.headers["Authorization"])
-        assertEquals(fallback.url, fallback.proxyFallbackUrl)
-        assertTrue(fallback.isProxied)
+        assertNull(fallback)
     }
 
     @Test

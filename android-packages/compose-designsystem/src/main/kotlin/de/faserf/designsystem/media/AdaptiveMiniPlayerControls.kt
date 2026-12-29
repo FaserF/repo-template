@@ -74,17 +74,25 @@ internal fun MiniPlayerTopContextRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (showTargetChip) {
+            val deviceLabel = envelope.targetDeviceName.ifBlank {
+                when (envelope.targetDeviceKind) {
+                    TargetDeviceKind.TV -> "TV"
+                    TargetDeviceKind.DESKTOP -> "PC"
+                    TargetDeviceKind.LOCAL -> "Phone"
+                }
+            }
+            val cleanAppLabel = envelope.appLabel.trim()
+            val showApp = cleanAppLabel.isNotBlank() &&
+                !cleanAppLabel.equals(deviceLabel, ignoreCase = true) &&
+                !cleanAppLabel.equals("Device", ignoreCase = true)
             val chipLabel = buildString {
-                append(envelope.targetDeviceName.ifBlank {
-                    when (envelope.targetDeviceKind) {
-                        TargetDeviceKind.TV -> "TV"
-                        TargetDeviceKind.DESKTOP -> "PC"
-                        TargetDeviceKind.LOCAL -> "Phone"
-                    }
-                })
-                if (envelope.appLabel.isNotBlank()) {
+                append(deviceLabel)
+                if (showApp) {
                     append(" · ")
-                    append(envelope.appLabel)
+                    append(cleanAppLabel)
+                }
+                if (envelope.targetDeviceKind != TargetDeviceKind.LOCAL && !envelope.isPlaying) {
+                    append(" · Paused")
                 }
             }
             Surface(

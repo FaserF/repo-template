@@ -38,16 +38,19 @@ class TmdbWatchProviderClient(
         if (services.isEmpty()) return@withContext Result.success(emptyList())
         val region = config.normalizedRegion()
         val proxyBase = config.effectiveProxyBaseUrl()
+        var proxyError: Throwable? = null
 
         if (config.useSeerrProxy && proxyBase.isNotEmpty()) {
-            val proxyResult = fetchFromSeerrDiscover(proxyBase, config, services, region, contentType, page)
+            val isHubProxy = config.seerrUrl.isBlank() && config.mediaHubUrl.isNotBlank()
+            val proxyResult = fetchFromSeerrDiscover(proxyBase, config, services, region, contentType, page, isHubProxy)
             if (proxyResult.isSuccess) return@withContext proxyResult
-            onLog("W", "Seerr proxy discover failed, attempting TMDB fallback", proxyResult.exceptionOrNull())
+            proxyError = proxyResult.exceptionOrNull()
+            onLog("W", "Seerr proxy discover failed, attempting TMDB fallback", proxyError)
         }
 
         if (config.tmdbApiToken.isBlank()) {
             return@withContext Result.failure(
-                IllegalStateException("Neither Seerr proxy nor TMDB API token is configured"),
+                proxyError ?: IllegalStateException("Neither Seerr proxy nor TMDB API token is configured"),
             )
         }
         fetchFromTmdbDiscover(config.tmdbApiToken, services, region, contentType, page)
@@ -64,16 +67,19 @@ class TmdbWatchProviderClient(
         if (services.isEmpty()) return@withContext Result.success(emptyList())
         val region = config.normalizedRegion()
         val proxyBase = config.effectiveProxyBaseUrl()
+        var proxyError: Throwable? = null
 
         if (config.useSeerrProxy && proxyBase.isNotEmpty()) {
-            val proxyResult = fetchFromSeerrSearch(proxyBase, config, services, region, cleanQuery, page)
+            val isHubProxy = config.seerrUrl.isBlank() && config.mediaHubUrl.isNotBlank()
+            val proxyResult = fetchFromSeerrSearch(proxyBase, config, services, region, cleanQuery, page, isHubProxy)
             if (proxyResult.isSuccess) return@withContext proxyResult
-            onLog("W", "Seerr proxy search failed, attempting TMDB fallback", proxyResult.exceptionOrNull())
+            proxyError = proxyResult.exceptionOrNull()
+            onLog("W", "Seerr proxy search failed, attempting TMDB fallback", proxyError)
         }
 
         if (config.tmdbApiToken.isBlank()) {
             return@withContext Result.failure(
-                IllegalStateException("Neither Seerr proxy nor TMDB API token is configured"),
+                proxyError ?: IllegalStateException("Neither Seerr proxy nor TMDB API token is configured"),
             )
         }
         fetchFromTmdbSearch(config.tmdbApiToken, services, region, cleanQuery, page)
@@ -86,18 +92,32 @@ class TmdbWatchProviderClient(
         region: String,
         contentType: StreamingContentType,
         page: Int,
+        isMediaHubProxy: Boolean,
     ): Result<List<StreamingTitle>> {
         val segment = if (contentType == StreamingContentType.SERIES) "tv" else "movies"
-        val base = "$proxyBase/api/v1/discover/$segment".toHttpUrlOrNull()
-            ?: return Result.failure(IllegalArgumentException("Invalid Seerr base URL"))
         val providerIds = services.flatMap { it.tmdbProviderIds }.sorted().joinToString("|")
-        val url = base.newBuilder()
-            .addQueryParameter("page", page.coerceAtLeast(1).toString())
-            .addQueryParameter("watchRegion", region)
-            .addQueryParameter("watchProviders", providerIds)
-            .build()
-        val headers = buildProxyHeaders(config)
-        return executeJsonRequest(url.toString(), headers).map { json ->
+        val url = if (isMediaHubProxy) {
+            val base = "$proxyBase/api/v1/ecosystem/seerr/discover".toHttpUrlOrNull()
+                ?: return Result.failure(IllegalArgumentException("Invalid Media Hub base URL"))
+            base.newBuilder()
+                .addQueryParameter("kind", segment)
+                .addQueryParameter("page", page.coerceAtLeast(1).toString())
+                .addQueryParameter("watch_region", region)
+                .addQueryParameter("watch_providers", providerIds)
+                .build()
+        } else {
+            val base = "$proxyBase/api/v1/discover/$segment".toHttpUrlOrNull()
+                ?: return Result.failure(IllegalArgumentException("Invalid Seerr base URL"))
+            base.newBuilder()
+                .addQueryParameter("page", page.coerceAtLeast(1).toString())
+                .addQueryParameter("watchRegion", region)
+                .addQueryParameter("watchProviders", providerIds)
+                .build()
+        }
+        return executeJsonRequest(url.toString(), buildProxyHeaders(config, isMediaHubProxy)).map { json ->
+            if (isMediaHubProxy && json.has("configured") && !json.optBoolean("configured", true)) {
+                throw IllegalStateException("Media Hub Seerr integration is not configured")
+            }
             val parsed = parseResultsArray(
                 results = json.optJSONArray("results"),
                 services = services,
@@ -116,14 +136,27 @@ class TmdbWatchProviderClient(
         region: String,
         query: String,
         page: Int,
+        isMediaHubProxy: Boolean,
     ): Result<List<StreamingTitle>> {
-        val base = "$proxyBase/api/v1/search".toHttpUrlOrNull()
-            ?: return Result.failure(IllegalArgumentException("Invalid Seerr base URL"))
-        val url = base.newBuilder()
-            .addQueryParameter("query", query)
-            .addQueryParameter("page", page.coerceAtLeast(1).toString())
-            .build()
-        return executeJsonRequest(url.toString(), buildProxyHeaders(config)).map { json ->
+        val url = if (isMediaHubProxy) {
+            val base = "$proxyBase/api/v1/ecosystem/seerr/search".toHttpUrlOrNull()
+                ?: return Result.failure(IllegalArgumentException("Invalid Media Hub base URL"))
+            base.newBuilder()
+                .addQueryParameter("q", query)
+                .addQueryParameter("page", page.coerceAtLeast(1).toString())
+                .build()
+        } else {
+            val base = "$proxyBase/api/v1/search".toHttpUrlOrNull()
+                ?: return Result.failure(IllegalArgumentException("Invalid Seerr base URL"))
+            base.newBuilder()
+                .addQueryParameter("query", query)
+                .addQueryParameter("page", page.coerceAtLeast(1).toString())
+                .build()
+        }
+        return executeJsonRequest(url.toString(), buildProxyHeaders(config, isMediaHubProxy)).map { json ->
+            if (isMediaHubProxy && json.has("configured") && !json.optBoolean("configured", true)) {
+                throw IllegalStateException("Media Hub Seerr integration is not configured")
+            }
             val parsed = parseResultsArray(
                 results = json.optJSONArray("results"),
                 services = services,
@@ -326,8 +359,14 @@ class TmdbWatchProviderClient(
                 ?: fallbackType
             val matchedServices = extractMatchedServices(item, region, services)
             val primaryService = matchedServices.firstOrNull() ?: defaultService
-            val posterPath = item.optString("posterPath").ifBlank { item.optString("poster_path") }.trim()
-            val backdropPath = item.optString("backdropPath").ifBlank { item.optString("backdrop_path") }.trim()
+            val posterPath = item.optString("posterPath")
+                .ifBlank { item.optString("poster_path") }
+                .ifBlank { item.optString("poster_url") }
+                .trim()
+            val backdropPath = item.optString("backdropPath")
+                .ifBlank { item.optString("backdrop_path") }
+                .ifBlank { item.optString("backdrop_url") }
+                .trim()
             val dateRaw = item.optString("releaseDate")
                 .ifBlank { item.optString("release_date") }
                 .ifBlank { item.optString("firstAirDate") }
@@ -399,9 +438,12 @@ class TmdbWatchProviderClient(
         return found.toList()
     }
 
-    private fun buildProxyHeaders(config: StreamingConfig): Map<String, String> = buildMap {
-        if (config.seerrApiKey.isNotBlank()) put("X-Api-Key", config.seerrApiKey.trim())
-        if (config.mediaHubToken.isNotBlank()) put("Authorization", "Bearer ${config.mediaHubToken.trim()}")
+    private fun buildProxyHeaders(config: StreamingConfig, isMediaHubProxy: Boolean): Map<String, String> = buildMap {
+        if (isMediaHubProxy) {
+            if (config.mediaHubToken.isNotBlank()) put("Authorization", "Bearer ${config.mediaHubToken.trim()}")
+        } else {
+            if (config.seerrApiKey.isNotBlank()) put("X-Api-Key", config.seerrApiKey.trim())
+        }
     }
 
     private fun resolveImageUrl(path: String): String? {
