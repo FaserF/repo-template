@@ -31,6 +31,7 @@
 
 ### 🐛 Bug Fixes
 
+- **addon-sdk:** Guard fastapi WebSocket type import in ws_bus.py under TYPE_CHECKING ([a162c67f](https://github.com/FaserF/repo-template/commit/a162c67f))
 - **update-core:** Pass installed_version as keyword arg to UpdateChecker.check ([4a70a6dd](https://github.com/FaserF/repo-template/commit/4a70a6dd))
 - **gates:** Sync faserf-agy-suite gate mirrors after merging origin/main ([5022aa0d](https://github.com/FaserF/repo-template/commit/5022aa0d))
 - **build-runners:** Mount sibling repo-template for android composite builds ([976c57bc](https://github.com/FaserF/repo-template/commit/976c57bc))
@@ -74,6 +75,7 @@
 
 ### 🔧 Maintenance
 
+- **version:** Sync tokens, manifests, and 23 gate mirrors to 12.6.0 ([c8a70d2e](https://github.com/FaserF/repo-template/commit/c8a70d2e))
 - **version:** Downgrade manual bump before automated release ([5d529274](https://github.com/FaserF/repo-template/commit/5d529274))
 - **media-ui:** Remove redundant else and unnecessary safe calls in compose-designsystem ([6fec5e10](https://github.com/FaserF/repo-template/commit/6fec5e10))
 - **suite:** Sync gate scripts with scripts/ SSoT ([df1077eb](https://github.com/FaserF/repo-template/commit/df1077eb))
