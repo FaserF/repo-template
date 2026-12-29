@@ -51,6 +51,8 @@ jobs:
               with open(path, "r", encoding="utf-8") as f:
                   content = f.read()
               for match in re.finditer(r'href=["\']([^"\']+\.md)["\']', content):
+                  if match.group(1).startswith(("http://", "https://")):
+                      continue
                   errors.append(f'{path}: HTML link "{match.group(1)}" points to .md file instead of .html')
           if errors:
               print("Found invalid HTML href links pointing to .md files in docs/:")

@@ -61,3 +61,46 @@ def test_fast_preflight_catches_over_500_lines(tmp_path: Path) -> None:
     ok, issues = release_fast_preflight.run_fast_preflight(tmp_path)
     assert not ok
     assert any("big.ts" in msg and "500" in msg for msg in issues)
+
+
+def test_fast_preflight_valid_composite_action(tmp_path: Path) -> None:
+    act = tmp_path / ".github" / "actions" / "good"
+    act.mkdir(parents=True)
+    (act / "action.yml").write_text(
+        "name: Good\n"
+        "inputs:\n"
+        "  path:\n"
+        "    default: ''\n"
+        "runs:\n"
+        "  using: composite\n"
+        "  steps:\n"
+        "    - name: Hello\n"
+        "      shell: bash\n"
+        "      run: echo ok\n",
+        encoding="utf-8",
+    )
+    _init_git(tmp_path)
+    ok, issues = release_fast_preflight.run_fast_preflight(tmp_path)
+    assert ok, issues
+
+
+def test_fast_preflight_catches_bad_composite_action(tmp_path: Path) -> None:
+    act = tmp_path / ".github" / "actions" / "bad"
+    act.mkdir(parents=True)
+    (act / "action.yml").write_text(
+        "name: Bad\n"
+        "inputs:\n"
+        "  sdk_cache_paths:\n"
+        "    default: '${{ env.ANDROID_SDK_ROOT }}/platforms'\n"
+        "runs:\n"
+        "  using: composite\n"
+        "  steps:\n"
+        "    - name: MissingShell\n"
+        "      run: echo oops\n",
+        encoding="utf-8",
+    )
+    _init_git(tmp_path)
+    ok, issues = release_fast_preflight.run_fast_preflight(tmp_path)
+    assert not ok
+    assert any("disallowed context expression" in msg for msg in issues)
+    assert any("without explicit 'shell'" in msg for msg in issues)

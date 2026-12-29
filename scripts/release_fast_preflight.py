@@ -119,6 +119,57 @@ def _check_release_permissions(repo_root: Path) -> list[str]:
     return []
 
 
+_DISALLOWED_ACTION_DEFAULT_CTX_RE = re.compile(
+    r"\$\{\{[^}]*\b(?:env|secrets|needs|steps|job|strategy|matrix)\.",
+)
+
+
+def _check_composite_actions(repo_root: Path) -> list[str]:
+    actions_dir = repo_root / ".github" / "actions"
+    if not actions_dir.is_dir():
+        return []
+    action_files = sorted(
+        p for p in (*actions_dir.glob("*/action.yml"), *actions_dir.glob("*/action.yaml"))
+        if p.is_file()
+    )
+    if not action_files:
+        return []
+    try:
+        import yaml  # type: ignore[import-untyped]
+    except ImportError:
+        return []
+    issues: list[str] = []
+    for af in action_files:
+        rel = af.relative_to(repo_root).as_posix()
+        try:
+            data = yaml.safe_load(af.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError) as exc:
+            issues.append(f"{rel}: invalid YAML ({exc})")
+            continue
+        if not isinstance(data, dict):
+            issues.append(f"{rel}: action manifest must be a YAML mapping")
+            continue
+        inputs = data.get("inputs") or {}
+        if isinstance(inputs, dict):
+            for name, spec in inputs.items():
+                if not isinstance(spec, dict):
+                    continue
+                default_val = spec.get("default")
+                if isinstance(default_val, str) and _DISALLOWED_ACTION_DEFAULT_CTX_RE.search(default_val):
+                    issues.append(
+                        f"{rel}: inputs.{name}.default uses disallowed context expression ({default_val.strip()})"
+                    )
+        runs = data.get("runs") or {}
+        if isinstance(runs, dict) and runs.get("using") == "composite":
+            for idx, step in enumerate(runs.get("steps") or [], start=1):
+                if isinstance(step, dict) and "run" in step and not step.get("shell"):
+                    step_name = step.get("name") or f"step #{idx}"
+                    issues.append(
+                        f"{rel}: composite step '{step_name}' uses 'run' without explicit 'shell'"
+                    )
+    return issues
+
+
 def run_fast_preflight(repo_root: Path, *, max_lines: int = MAX_FILE_LINES) -> tuple[bool, list[str]]:
     """Run all fast deterministic release invariants and return (ok, issues)."""
     issues: list[str] = []
@@ -132,6 +183,7 @@ def run_fast_preflight(repo_root: Path, *, max_lines: int = MAX_FILE_LINES) -> t
             issues.append(f"{v.path}: {v.lines} lines exceeds {v.limit}-line limit")
     issues.extend(_check_ha_domain_alignment(repo_root))
     issues.extend(_check_release_permissions(repo_root))
+    issues.extend(_check_composite_actions(repo_root))
     return (len(issues) == 0), issues
 
 
