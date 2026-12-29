@@ -1,5 +1,5 @@
 /**
- * Canonical Recommendation v2.0 DTOs and fetch helpers aligned with
+ * Canonical Recommendation v2.1 DTOs and fetch helpers aligned with
  * `shared/recommendation-spec/recommendation-spec.json`.
  */
 
@@ -15,32 +15,65 @@ export interface EveningPreset {
   maxEpisodeRuntimeMin: number | null;
   minEpisodeCount: number | null;
   minBayesianRating: number | null;
+  aliases?: readonly string[];
 }
 
 export const DEFAULT_EVENING_PRESETS: readonly EveningPreset[] = [
-  { id: "all", label: "All Picks", mediaTypes: ["movie", "series"], animeOnly: false, maxEpisodeRuntimeMin: null, minEpisodeCount: null, minBayesianRating: null },
-  { id: "catch_up_new", label: "New Episodes (30d)", mediaTypes: ["series"], animeOnly: false, maxEpisodeRuntimeMin: null, minEpisodeCount: null, minBayesianRating: null },
-  { id: "quick_anime", label: "20m Anime", mediaTypes: ["series"], animeOnly: true, maxEpisodeRuntimeMin: 30, minEpisodeCount: null, minBayesianRating: null },
-  { id: "binge_series", label: "Binge Series", mediaTypes: ["series"], animeOnly: false, maxEpisodeRuntimeMin: null, minEpisodeCount: 8, minBayesianRating: null },
-  { id: "movie_night", label: "Movie Night", mediaTypes: ["movie"], animeOnly: false, maxEpisodeRuntimeMin: null, minEpisodeCount: null, minBayesianRating: 7.0 },
-  { id: "hidden_gems", label: "Hidden Gems", mediaTypes: ["movie", "series"], animeOnly: false, maxEpisodeRuntimeMin: null, minEpisodeCount: null, minBayesianRating: 7.2 },
+  { id: "all", label: "All Picks", mediaTypes: ["movie", "series"], animeOnly: false, maxEpisodeRuntimeMin: null, minEpisodeCount: null, minBayesianRating: null, aliases: [] },
+  { id: "catch_up_new", label: "New Episodes", mediaTypes: ["series"], animeOnly: false, maxEpisodeRuntimeMin: null, minEpisodeCount: null, minBayesianRating: null, aliases: [] },
+  { id: "anime", label: "Anime", mediaTypes: ["movie", "series"], animeOnly: true, maxEpisodeRuntimeMin: null, minEpisodeCount: null, minBayesianRating: null, aliases: ["quick_anime"] },
+  { id: "binge_series", label: "Binge Series", mediaTypes: ["series"], animeOnly: false, maxEpisodeRuntimeMin: null, minEpisodeCount: 8, minBayesianRating: null, aliases: [] },
+  { id: "movie_night", label: "Movie Night", mediaTypes: ["movie"], animeOnly: false, maxEpisodeRuntimeMin: null, minEpisodeCount: null, minBayesianRating: 7.0, aliases: [] },
+  { id: "hidden_gems", label: "Hidden Gems", mediaTypes: ["movie", "series"], animeOnly: false, maxEpisodeRuntimeMin: null, minEpisodeCount: null, minBayesianRating: 7.2, aliases: [] },
+  { id: "surprise", label: "Surprise", mediaTypes: ["movie", "series"], animeOnly: false, maxEpisodeRuntimeMin: null, minEpisodeCount: null, minBayesianRating: null, aliases: [] },
 ];
+
+export type EveningPresetId =
+  | "all"
+  | "catch_up_new"
+  | "anime"
+  | "binge_series"
+  | "movie_night"
+  | "hidden_gems"
+  | "surprise";
+
+export function normalizeEveningPresetId(presetId?: string | null): EveningPresetId {
+  const key = (presetId ?? "all").trim().toLowerCase();
+  if (key === "quick_anime") return "anime";
+  if (
+    key === "all" ||
+    key === "catch_up_new" ||
+    key === "anime" ||
+    key === "binge_series" ||
+    key === "movie_night" ||
+    key === "hidden_gems" ||
+    key === "surprise"
+  ) {
+    return key;
+  }
+  return "all";
+}
 
 export interface EveningRecommendationItem {
   id: string;
   title: string;
   mediaType: MediaType;
   score: number;
+  matchPercent?: number | null;
   bayesianRating?: number;
   year?: number | null;
   genres: string[];
   isAnime: boolean;
   isLocalLibrary?: boolean;
   episodeCount?: number | null;
-  episodeRuntimeMin?: number | null;
+  episodeRuntimeMinutes?: number | null;
   posterUrl?: string | null;
   reason?: string;
   tmdbId?: number | null;
+  streamingProviders?: string[];
+  latestSeason?: number | null;
+  latestEpisode?: number | null;
+  latestAddedUtc?: string | null;
 }
 
 export interface CatchUpEpisodeItem {
@@ -117,9 +150,9 @@ async function fetchJson<T>(url: string, options: RecommendationFetchOptions): P
 }
 
 export async function fetchEveningFeed(options: RecommendationFetchOptions): Promise<EveningFeedResponse> {
-  const url = buildUrl(options.baseUrl, "/api/recommendations/evening", {
-    preset: options.presetId ?? "all",
-    limit: options.limit,
+  const url = buildUrl(options.baseUrl, "/StreamHub/Recommendations/EveningFeed", {
+    preset: normalizeEveningPresetId(options.presetId),
+    count: options.limit,
   });
   const loader = () => fetchJson<EveningFeedResponse>(url, options);
   if (options.cache) {
@@ -133,8 +166,8 @@ export async function fetchEveningFeed(options: RecommendationFetchOptions): Pro
 }
 
 export async function fetchWeeklyDigest(options: RecommendationFetchOptions): Promise<WeeklyDigestResponse> {
-  const url = buildUrl(options.baseUrl, "/api/recommendations/digest/weekly", {
-    limit: options.limit,
+  const url = buildUrl(options.baseUrl, "/StreamHub/Newsletter/Digest", {
+    count: options.limit,
   });
   const loader = () => fetchJson<WeeklyDigestResponse>(url, options);
   if (options.cache) {

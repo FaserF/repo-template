@@ -14,6 +14,10 @@ object ContinuingSeriesDetector {
     const val RECENT_WINDOW_DAYS: Int = 30
     const val EXTENDED_FAVORITE_WINDOW_DAYS: Int = 60
     const val EXTENDED_COMPLETION_THRESHOLD: Double = 0.9
+    const val BULK_IMPORT_MAX_NEW_EPISODES: Int = 25
+    const val BULK_IMPORT_UNWATCHED_BURST_MIN: Int = 10
+    const val BULK_IMPORT_FULL_CATALOG_RATIO: Double = 0.8
+    const val BULK_IMPORT_FULL_CATALOG_MIN: Int = 12
 
     fun evaluate(
         input: ContinuingSeriesInput,
@@ -31,14 +35,29 @@ object ContinuingSeriesDetector {
         }
 
         val regularCandidates = input.newRegularEpisodes.filter { ep ->
-            !IGNORE_SPECIALS_SEASON_ZERO || ep.season > 0
+            (!IGNORE_SPECIALS_SEASON_ZERO || ep.season > 0) && ep.episode > 0
         }
-        val priorTotal = (input.totalRegularEpisodes - regularCandidates.size)
-            .coerceAtLeast(input.playedRegularEpisodes)
+        val existedBefore = (input.totalRegularEpisodes - regularCandidates.size).coerceAtLeast(0)
+        val priorTotal = existedBefore.coerceAtLeast(input.playedRegularEpisodes)
         val priorCompletion = if (priorTotal > 0) {
             (input.playedRegularEpisodes.toDouble() / priorTotal).coerceIn(0.0, 1.0)
         } else {
             0.0
+        }
+
+        val isBulkImport = regularCandidates.size > BULK_IMPORT_MAX_NEW_EPISODES ||
+            (regularCandidates.size >= BULK_IMPORT_UNWATCHED_BURST_MIN && existedBefore == 0) ||
+            (input.totalRegularEpisodes >= BULK_IMPORT_FULL_CATALOG_MIN &&
+                regularCandidates.size >= input.totalRegularEpisodes * BULK_IMPORT_FULL_CATALOG_RATIO)
+        if (isBulkImport) {
+            return ContinuingSeriesMatch(
+                title = input.title,
+                eligible = false,
+                newEpisodeCount = 0,
+                windowDays = RECENT_WINDOW_DAYS,
+                priorCompletionRatio = priorCompletion,
+                reason = "bulk_import_guard",
+            )
         }
 
         val useExtendedWindow = input.isFavorite ||

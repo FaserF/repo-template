@@ -58,6 +58,8 @@ data class RecommendationProfileConfig(
     val excludedTags: List<String> = emptyList(),
     val excludedGenres: List<String> = DEFAULT_NOISE_GENRES,
     val excludedLanguages: List<String> = emptyList(),
+    val subscribedStreamingProviders: List<String> = emptyList(),
+    val excludeSubscribedProviders: Boolean = false,
     val manualScrollPauseSec: Int = 20,
     val sourceMode: RecommendationSourceMode = RecommendationSourceMode.HYBRID,
 )
@@ -114,6 +116,10 @@ data class UserTasteSummary(
     val liveMedianEpisodes: Double? = null,
     val hasLengthCurve: Boolean = false,
     val libraryWeights: Map<String, LibraryWeightResult> = emptyMap(),
+    val explicitRatings: Map<String, Double> = emptyMap(),
+    val preferredLanguages: Map<String, Double> = emptyMap(),
+    val languageTaggedWatchCount: Int = 0,
+    val favoritePeople: Set<String> = emptySet(),
 )
 
 /**
@@ -144,6 +150,12 @@ data class RecommendationCandidate(
     val episodeRuntimeMin: Int? = null,
     val newRegularEpisodeCount: Int = 0,
     val hasNewEpisodesWithin30d: Boolean = false,
+    val matchPercent: Int? = null,
+    val streamingProviders: List<String> = emptyList(),
+    val people: List<String> = emptyList(),
+    val latestSeason: Int? = null,
+    val latestEpisode: Int? = null,
+    val latestAddedUtc: String? = null,
 )
 
 /**
@@ -159,6 +171,7 @@ data class RankedRecommendation(
     val eraAffinityBonus: Double = 0.0,
     val lengthAffinityBonus: Double = 0.0,
     val libraryBoost: Double = 0.0,
+    val matchPercent: Int? = null,
 )
 
 /**
@@ -234,6 +247,7 @@ data class EveningPreset(
     val maxEpisodeRuntimeMin: Int? = null,
     val minEpisodeCount: Int? = null,
     val minBayesianRating: Double? = null,
+    val aliases: Set<String> = emptySet(),
 )
 
 /**

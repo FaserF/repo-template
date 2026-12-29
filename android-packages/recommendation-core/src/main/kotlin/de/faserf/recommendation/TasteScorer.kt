@@ -34,6 +34,20 @@ object TasteScorer {
     const val EPISODE_MIN_PENALTY = -3.0
     const val EPISODE_LOG_SPREAD = 2.5
 
+    const val EXPLICIT_POSITIVE_THRESHOLD = 8.0
+    const val EXPLICIT_NEGATIVE_THRESHOLD = 5.5
+    const val EXPLICIT_POSITIVE_BOOST = 4.5
+    const val EXPLICIT_NEGATIVE_PENALTY = -6.0
+    const val LANGUAGE_UNMATCHED_PENALTY = -4.5
+    const val SUBSCRIBED_PROVIDER_DEMOTE_PENALTY = -3.5
+
+    fun computeMatchPercent(score: Double, minScore: Double, maxScore: Double): Int {
+        if (score.isNaN() || score.isInfinite()) return 55
+        if (maxScore <= minScore) return score.toInt().coerceIn(55, 99)
+        val ratio = ((score - minScore) / (maxScore - minScore)).coerceIn(0.0, 1.0)
+        return kotlin.math.round(55.0 + (ratio * 44.0)).toInt()
+    }
+
     private val LN_2 = ln(2.0)
     private const val MIN_FRANCHISE_KEY_LEN = 5
 
@@ -194,13 +208,55 @@ object TasteScorer {
         val libraryBoost = computeCandidateLibraryBoost(candidate, taste)
         val dropPenalty = if (config.earlyDropPenalty) computeEarlyDropPenalty(candidate, taste) else 0.0
 
+        var explicitAdj = 0.0
+        if (taste.explicitRatings.isNotEmpty()) {
+            val tmdbKey = candidate.tmdbId?.takeIf { it > 0 }?.let { "tmdb:${candidate.mediaType}:$it" }
+            val titleKey = RecommendationGenreHelpers.normalizeTitleKey(candidate.title)
+            val franchiseKey = RecommendationGenreHelpers.normalizeFranchiseKey(candidate.title)
+            val explicit = (if (tmdbKey != null) taste.explicitRatings[tmdbKey] else null)
+                ?: taste.explicitRatings[titleKey]
+                ?: (if (franchiseKey.length >= MIN_FRANCHISE_KEY_LEN) taste.explicitRatings[franchiseKey] else null)
+            if (explicit != null) {
+                explicitAdj = when {
+                    explicit >= EXPLICIT_POSITIVE_THRESHOLD -> EXPLICIT_POSITIVE_BOOST
+                    explicit <= EXPLICIT_NEGATIVE_THRESHOLD -> EXPLICIT_NEGATIVE_PENALTY
+                    else -> 0.0
+                }
+            }
+        }
+
+        val langAdj = if (
+            taste.preferredLanguages.isNotEmpty() &&
+            taste.languageTaggedWatchCount >= 5 &&
+            !candidate.originalLanguage.isNullOrBlank()
+        ) {
+            val lang = candidate.originalLanguage.trim().lowercase()
+            if (lang.length >= 2 && lang !in taste.preferredLanguages) LANGUAGE_UNMATCHED_PENALTY else 0.0
+        } else {
+            0.0
+        }
+
+        val providerAdj = if (
+            !config.excludeSubscribedProviders &&
+            config.subscribedStreamingProviders.isNotEmpty() &&
+            candidate.streamingProviders.isNotEmpty()
+        ) {
+            val subSet = config.subscribedStreamingProviders.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
+            if (candidate.streamingProviders.any { it.trim().lowercase() in subSet }) SUBSCRIBED_PROVIDER_DEMOTE_PENALTY else 0.0
+        } else {
+            0.0
+        }
+
         val totalScore = (bayesian * RATING_MULTIPLIER) +
             (genreAffinity * GENRE_AFFINITY_WEIGHT) +
             completeness +
             animeBonus +
             episodeBonus +
             yearBonus +
-            libraryBoost -
+            libraryBoost +
+            explicitAdj +
+            langAdj +
+            providerAdj -
             dropPenalty
 
         return RankedRecommendation(
@@ -220,8 +276,16 @@ object TasteScorer {
         candidates: List<RecommendationCandidate>,
         taste: UserTasteSummary,
         config: RecommendationProfileConfig = RecommendationProfileConfig(),
-    ): List<RankedRecommendation> =
-        candidates.map { score(it, taste, config) }.sortedByDescending { it.score }
+    ): List<RankedRecommendation> {
+        val sorted = candidates.map { score(it, taste, config) }.sortedByDescending { it.score }
+        if (sorted.isEmpty()) return sorted
+        val minScore = sorted.minOf { it.score }
+        val maxScore = sorted.maxOf { it.score }
+        return sorted.map { r ->
+            val pct = r.candidate.matchPercent ?: computeMatchPercent(r.score, minScore, maxScore)
+            r.copy(matchPercent = pct)
+        }
+    }
 
     private fun computeCandidateLibraryBoost(
         candidate: RecommendationCandidate,

@@ -8,15 +8,17 @@ public enum LibraryWeightMode
     Excluded,
 }
 
-/// <summary>Canonical 0-token evening quick-picker preset identifiers.</summary>
+/// <summary>Canonical 0-token evening quick-picker preset identifiers (Spec v2.1).</summary>
 public enum EveningPresetId
 {
     All,
     CatchUpNew,
-    QuickAnime,
+    Anime,
+    QuickAnime = Anime,
     BingeSeries,
     MovieNight,
     HiddenGems,
+    Surprise,
 }
 
 /// <summary>Configuration matching <c>defaults</c> in shared/recommendation-spec/recommendation-spec.json.</summary>
@@ -47,6 +49,10 @@ public sealed record RecommendationProfileConfig
     public IReadOnlyList<string> ExcludedTags { get; init; } = [];
 
     public IReadOnlyList<string> ExcludedLanguages { get; init; } = [];
+
+    public IReadOnlyList<string> SubscribedStreamingProviders { get; init; } = [];
+
+    public bool ExcludeSubscribedProviders { get; init; }
 
     public int ManualScrollPauseSec { get; init; } = 20;
 
@@ -94,6 +100,8 @@ public sealed record WatchHistoryEntry
     public string? LibraryName { get; init; }
 
     public string? LibraryCollectionType { get; init; }
+
+    public string? OriginalLanguage { get; init; }
 }
 
 /// <summary>Aggregated taste profile produced by <see cref="WatchDepthAnalyzer"/>.</summary>
@@ -138,6 +146,16 @@ public sealed record UserTasteSummary
     public IReadOnlyDictionary<string, double> LibraryShares { get; init; } = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
 
     public IReadOnlyDictionary<string, LibraryWeightMode> LibraryModes { get; init; } = new Dictionary<string, LibraryWeightMode>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Explicit user ratings normalized to 0-10 scale (0-10 plugin ratings take precedence over 1-5 stars).</summary>
+    public IReadOnlyDictionary<string, double> ExplicitRatings { get; init; } = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Preferred language shares inferred from watched items (e.g., de/en/ja).</summary>
+    public IReadOnlyDictionary<string, double> PreferredLanguages { get; init; } = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+
+    public int LanguageTaggedWatchCount { get; init; }
+
+    public IReadOnlySet<string> FavoritePeople { get; init; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>Candidate movie or series evaluated by <see cref="TasteScorer"/>.</summary>
@@ -179,6 +197,16 @@ public sealed record RecommendationCandidate
     public bool IsContinuingNewEpisodes { get; init; }
 
     public int NewEpisodeCount { get; init; }
+
+    public int? LatestSeason { get; init; }
+
+    public int? LatestEpisode { get; init; }
+
+    public DateTimeOffset? LatestAddedUtc { get; init; }
+
+    public IReadOnlyList<string> StreamingProviders { get; init; } = [];
+
+    public IReadOnlyList<string> People { get; init; } = [];
 }
 
 /// <summary>Scored and ranked recommendation output.</summary>
@@ -187,7 +215,8 @@ public sealed record RankedRecommendation(
     double Score,
     double BayesianRating,
     IReadOnlyList<string> NormalizedGenres,
-    string FranchiseKey);
+    string FranchiseKey,
+    int? MatchPercent = null);
 
 /// <summary>Episode metadata used for continuing-series detection.</summary>
 public sealed record EpisodeReleaseEntry(
@@ -246,7 +275,7 @@ public sealed record LibraryWeightResult(
     double EffectiveShare,
     string? LibraryId = null);
 
-/// <summary>Definition of a canonical 0-token evening quick-picker preset.</summary>
+/// <summary>Definition of a canonical 0-token evening quick-picker preset (Spec v2.1).</summary>
 public sealed record EveningPreset(
     EveningPresetId Id,
     string Key,
@@ -255,4 +284,5 @@ public sealed record EveningPreset(
     bool AnimeOnly,
     int? MaxEpisodeRuntimeMin,
     int? MinEpisodeCount,
-    double? MinBayesianRating);
+    double? MinBayesianRating,
+    IReadOnlyList<string>? Aliases = null);

@@ -96,7 +96,8 @@ def normalize_title_key(title: str | None) -> str:
 def strip_franchise_suffix(title: str | None) -> str:
     if not title or not title.strip():
         return ""
-    cleaned = _YEAR_PAREN_RE.sub(" ", _TRAILING_BRACKET_RE.sub("", title)).strip()
+    cleaned = _YEAR_PAREN_RE.sub(" ", clean_display_title(title))
+    cleaned = _TRAILING_BRACKET_RE.sub("", cleaned).strip()
     colon_idx = cleaned.find(":")
     if colon_idx > 3:
         cleaned = cleaned[:colon_idx].strip()
@@ -133,6 +134,14 @@ def is_likely_anime(
         and genres
         and any(g.lower() == "animation" for g in genres)
     )
+
+
+def compute_match_percent(score: float, min_score: float, max_score: float) -> int:
+    """Map raw score in [min_score, max_score] linearly to [55, 99] (Spec v2.1)."""
+    if max_score <= min_score:
+        return max(55, min(99, round(score)))
+    ratio = max(0.0, min(1.0, (score - min_score) / (max_score - min_score)))
+    return round(55 + (ratio * (99 - 55)))
 
 
 def linear_percentile(values: Sequence[float], pct: float) -> float:

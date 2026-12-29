@@ -43,6 +43,7 @@ object ProportionalLibraryWeighter {
         "(silo)",
         "(mirror)",
         "(archive)",
+        "emby",
     )
 
     fun classifyMode(name: String, collectionType: String): LibraryWeightMode {
@@ -102,17 +103,16 @@ object ProportionalLibraryWeighter {
     }
 
     /**
-     * Converts a library's effective share into a bounded additive score boost (`0..MAX_LIBRARY_BOOST`).
+     * Converts a library's effective share into a bounded additive score boost (`min(8.0, share * 8.0)`).
      */
     fun computeLibraryBoost(
         weight: LibraryWeightResult?,
-        maxWeightShare: Double,
+        @Suppress("UNUSED_PARAMETER") maxWeightShare: Double = 1.0,
     ): Double {
-        if (weight == null || weight.mode == LibraryWeightMode.EXCLUDED || maxWeightShare <= 0.0) {
+        if (weight == null || weight.mode == LibraryWeightMode.EXCLUDED) {
             return 0.0
         }
-        val normalized = (weight.effectiveShare / maxWeightShare).coerceIn(0.0, 1.0)
-        return round4(normalized * MAX_LIBRARY_BOOST)
+        return round4(min(MAX_LIBRARY_BOOST, max(0.0, weight.effectiveShare * MAX_LIBRARY_BOOST)))
     }
 
     /**

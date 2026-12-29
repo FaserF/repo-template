@@ -61,17 +61,23 @@ public static partial class RecommendationGenreHelpers
         "Documentary",
     };
 
+    [GeneratedRegex(@"\s*\[(?:tmdbid|tvdbid|imdbid|embymovie|embyseries)-[^\]]+\]", RegexOptions.IgnoreCase)]
+    private static partial Regex BracketMetadataRegex();
+
     [GeneratedRegex(@"\s*[(\[]\s*(?:19|20)\d{2}\s*[)\]]\s*")]
     private static partial Regex TrailingYearRegex();
 
     [GeneratedRegex(@"\s*[-–—:]\s*(?:season|staffel|part|vol(?:ume)?|arc|book|chapter|movie|film|ova|special)\s*\d*.*$", RegexOptions.IgnoreCase)]
     private static partial Regex SeasonSuffixRegex();
 
-    [GeneratedRegex(@"\s+(?:season|staffel|s)\s*\d+\s*$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\s+(?:kai|one\s+pace|season\s*\d+|staffel\s*\d+|s\s*\d+|part\s*\d+|movie\s*\d*|0)\s*$", RegexOptions.IgnoreCase)]
     private static partial Regex TrailingSeasonRegex();
 
     [GeneratedRegex(@"[^\p{L}\p{N}\s]+")]
     private static partial Regex PunctuationRegex();
+
+    [GeneratedRegex(@"^\d{3,}$")]
+    private static partial Regex NumericOnlyRegex();
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex WhitespaceRegex();
@@ -120,7 +126,7 @@ public static partial class RecommendationGenreHelpers
     public static bool IsNoiseGenre(string? genre) =>
         !string.IsNullOrWhiteSpace(genre) && DefaultNoiseGenres.Contains(genre.Trim());
 
-    /// <summary>Returns a clean display title stripped of trailing year brackets and duplicate whitespace.</summary>
+    /// <summary>Returns a clean display title stripped of metadata ID tags, trailing year brackets, and duplicate whitespace.</summary>
     public static string CleanDisplayTitle(string? title)
     {
         if (string.IsNullOrWhiteSpace(title))
@@ -128,8 +134,16 @@ public static partial class RecommendationGenreHelpers
             return string.Empty;
         }
 
-        var cleaned = TrailingYearRegex().Replace(title, " ");
+        var cleaned = BracketMetadataRegex().Replace(title, " ");
+        cleaned = TrailingYearRegex().Replace(cleaned, " ");
         return WhitespaceRegex().Replace(cleaned, " ").Trim();
+    }
+
+    /// <summary>Returns whether a title is junk (shorter than 2 chars or numeric-only).</summary>
+    public static bool IsJunkTitle(string? title)
+    {
+        var cleaned = CleanDisplayTitle(title);
+        return cleaned.Length < 2 || NumericOnlyRegex().IsMatch(cleaned);
     }
 
     /// <summary>Normalizes a title into a lowercase comparison key.</summary>
@@ -145,7 +159,7 @@ public static partial class RecommendationGenreHelpers
         return WhitespaceRegex().Replace(stripped, " ").Trim().ToLowerInvariant();
     }
 
-    /// <summary>Normalizes a title to its base franchise key (stripping subtitles after colons and season suffixes).</summary>
+    /// <summary>Normalizes a title to its base franchise key (stripping metadata tags, subtitles, Kai/One Pace, and season suffixes).</summary>
     public static string NormalizeFranchiseKey(string? title)
     {
         var cleaned = CleanDisplayTitle(title);
@@ -155,14 +169,20 @@ public static partial class RecommendationGenreHelpers
         }
 
         cleaned = SeasonSuffixRegex().Replace(cleaned, string.Empty);
-        cleaned = TrailingSeasonRegex().Replace(cleaned, string.Empty);
 
         var colonIdx = cleaned.IndexOf(':');
-        if (colonIdx > 0)
+        if (colonIdx > 3)
         {
             cleaned = cleaned[..colonIdx];
         }
 
+        var dashIdx = cleaned.IndexOf(" -", StringComparison.Ordinal);
+        if (dashIdx > 4)
+        {
+            cleaned = cleaned[..dashIdx];
+        }
+
+        cleaned = TrailingSeasonRegex().Replace(cleaned, string.Empty);
         return NormalizeTitleKey(cleaned);
     }
 

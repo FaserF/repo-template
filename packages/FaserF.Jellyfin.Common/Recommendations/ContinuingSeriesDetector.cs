@@ -12,8 +12,12 @@ public static class ContinuingSeriesDetector
     public const int RecentWindowDays = 30;
     public const int ExtendedFavoriteWindowDays = 60;
     public const double ExtendedCompletionThreshold = 0.90;
+    public const int BulkImportMaxNewEpisodes = 25;
+    public const int BulkImportUnwatchedBurstMinEpisodes = 10;
+    public const double BulkImportFullCatalogRatio = 0.80;
+    public const int BulkImportFullCatalogMinEpisodes = 12;
 
-    /// <summary>Evaluates a single series against the Spec v2.0 continuing-new-episodes contract.</summary>
+    /// <summary>Evaluates a single series against the Spec v2.1 continuing-new-episodes contract (incl. bulk-import guard).</summary>
     public static ContinuingSeriesMatch Evaluate(
         ContinuingSeriesInput input,
         IReadOnlyCollection<string>? excludedTags = null)
@@ -32,9 +36,21 @@ public static class ContinuingSeriesDetector
             && ep.Episode > 0
             && IsWithinWindow(ep, ExtendedFavoriteWindowDays));
         var priorTotal = Math.Max(input.PlayedRegularEpisodes, input.TotalRegularEpisodes - recentWithinMax);
+        var watchedBeforeWindow = Math.Max(0, input.TotalRegularEpisodes - recentWithinMax);
         var priorCompletionRatio = priorTotal > 0
             ? (double)input.PlayedRegularEpisodes / priorTotal
             : 0.0;
+
+        // Bulk-import guard: reject library dumps (e.g., 114 sitcom episodes imported at once).
+        if (IsBulkImport(recentWithinMax, watchedBeforeWindow, input.TotalRegularEpisodes))
+        {
+            return new ContinuingSeriesMatch(
+                input.Title,
+                false,
+                0,
+                RecentWindowDays,
+                $"Rejected by bulk-import guard ({recentWithinMax} new episode(s) of {input.TotalRegularEpisodes}).");
+        }
 
         if (input.PlayedRegularEpisodes < MinPlayedRegularEpisodes || priorCompletionRatio < MinPriorCompletionRatio)
         {
@@ -85,6 +101,22 @@ public static class ContinuingSeriesDetector
             .Select(s => Evaluate(s, excludedTags))
             .Where(m => m.IsEligible)
             .ToList();
+    }
+
+    private static bool IsBulkImport(int newEpisodesInWindow, int existedBeforeWindow, int totalRegularEpisodes)
+    {
+        if (newEpisodesInWindow > BulkImportMaxNewEpisodes)
+        {
+            return true;
+        }
+
+        if (newEpisodesInWindow >= BulkImportUnwatchedBurstMinEpisodes && existedBeforeWindow == 0)
+        {
+            return true;
+        }
+
+        return totalRegularEpisodes >= BulkImportFullCatalogMinEpisodes
+               && newEpisodesInWindow >= totalRegularEpisodes * BulkImportFullCatalogRatio;
     }
 
     private static bool IsWithinWindow(EpisodeReleaseEntry ep, int windowDays)

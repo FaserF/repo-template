@@ -60,11 +60,13 @@ object RecommendationFilter {
 
         val titleKey = RecommendationGenreHelpers.normalizeTitleKey(candidate.title)
         val franchiseKey = RecommendationGenreHelpers.normalizeFranchiseKey(candidate.title)
-        if (config.excludeWatched && matchesAnyKey(titleKey, franchiseKey, taste.watchedKeys)) {
-            return true
-        }
-        if (config.excludeInProgress && matchesAnyKey(titleKey, franchiseKey, taste.inProgressKeys)) {
-            return true
+        if (!candidate.hasNewEpisodesWithin30d) {
+            if (config.excludeWatched && matchesAnyKey(titleKey, franchiseKey, taste.watchedKeys)) {
+                return true
+            }
+            if (config.excludeInProgress && matchesAnyKey(titleKey, franchiseKey, taste.inProgressKeys)) {
+                return true
+            }
         }
 
         val rating = candidate.rating

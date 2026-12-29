@@ -1,6 +1,6 @@
 {
-  "schemaVersion": "2.0.0",
-  "description": "Canonical cross-language recommendation contract v2 shared by Kotlin (smarthome-launcher / recommendation-core), C# (jellyfin-streamhub / FaserF.Jellyfin.Common), Python (faserf-ai-core), and TypeScript (@faserf/ai-core).",
+  "schemaVersion": "2.1.0",
+  "description": "Canonical cross-language recommendation contract v2.1 shared by Kotlin (smarthome-launcher / recommendation-core), C# (jellyfin-streamhub / FaserF.Jellyfin.Common), Python (faserf-ai-core), and TypeScript (@faserf/ai-core).",
   "defaults": {
     "seriesRatioPct": -1,
     "animeRatioPct": -1,
@@ -125,9 +125,34 @@
       "yearMinPenalty": -2.0,
       "yearMinIqr": 4.0,
       "yearIqrMultiplier": 1.5,
+      "yearCurveFormula": "yearMaxBonus - (yearMaxBonus - yearMinPenalty) * min(1.0, abs(year - medianYear) / (max(yearMinIqr, p75 - p25) * yearIqrMultiplier))",
       "episodeMaxBonus": 3.0,
       "episodeMinPenalty": -3.0,
-      "episodeLogSpread": 2.5
+      "episodeLogSpread": 2.5,
+      "replacesFlatTiers": true,
+      "separateAnimeAndLiveMedians": true
+    },
+    "explicitRatings": {
+      "scale": "0-10",
+      "precedence": "plugin_ratings_0_10_over_aisearch_1_5",
+      "positiveThreshold": 8.0,
+      "negativeThreshold": 5.5,
+      "positiveBoost": 4.5,
+      "negativePenalty": -6.0
+    },
+    "languageAffinity": {
+      "minTaggedWatches": 5,
+      "minShareForPreferred": 0.08,
+      "unmatchedPenalty": -4.5
+    },
+    "streamingProviders": {
+      "region": "DE",
+      "defaultPolicy": "demote",
+      "demotePenalty": -3.5
+    },
+    "matchPercent": {
+      "min": 55,
+      "max": 99
     },
     "earlyDropRule": {
       "minPlayedEpisodes": 1,
@@ -148,9 +173,10 @@
     "dedupOnlyMaxShare": 0.15,
     "dedupOnlyFloorShare": 0.02,
     "maxLibraryBoost": 8.0,
+    "boostFormula": "min(maxLibraryBoost, effectiveShare * maxLibraryBoost)",
     "excludedCollectionTypes": ["books", "playlists", "music", "photos", "boxsets"],
-    "excludedNamePatterns": ["misc", "z-misc", "youtube", "podcasts"],
-    "mirrorSuffixPatterns": ["(emby)", "(silo)", "(mirror)", "(archive)"]
+    "excludedNamePatterns": ["misc", "z-misc", "youtube", "podcasts", "playlist", "sammlung", "collection", "bücher", "books", "manga"],
+    "mirrorSuffixPatterns": ["(emby)", "(silo)", "(mirror)", "(archive)", "emby"]
   },
   "continuingNewEpisodes": {
     "ignoreSpecialsSeasonZero": true,
@@ -158,19 +184,29 @@
     "minPriorCompletionRatio": 0.7,
     "recentWindowDays": 30,
     "extendedFavoriteWindowDays": 60,
-    "extendedCompletionThreshold": 0.9
+    "extendedCompletionThreshold": 0.9,
+    "bulkImportGuard": {
+      "maxNewEpisodes": 25,
+      "unwatchedBurstMinEpisodes": 10,
+      "fullCatalogRatio": 0.8,
+      "fullCatalogMinEpisodes": 12
+    }
   },
   "eveningQuickPresets": [
-    { "id": "all", "label": "All Picks", "mediaTypes": ["movie", "series"], "animeOnly": false, "maxEpisodeRuntimeMin": null, "minEpisodeCount": null, "minBayesianRating": null },
-    { "id": "catch_up_new", "label": "New Episodes (30d)", "mediaTypes": ["series"], "animeOnly": false, "maxEpisodeRuntimeMin": null, "minEpisodeCount": null, "minBayesianRating": null },
-    { "id": "quick_anime", "label": "20m Anime", "mediaTypes": ["series"], "animeOnly": true, "maxEpisodeRuntimeMin": 30, "minEpisodeCount": null, "minBayesianRating": null },
-    { "id": "binge_series", "label": "Binge Series", "mediaTypes": ["series"], "animeOnly": false, "maxEpisodeRuntimeMin": null, "minEpisodeCount": 8, "minBayesianRating": null },
-    { "id": "movie_night", "label": "Movie Night", "mediaTypes": ["movie"], "animeOnly": false, "maxEpisodeRuntimeMin": null, "minEpisodeCount": null, "minBayesianRating": 7.0 },
-    { "id": "hidden_gems", "label": "Hidden Gems", "mediaTypes": ["movie", "series"], "animeOnly": false, "maxEpisodeRuntimeMin": null, "minEpisodeCount": null, "minBayesianRating": 7.2 }
+    { "id": "all", "label": "All Picks", "mediaTypes": ["movie", "series"], "animeOnly": false, "maxEpisodeRuntimeMin": null, "minEpisodeCount": null, "minBayesianRating": null, "aliases": [] },
+    { "id": "catch_up_new", "label": "New Episodes", "mediaTypes": ["series"], "animeOnly": false, "maxEpisodeRuntimeMin": null, "minEpisodeCount": null, "minBayesianRating": null, "aliases": [] },
+    { "id": "anime", "label": "Anime", "mediaTypes": ["movie", "series"], "animeOnly": true, "maxEpisodeRuntimeMin": null, "minEpisodeCount": null, "minBayesianRating": null, "aliases": ["quick_anime"] },
+    { "id": "binge_series", "label": "Binge Series", "mediaTypes": ["series"], "animeOnly": false, "maxEpisodeRuntimeMin": null, "minEpisodeCount": 8, "minBayesianRating": null, "aliases": [] },
+    { "id": "movie_night", "label": "Movie Night", "mediaTypes": ["movie"], "animeOnly": false, "maxEpisodeRuntimeMin": null, "minEpisodeCount": null, "minBayesianRating": 7.0, "aliases": [] },
+    { "id": "hidden_gems", "label": "Hidden Gems", "mediaTypes": ["movie", "series"], "animeOnly": false, "maxEpisodeRuntimeMin": null, "minEpisodeCount": null, "minBayesianRating": 7.2, "aliases": [] },
+    { "id": "surprise", "label": "Surprise", "mediaTypes": ["movie", "series"], "animeOnly": false, "maxEpisodeRuntimeMin": null, "minEpisodeCount": null, "minBayesianRating": null, "aliases": [] }
   ],
   "quotas": {
     "autoSentinel": -1,
     "autoSeriesFallbackPct": 50,
+    "defaultPoolSize": 24,
+    "minMovieFloor": 4,
+    "minLiveActionFloor": 4,
     "dimensions": ["mediaType (series vs movie)", "animation (anime vs non-anime)"],
     "backfillOrder": [
       "same_media_type_other_animation_bucket",
@@ -393,6 +429,28 @@
       "id": "activity_adaptive_refresh_decay_and_dormant_pause",
       "description": "Cross-reference shared/ai-spec/omniroute-spec.json adaptiveRefreshPolicy testVectors for refresh gating.",
       "specRef": "../ai-spec/omniroute-spec.json#/testVectors/0"
+    },
+    {
+      "id": "v21_era_midpoint_and_bulk_import_and_keys",
+      "description": "Spec v2.1 parity: era midpoint linear interpolation, bulk-import catch-up guard, standalone emby dedup_only, franchise normalization, matchPercent, and quick_anime alias.",
+      "eraMidpoint": { "p25Year": 2016, "medianYear": 2021, "p75Year": 2024, "candidateYear": 2015, "expectedBonus": 0.5 },
+      "bulkImportSeries": {
+        "title": "Bulk Imported Sitcom",
+        "playedRegularEpisodes": 4,
+        "totalRegularEpisodes": 114,
+        "newEpisodeCount": 114,
+        "expectedEligible": false
+      },
+      "standaloneEmbyLibrary": { "name": "Emby Legacy", "collectionType": "movies", "expectedMode": "dedup_only" },
+      "franchiseKeys": [
+        { "input": "Dragon Ball Kai [tmdbid-61709] (2009)", "expected": "dragon ball" },
+        { "input": "One Piece One Pace", "expected": "one piece" },
+        { "input": "Sample Saga: Return of Echo", "expected": "sample saga" }
+      ],
+      "matchPercent": { "score": 65.0, "minScore": 35.0, "maxScore": 85.0, "expected": 81 },
+      "presetAlias": { "input": "quick_anime", "expectedCanonicalId": "anime" },
+      "languageAffinityPenalty": { "preferredLanguages": { "de": 0.5, "en": 0.35, "ja": 0.15 }, "candidateLanguage": "hi", "expectedPenalty": -4.5 },
+      "streamingProviderPenalty": { "subscribed": ["Disney+"], "candidateProviders": ["Disney+"], "expectedPenalty": -3.5 }
     }
   ]
 }

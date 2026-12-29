@@ -158,6 +158,8 @@ public static class WatchDepthAnalyzer
         double movieWeight = 0.0;
         double animeWeight = 0.0;
         double totalWeight = 0.0;
+        var languageWeights = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        int languageTaggedCount = 0;
 
         foreach (var entry in history)
         {
@@ -169,7 +171,7 @@ public static class WatchDepthAnalyzer
             var titleKey = RecommendationGenreHelpers.NormalizeTitleKey(entry.Title);
             var franchiseKey = RecommendationGenreHelpers.NormalizeFranchiseKey(entry.Title);
             var isSeries = entry.MediaType.Equals("series", StringComparison.OrdinalIgnoreCase);
-            var isAnime = RecommendationGenreHelpers.IsLikelyAnime(entry.IsAnime, entry.Genres, entry.Tags, entry.LibraryName);
+            var isAnime = RecommendationGenreHelpers.IsLikelyAnime(entry.IsAnime, entry.Genres, entry.Tags, entry.LibraryName, entry.OriginalLanguage);
             var isEarlyDrop = IsEarlyDrop(entry);
 
             if (isSeries && !entry.IsCompleted && entry.PlayedEpisodes > 0 && (entry.TotalEpisodes == 0 || entry.PlayedEpisodes < entry.TotalEpisodes))
@@ -187,6 +189,10 @@ public static class WatchDepthAnalyzer
             if ((entry.IsCompleted || (!isSeries && entry.PlayCount > 0)) && titleKey.Length > 0)
             {
                 watchedKeys.Add(titleKey);
+                if (franchiseKey.Length >= RatioQuotaSelector.FranchiseDedupMinKeyLength)
+                {
+                    watchedKeys.Add(franchiseKey);
+                }
             }
 
             var normalizedGenres = RecommendationGenreHelpers.NormalizeGenres(entry.Genres)
@@ -215,10 +221,11 @@ public static class WatchDepthAnalyzer
                 continue;
             }
 
-            totalWeight += weight;
+            var clampedWeight = Math.Clamp(weight / 40.0, 0.5, 4.0);
+            totalWeight += clampedWeight;
             if (isSeries)
             {
-                seriesWeight += weight;
+                seriesWeight += clampedWeight;
                 if (entry.TotalEpisodes > 0)
                 {
                     allSeriesEpisodes.Add(entry.TotalEpisodes);
@@ -234,12 +241,22 @@ public static class WatchDepthAnalyzer
             }
             else
             {
-                movieWeight += weight;
+                movieWeight += clampedWeight;
             }
 
             if (isAnime)
             {
-                animeWeight += weight;
+                animeWeight += clampedWeight;
+            }
+
+            if (!string.IsNullOrWhiteSpace(entry.OriginalLanguage))
+            {
+                var lang = entry.OriginalLanguage.Trim().ToLowerInvariant();
+                if (lang.Length >= 2)
+                {
+                    languageWeights[lang] = languageWeights.GetValueOrDefault(lang) + clampedWeight;
+                    languageTaggedCount++;
+                }
             }
 
             if (entry.Year is > 1880 and < 2100)
@@ -249,7 +266,7 @@ public static class WatchDepthAnalyzer
 
             foreach (var genre in normalizedGenres)
             {
-                genreWeights[genre] = genreWeights.GetValueOrDefault(genre) + weight;
+                genreWeights[genre] = genreWeights.GetValueOrDefault(genre) + clampedWeight;
             }
         }
 
@@ -269,9 +286,29 @@ public static class WatchDepthAnalyzer
 
         var libShares = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
         var libModes = new Dictionary<string, LibraryWeightMode>(StringComparer.OrdinalIgnoreCase);
-        if (libraries is { Count: > 0 })
+        var effectiveLibraries = libraries;
+        if ((effectiveLibraries is null || effectiveLibraries.Count == 0))
         {
-            foreach (var w in ProportionalLibraryWeighter.ComputeWeights(libraries))
+            var derived = history
+                .Where(h => !RecommendationGenreHelpers.HasExcludedTag(h.Tags, cfg.ExcludedTags)
+                            && !string.IsNullOrWhiteSpace(h.LibraryName))
+                .GroupBy(h => h.LibraryName!, StringComparer.OrdinalIgnoreCase)
+                .Select(g => new LibraryEngagementInput(
+                    g.Key,
+                    g.FirstOrDefault()?.LibraryCollectionType ?? string.Empty,
+                    g.Where(x => x.MediaType.Equals("series", StringComparison.OrdinalIgnoreCase)).Sum(x => Math.Max(0, x.PlayedEpisodes)),
+                    g.Count(x => !x.MediaType.Equals("series", StringComparison.OrdinalIgnoreCase) && (x.PlayCount > 0 || x.IsCompleted)),
+                    g.FirstOrDefault()?.LibraryId))
+                .ToList();
+            if (derived.Count > 0)
+            {
+                effectiveLibraries = derived;
+            }
+        }
+
+        if (effectiveLibraries is { Count: > 0 })
+        {
+            foreach (var w in ProportionalLibraryWeighter.ComputeWeights(effectiveLibraries))
             {
                 libShares[w.Name] = w.EffectiveShare;
                 libModes[w.Name] = w.Mode;
@@ -282,6 +319,13 @@ public static class WatchDepthAnalyzer
                 }
             }
         }
+
+        var langTotal = languageWeights.Values.Sum();
+        var preferredLanguages = langTotal > 0.0
+            ? languageWeights
+                .Where(kv => kv.Value / langTotal >= 0.08)
+                .ToDictionary(kv => kv.Key, kv => Math.Round(kv.Value / langTotal, 4), StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
 
         var hasEraCurve = years.Count >= MinSamplesForCurve;
         var hasLengthCurve = allSeriesEpisodes.Count >= MinSamplesForCurve;
@@ -308,6 +352,8 @@ public static class WatchDepthAnalyzer
             HasLengthCurve = hasLengthCurve,
             LibraryShares = libShares,
             LibraryModes = libModes,
+            PreferredLanguages = preferredLanguages,
+            LanguageTaggedWatchCount = languageTaggedCount,
         };
     }
 

@@ -405,7 +405,51 @@ def test_recommendation_vectors_5_6_7_and_presets() -> None:
     ]
     presets = EveningPresetSelector()
     assert [i.candidate.id for i in presets.filter(items, "quick_anime")] == ["1"]
+    assert [i.candidate.id for i in presets.filter(items, "anime")] == ["1"]
+    assert presets.normalize_preset_id("quick_anime") == "anime"
     assert [i.candidate.id for i in presets.filter(items, "movie_night")] == ["2"]
     assert [i.candidate.id for i in presets.filter(items, "catch_up_new")] == ["3"]
     assert [i.candidate.id for i in presets.filter(items, "binge_series")] == ["1", "3"]
     assert [i.candidate.id for i in presets.filter(items, "hidden_gems")] == ["1", "2", "3"]
+    assert [i.candidate.id for i in presets.filter(items, "surprise")] == ["1", "2", "3"]
+
+
+def test_spec_v21_parity_vectors() -> None:
+    from faserf_ai_core.recommendations import (
+        compute_match_percent,
+        normalize_franchise_key,
+    )
+
+    v8 = _get_vector(REC_SPEC, "v21_era_midpoint_and_bulk_import_and_keys")
+    era = v8["eraMidpoint"]
+    assert TasteScorer.score_era_affinity(
+        era["candidateYear"],
+        p25_year=era["p25Year"],
+        median_year=era["medianYear"],
+        p75_year=era["p75Year"],
+    ) == pytest.approx(era["expectedBonus"], abs=1e-2)
+
+    bulk = v8["bulkImportSeries"]
+    bulk_eps = [EpisodeRelease(1, ep, 1.0, 1.0) for ep in range(1, bulk["newEpisodeCount"] + 1)]
+    res = ContinuingSeriesDetector().evaluate(
+        ContinuingSeriesInput(
+            title=bulk["title"],
+            played_regular_episodes=bulk["playedRegularEpisodes"],
+            total_regular_episodes=bulk["totalRegularEpisodes"],
+            new_regular_episodes=bulk_eps,
+        )
+    )
+    assert res.eligible == bulk["expectedEligible"]
+
+    emby = v8["standaloneEmbyLibrary"]
+    weighted = ProportionalLibraryWeighter().compute(
+        [LibraryEngagementInput(emby["name"], emby["collectionType"], 0, 1)]
+    )
+    assert weighted[0].mode == emby["expectedMode"]
+
+    for fk in v8["franchiseKeys"]:
+        assert normalize_franchise_key(fk["input"]) == fk["expected"]
+
+    mp = v8["matchPercent"]
+    assert compute_match_percent(mp["score"], mp["minScore"], mp["maxScore"]) == mp["expected"]
+    assert EveningPresetSelector.normalize_preset_id(v8["presetAlias"]["input"]) == v8["presetAlias"]["expectedCanonicalId"]

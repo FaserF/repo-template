@@ -46,7 +46,16 @@ public static class TasteScorer
     public const double EarlyDropMaxGenrePenalty = 12.0;
     public const double EarlyDropFranchisePenalty = 30.0;
 
-    /// <summary>Computes the Bayesian-shrunk rating using Spec v2.0 constants.</summary>
+    public const double ExplicitRatingPositiveThreshold = 8.0;
+    public const double ExplicitRatingNegativeThreshold = 5.5;
+    public const double ExplicitRatingPositiveBoost = 4.5;
+    public const double ExplicitRatingNegativePenalty = -6.0;
+
+    public const int LanguageAffinityMinTaggedWatches = 5;
+    public const double LanguageAffinityUnmatchedPenalty = -4.5;
+    public const double SubscribedProviderDemotePenalty = -3.5;
+
+    /// <summary>Computes the Bayesian-shrunk rating using Spec v2.1 constants.</summary>
     public static double ComputeBayesianRating(double? rating, int voteCount)
     {
         if (rating is null || double.IsNaN(rating.Value) || rating.Value <= 0.0)
@@ -62,13 +71,13 @@ public static class TasteScorer
         return ((voteCount * rating.Value) + (ConfidenceVotes * PriorMean)) / (voteCount + ConfidenceVotes);
     }
 
-    /// <summary>Computes the smooth era affinity curve bonus from user year quantiles.</summary>
+    /// <summary>Computes the smooth era affinity curve bonus from user year quantiles (linear [+3.0, -2.0]).</summary>
     public static double ComputeEraAffinityBonus(double candidateYear, double p25Year, double medianYear, double p75Year)
     {
         var iqr = Math.Max(p75Year - p25Year, YearMinIqr);
         var spread = iqr * YearIqrMultiplier;
-        var dist = Math.Abs(candidateYear - medianYear);
-        return Math.Clamp(YearMaxBonus * (1.0 - (dist / spread)), YearMinPenalty, YearMaxBonus);
+        var t = Math.Min(1.0, Math.Abs(candidateYear - medianYear) / spread);
+        return YearMaxBonus - ((YearMaxBonus - YearMinPenalty) * t);
     }
 
     /// <summary>Computes the smooth log2 episode-length affinity curve bonus from median episodes.</summary>
@@ -217,6 +226,73 @@ public static class TasteScorer
             }
         }
 
+        // Explicit rating adjustment (0-10 normalized scale; 0-10 plugin ratings take precedence).
+        if (profile.ExplicitRatings.Count > 0)
+        {
+            var titleKey = RecommendationGenreHelpers.NormalizeTitleKey(candidate.Title);
+            double? explicitScore = null;
+            if (candidate.TmdbId is > 0 && profile.ExplicitRatings.TryGetValue($"tmdb:{candidate.MediaType}:{candidate.TmdbId}", out var byTmdb))
+            {
+                explicitScore = byTmdb;
+            }
+            else if (titleKey.Length > 0 && profile.ExplicitRatings.TryGetValue(titleKey, out var byTitle))
+            {
+                explicitScore = byTitle;
+            }
+            else if (franchiseKey.Length >= RatioQuotaSelector.FranchiseDedupMinKeyLength && profile.ExplicitRatings.TryGetValue(franchiseKey, out var byFranchise))
+            {
+                explicitScore = byFranchise;
+            }
+
+            if (explicitScore is { } r)
+            {
+                if (r >= ExplicitRatingPositiveThreshold)
+                {
+                    score += ExplicitRatingPositiveBoost;
+                }
+                else if (r <= ExplicitRatingNegativeThreshold)
+                {
+                    score += ExplicitRatingNegativePenalty;
+                }
+            }
+        }
+
+        // Language affinity penalty when user has >= 5 language-tagged watches and candidate language is unmatched.
+        if (profile.PreferredLanguages.Count > 0
+            && profile.LanguageTaggedWatchCount >= LanguageAffinityMinTaggedWatches
+            && !string.IsNullOrWhiteSpace(candidate.OriginalLanguage))
+        {
+            var lang = candidate.OriginalLanguage.Trim().ToLowerInvariant();
+            if (lang.Length >= 2 && !profile.PreferredLanguages.ContainsKey(lang))
+            {
+                score += LanguageAffinityUnmatchedPenalty;
+            }
+        }
+
+        // Favorite people boost (bounded +4.0).
+        if (profile.FavoritePeople.Count > 0 && candidate.People.Count > 0)
+        {
+            var matches = candidate.People.Count(p => !string.IsNullOrWhiteSpace(p) && profile.FavoritePeople.Contains(p.Trim()));
+            if (matches > 0)
+            {
+                score += Math.Min(4.0, matches * 2.0);
+            }
+        }
+
+        // Subscribed DE streaming provider demotion (when configured and not hard-excluded).
+        if (!cfg.ExcludeSubscribedProviders
+            && cfg.SubscribedStreamingProviders.Count > 0
+            && candidate.StreamingProviders.Count > 0)
+        {
+            var subSet = new HashSet<string>(
+                cfg.SubscribedStreamingProviders.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim()),
+                StringComparer.OrdinalIgnoreCase);
+            if (candidate.StreamingProviders.Any(p => !string.IsNullOrWhiteSpace(p) && subSet.Contains(p.Trim())))
+            {
+                score += SubscribedProviderDemotePenalty;
+            }
+        }
+
         // Optional soft-proportional library boost when library shares are populated.
         if (profile.LibraryShares.Count > 0)
         {
@@ -259,9 +335,24 @@ public static class TasteScorer
             profile.LibraryShares.Count > 0 ? profile.LibraryShares : null);
 
         var results = new List<RankedRecommendation>();
+        var subscribedSet = cfg.ExcludeSubscribedProviders && cfg.SubscribedStreamingProviders.Count > 0
+            ? new HashSet<string>(
+                cfg.SubscribedStreamingProviders.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim()),
+                StringComparer.OrdinalIgnoreCase)
+            : null;
         foreach (var candidate in deduped)
         {
+            if (RecommendationGenreHelpers.IsJunkTitle(candidate.Title))
+            {
+                continue;
+            }
+
             if (RecommendationGenreHelpers.HasExcludedTag(candidate.Tags, cfg.ExcludedTags))
+            {
+                continue;
+            }
+
+            if (candidate.Genres.Any(RecommendationGenreHelpers.IsNoiseGenre))
             {
                 continue;
             }
@@ -269,6 +360,25 @@ public static class TasteScorer
             if (excludedLangs.Count > 0
                 && !string.IsNullOrWhiteSpace(candidate.OriginalLanguage)
                 && excludedLangs.Contains(candidate.OriginalLanguage.Trim()))
+            {
+                continue;
+            }
+
+            if (subscribedSet is not null
+                && candidate.StreamingProviders.Any(p => !string.IsNullOrWhiteSpace(p) && subscribedSet.Contains(p.Trim())))
+            {
+                continue;
+            }
+
+            if (cfg.MinRating > 0.0 && candidate.Rating is { } rating && rating < cfg.MinRating)
+            {
+                continue;
+            }
+
+            if (cfg.MinEpisodes > 0
+                && candidate.MediaType.Equals("series", StringComparison.OrdinalIgnoreCase)
+                && candidate.EpisodeCount is { } eps
+                && eps < cfg.MinEpisodes)
             {
                 continue;
             }
@@ -284,14 +394,19 @@ public static class TasteScorer
             }
 
             var titleKey = RecommendationGenreHelpers.NormalizeTitleKey(candidate.Title);
+            var franchiseKey = RecommendationGenreHelpers.NormalizeFranchiseKey(candidate.Title);
             if (!candidate.IsContinuingNewEpisodes)
             {
-                if (cfg.ExcludeWatched && titleKey.Length > 0 && profile.WatchedKeys.Contains(titleKey))
+                var matchesWatched = (titleKey.Length > 0 && profile.WatchedKeys.Contains(titleKey))
+                    || (franchiseKey.Length >= RatioQuotaSelector.FranchiseDedupMinKeyLength && profile.WatchedKeys.Contains(franchiseKey));
+                var matchesInProgress = (titleKey.Length > 0 && profile.InProgressKeys.Contains(titleKey))
+                    || (franchiseKey.Length >= RatioQuotaSelector.FranchiseDedupMinKeyLength && profile.InProgressKeys.Contains(franchiseKey));
+                if (cfg.ExcludeWatched && matchesWatched)
                 {
                     continue;
                 }
 
-                if (cfg.ExcludeInProgress && titleKey.Length > 0 && profile.InProgressKeys.Contains(titleKey))
+                if (cfg.ExcludeInProgress && matchesInProgress)
                 {
                     continue;
                 }
@@ -300,9 +415,10 @@ public static class TasteScorer
             results.Add(Score(candidate, profile, cfg));
         }
 
-        return results
+        var ordered = results
             .OrderByDescending(r => r.Score)
             .ThenByDescending(r => r.BayesianRating)
             .ToList();
+        return RecommendationPoolMetrics.PopulateMatchPercents(ordered);
     }
 }

@@ -15,6 +15,9 @@ public static class RatioQuotaSelector
 {
     public const int AutoSentinel = -1;
     public const int AutoSeriesFallbackPct = 50;
+    public const int DefaultPoolSize = 24;
+    public const int MinMovieFloor = 4;
+    public const int MinLiveActionFloor = 4;
     public const int FranchiseDedupMinKeyLength = 5;
 
     /// <summary>Computes exact bucket counts for a target total using series and anime percentage ratios.</summary>
@@ -108,6 +111,31 @@ public static class RatioQuotaSelector
                     taken++;
                 }
             }
+        }
+
+        // Enforce diversity floors for pools >= 12 items so mixed profiles never starve movies or live-action.
+        if (totalCount >= 12 && (targets.MovieAnime + targets.MovieNonAnime) < MinMovieFloor)
+        {
+            var deficit = MinMovieFloor - (targets.MovieAnime + targets.MovieNonAnime);
+            var takeFromSeriesNonAnime = Math.Min(deficit, targets.SeriesNonAnime);
+            var takeFromSeriesAnime = Math.Min(deficit - takeFromSeriesNonAnime, targets.SeriesAnime);
+            targets = new QuotaBucketTargets(
+                targets.SeriesAnime - takeFromSeriesAnime,
+                targets.SeriesNonAnime - takeFromSeriesNonAnime,
+                targets.MovieAnime,
+                targets.MovieNonAnime + takeFromSeriesNonAnime + takeFromSeriesAnime);
+        }
+
+        if (totalCount >= 12 && (targets.SeriesNonAnime + targets.MovieNonAnime) < MinLiveActionFloor)
+        {
+            var deficit = MinLiveActionFloor - (targets.SeriesNonAnime + targets.MovieNonAnime);
+            var takeFromSeriesAnime = Math.Min(deficit, targets.SeriesAnime);
+            var takeFromMovieAnime = Math.Min(deficit - takeFromSeriesAnime, targets.MovieAnime);
+            targets = new QuotaBucketTargets(
+                targets.SeriesAnime - takeFromSeriesAnime,
+                targets.SeriesNonAnime + takeFromSeriesAnime,
+                targets.MovieAnime - takeFromMovieAnime,
+                targets.MovieNonAnime + takeFromMovieAnime);
         }
 
         Fill(true, true, targets.SeriesAnime);

@@ -76,7 +76,7 @@ object SmartFeedEngine {
             "MORNING" -> if (isPhone) "Morning briefing & commute" else "Good morning — TV briefing"
             "AFTERNOON" -> if (isPhone) "Quick controls & media" else "Afternoon mix & live TV"
             "EVENING" -> when (preferredEveningPreset) {
-                "quick_anime" -> "Evening anime picks ready"
+                "anime", "quick_anime" -> "Evening anime picks ready"
                 "binge_series" -> "Continue your evening series"
                 "movie_night" -> "Cinema & movie night mood"
                 else -> "Cinema & relaxing mood"

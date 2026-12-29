@@ -9,6 +9,7 @@ from .analyzer import (
 )
 from .helpers import (
     clean_display_title,
+    compute_match_percent,
     expand_canonical_genres,
     has_excluded_tag,
     has_noise_genre,
@@ -63,6 +64,7 @@ __all__ = [
     "WatchDepthAnalyzer",
     "WatchHistoryEntry",
     "clean_display_title",
+    "compute_match_percent",
     "expand_canonical_genres",
     "has_excluded_tag",
     "has_noise_genre",

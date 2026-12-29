@@ -2,7 +2,7 @@
 package de.faserf.recommendation
 
 /**
- * Canonical 0-token evening quick-picker presets aligned with Spec v2.0 `eveningQuickPresets`.
+ * Canonical 0-token evening quick-picker presets aligned with Spec v2.1 `eveningQuickPresets`.
  */
 object EveningPresetSelector {
     val ALL = EveningPreset(
@@ -15,46 +15,58 @@ object EveningPresetSelector {
         label = "New Episodes",
         mediaTypes = setOf("series"),
     )
-    val QUICK_ANIME = EveningPreset(
-        id = "quick_anime",
+    val ANIME = EveningPreset(
+        id = "anime",
         label = "Anime",
-        mediaTypes = setOf("series"),
+        mediaTypes = setOf("movie", "series"),
         animeOnly = true,
-        maxEpisodeRuntimeMin = 30,
+        aliases = setOf("quick_anime"),
     )
+    @Deprecated("Use ANIME (Spec v2.1 canonical preset id 'anime').", replaceWith = ReplaceWith("ANIME"))
+    val QUICK_ANIME = ANIME
     val BINGE_SERIES = EveningPreset(
         id = "binge_series",
-        label = "Series",
+        label = "Binge Series",
         mediaTypes = setOf("series"),
         minEpisodeCount = 8,
     )
     val MOVIE_NIGHT = EveningPreset(
         id = "movie_night",
-        label = "Movies",
+        label = "Movie Night",
         mediaTypes = setOf("movie"),
         minBayesianRating = 7.0,
     )
     val HIDDEN_GEMS = EveningPreset(
         id = "hidden_gems",
-        label = "Top Rated",
+        label = "Hidden Gems",
         mediaTypes = setOf("movie", "series"),
         minBayesianRating = 7.2,
+    )
+    val SURPRISE = EveningPreset(
+        id = "surprise",
+        label = "Surprise",
+        mediaTypes = setOf("movie", "series"),
     )
 
     val PRESETS: List<EveningPreset> = listOf(
         ALL,
         CATCH_UP_NEW,
-        QUICK_ANIME,
+        ANIME,
         BINGE_SERIES,
         MOVIE_NIGHT,
         HIDDEN_GEMS,
+        SURPRISE,
     )
 
     private val PRESETS_BY_ID: Map<String, EveningPreset> = PRESETS.associateBy { it.id }
 
+    fun normalizePresetId(presetId: String?): String {
+        val key = presetId?.trim()?.lowercase().orEmpty()
+        return if (key == "quick_anime") ANIME.id else key.ifEmpty { ALL.id }
+    }
+
     fun findPreset(presetId: String?): EveningPreset {
-        val key = presetId?.trim()?.lowercase()
-        if (key == "anime") return QUICK_ANIME
+        val key = normalizePresetId(presetId)
         return PRESETS_BY_ID[key] ?: ALL
     }
 

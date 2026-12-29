@@ -128,7 +128,7 @@ object RecommendationGenreHelpers {
 
     fun stripFranchiseSuffix(title: String?): String {
         if (title.isNullOrBlank()) return ""
-        var cleaned = title
+        var cleaned = cleanDisplayTitle(title)
             .replace(TRAILING_BRACKET_REGEX, "")
             .replace(YEAR_PAREN_REGEX, " ")
             .trim()

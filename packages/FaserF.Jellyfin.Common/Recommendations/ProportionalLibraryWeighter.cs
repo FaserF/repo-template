@@ -42,6 +42,7 @@ public static class ProportionalLibraryWeighter
         "(silo)",
         "(mirror)",
         "(archive)",
+        "emby",
     ];
 
     /// <summary>Classifies a library into <c>primary</c>, <c>dedup_only</c>, or <c>excluded</c>.</summary>

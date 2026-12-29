@@ -43,12 +43,28 @@ MOVIE_ENGAGEMENT_UNITS = 4.0
 OBSERVED_SHARE_WEIGHT = 0.85
 UNIFORM_SHARE_WEIGHT = 0.15
 DEDUP_ONLY_FLOOR_SHARE = 0.02
+DEDUP_ONLY_MAX_SHARE = 0.15
 MAX_LIBRARY_BOOST = 8.0
+BULK_IMPORT_MAX_NEW_EPISODES = 25
+BULK_IMPORT_UNWATCHED_BURST_MIN = 10
+BULK_IMPORT_FULL_CATALOG_RATIO = 0.80
+BULK_IMPORT_FULL_CATALOG_MIN = 12
 EXCLUDED_COLLECTION_TYPES: frozenset[str] = frozenset(
     {"books", "playlists", "music", "photos", "boxsets"}
 )
-EXCLUDED_NAME_PATTERNS: tuple[str, ...] = ("misc", "z-misc", "youtube", "podcasts")
-MIRROR_SUFFIX_PATTERNS: tuple[str, ...] = ("(emby)", "(silo)", "(mirror)", "(archive)")
+EXCLUDED_NAME_PATTERNS: tuple[str, ...] = (
+    "misc",
+    "z-misc",
+    "youtube",
+    "podcasts",
+    "playlist",
+    "sammlung",
+    "collection",
+    "bücher",
+    "books",
+    "manga",
+)
+MIRROR_SUFFIX_PATTERNS: tuple[str, ...] = ("(emby)", "(silo)", "(mirror)", "(archive)", "emby")
 
 
 @dataclass(slots=True)
@@ -90,6 +106,7 @@ class WatchDepthAnalyzer:
         *,
         excluded_tags: tuple[str, ...] | list[str] = (),
         now_epoch_ms: int | None = None,
+        libraries: list[LibraryEngagementInput] | None = None,
     ) -> UserTasteSummary:
         now_ms = int(time.time() * 1000) if now_epoch_ms is None else now_epoch_ms
         hits: list[_EngagedHit] = []
@@ -200,9 +217,51 @@ class WatchDepthAnalyzer:
         genre_weights = _aggregate_genre_weights(scoring_hits)
         years = [float(h.year) for h in scoring_hits if h.year is not None and h.year > 1900]
         ep_counts = [float(h.episode_count) for h in scoring_hits if h.is_series and h.episode_count]
+        anime_ep_counts = [
+            float(h.episode_count) for h in scoring_hits if h.is_series and h.is_anime and h.episode_count
+        ]
+        live_ep_counts = [
+            float(h.episode_count) for h in scoring_hits if h.is_series and not h.is_anime and h.episode_count
+        ]
 
-        series_ratio = round(sum(1 for h in scoring_hits if h.is_series) / len(scoring_hits), 2) if scoring_hits else 0.5
-        anime_ratio = round(sum(1 for h in scoring_hits if h.is_anime) / len(scoring_hits), 2) if scoring_hits else 0.0
+        hit_weights = [
+            (0.3 if h.is_empty_shell else max(0.5, min(4.0, h.score / 40.0))) for h in scoring_hits
+        ]
+        total_hit_weight = sum(hit_weights)
+        series_ratio = (
+            round(sum(w for h, w in zip(scoring_hits, hit_weights, strict=False) if h.is_series) / total_hit_weight, 2)
+            if total_hit_weight > 0
+            else 0.5
+        )
+        anime_ratio = (
+            round(sum(w for h, w in zip(scoring_hits, hit_weights, strict=False) if h.is_anime) / total_hit_weight, 2)
+            if total_hit_weight > 0
+            else 0.0
+        )
+
+        lang_weights: dict[str, float] = {}
+        lang_tagged_count = 0
+        for entry in history:
+            if has_excluded_tag(entry.tags, excluded_tags):
+                continue
+            if entry.original_language and (entry.is_played or entry.play_count > 0 or entry.played_episodes > 0):
+                lang = entry.original_language.strip().lower()
+                if len(lang) >= 2:
+                    lang_weights[lang] = lang_weights.get(lang, 0.0) + 1.0
+                    lang_tagged_count += 1
+        lang_total = sum(lang_weights.values())
+        preferred_languages = (
+            {k: round(v / lang_total, 4) for k, v in lang_weights.items() if (v / lang_total) >= 0.08}
+            if lang_total > 0
+            else {}
+        )
+
+        lib_weights_map: dict[str, LibraryWeightResult] = {}
+        if libraries:
+            weighter = ProportionalLibraryWeighter()
+            for lw in weighter.compute(libraries):
+                lib_weights_map[lw.name] = lw
+
         in_progress_titles.sort(key=lambda pair: pair[0], reverse=True)
         hits.sort(key=lambda h: h.score, reverse=True)
 
@@ -224,6 +283,15 @@ class WatchDepthAnalyzer:
             median_episodes=(
                 linear_percentile(ep_counts, 0.50) if len(ep_counts) >= MIN_SAMPLES_FOR_CURVE else None
             ),
+            anime_median_episodes=(
+                linear_percentile(anime_ep_counts, 0.50) if len(anime_ep_counts) >= MIN_SAMPLES_FOR_CURVE else None
+            ),
+            live_median_episodes=(
+                linear_percentile(live_ep_counts, 0.50) if len(live_ep_counts) >= MIN_SAMPLES_FOR_CURVE else None
+            ),
+            preferred_languages=preferred_languages,
+            language_tagged_watch_count=lang_tagged_count,
+            library_weights=lib_weights_map,
         )
 
 
@@ -245,12 +313,43 @@ class ContinuingSeriesDetector:
         self._extended_window = extended_favorite_window_days
         self._extended_threshold = extended_completion_threshold
 
-    def evaluate(self, inp: ContinuingSeriesInput) -> ContinuingSeriesMatch:
-        ratio = (
-            inp.played_regular_episodes / inp.total_regular_episodes
-            if inp.total_regular_episodes > 0
-            else 0.0
+    def evaluate(
+        self,
+        inp: ContinuingSeriesInput,
+        *,
+        excluded_tags: tuple[str, ...] | list[str] = (),
+    ) -> ContinuingSeriesMatch:
+        if has_excluded_tag(inp.tags, excluded_tags):
+            return ContinuingSeriesMatch(
+                inp.title, False, 0, self._recent_window, 0.0, "excluded by tag"
+            )
+        recent_within_max = sum(
+            1
+            for ep in inp.new_regular_episodes
+            if ep.season > 0
+            and ep.episode > 0
+            and (
+                (ep.added_days_ago is not None and 0.0 <= ep.added_days_ago <= self._extended_window)
+                or (ep.premiere_days_ago is not None and 0.0 <= ep.premiere_days_ago <= self._extended_window)
+            )
         )
+        existed_before = max(0, inp.total_regular_episodes - recent_within_max)
+        prior_total = max(inp.played_regular_episodes, existed_before)
+        ratio = (inp.played_regular_episodes / prior_total) if prior_total > 0 else 0.0
+
+        if (
+            recent_within_max > BULK_IMPORT_MAX_NEW_EPISODES
+            or (recent_within_max >= BULK_IMPORT_UNWATCHED_BURST_MIN and existed_before == 0)
+            or (
+                inp.total_regular_episodes >= BULK_IMPORT_FULL_CATALOG_MIN
+                and recent_within_max >= inp.total_regular_episodes * BULK_IMPORT_FULL_CATALOG_RATIO
+            )
+        ):
+            return ContinuingSeriesMatch(
+                inp.title, False, 0, self._recent_window, round(ratio, 4),
+                f"rejected by bulk-import guard ({recent_within_max}/{inp.total_regular_episodes})",
+            )
+
         if inp.played_regular_episodes < self._min_played or ratio < self._min_completion:
             return ContinuingSeriesMatch(
                 inp.title, False, 0, self._recent_window, round(ratio, 4),
@@ -258,15 +357,16 @@ class ContinuingSeriesDetector:
             )
         window_days = (
             self._extended_window
-            if (inp.is_favorite or ratio >= self._extended_threshold)
+            if (inp.is_favorite or ratio >= self._extended_threshold or inp.max_episode_play_count >= 2)
             else self._recent_window
         )
         qualifying = [
             ep for ep in inp.new_regular_episodes
-            if ep.season != 0
+            if ep.season > 0
+            and ep.episode > 0
             and (
-                (ep.added_days_ago is not None and ep.added_days_ago <= window_days)
-                or (ep.premiere_days_ago is not None and ep.premiere_days_ago <= window_days)
+                (ep.added_days_ago is not None and 0.0 <= ep.added_days_ago <= window_days)
+                or (ep.premiere_days_ago is not None and 0.0 <= ep.premiere_days_ago <= window_days)
             )
         ]
         if not qualifying:
@@ -303,16 +403,19 @@ class ProportionalLibraryWeighter:
                 primary_units_total += units
                 primary_count += 1
 
+        all_eligible_units_total = sum(u for _, m, u in modes if m != "excluded")
         uniform_share = (1.0 / primary_count) if primary_count > 0 else 0.0
         results: list[LibraryWeightResult] = []
         for lib, mode, units in modes:
             if mode == "excluded":
                 results.append(LibraryWeightResult(lib.name, lib.collection_type, mode, 0.0, 0.0, 0.0, 0.0))
             elif mode == "dedup_only":
+                raw_share = (units / all_eligible_units_total) if all_eligible_units_total > 0 else 0.0
+                clamped = max(DEDUP_ONLY_FLOOR_SHARE, min(DEDUP_ONLY_MAX_SHARE, raw_share))
                 results.append(
                     LibraryWeightResult(
-                        lib.name, lib.collection_type, mode, units, 0.0,
-                        DEDUP_ONLY_FLOOR_SHARE, round(DEDUP_ONLY_FLOOR_SHARE * MAX_LIBRARY_BOOST, 4),
+                        lib.name, lib.collection_type, mode, units, round(raw_share, 4),
+                        round(clamped, 4), round(clamped * MAX_LIBRARY_BOOST, 4),
                     )
                 )
             else:

@@ -328,11 +328,71 @@ public class RecommendationSpecConformanceTests
         };
 
         Assert.Single(EveningPresetSelector.Filter(items, EveningPresetId.CatchUpNew));
-        Assert.Single(EveningPresetSelector.Filter(items, EveningPresetId.QuickAnime));
+        Assert.Single(EveningPresetSelector.Filter(items, EveningPresetId.Anime));
+        Assert.Equal("anime", EveningPresetSelector.NormalizeKey("quick_anime"));
+        Assert.Equal("anime", EveningPresetSelector.FindByKey("quick_anime")?.Key);
         Assert.Equal(2, EveningPresetSelector.Filter(items, EveningPresetId.BingeSeries).Count);
         Assert.Single(EveningPresetSelector.Filter(items, EveningPresetId.MovieNight));
         Assert.Equal(3, EveningPresetSelector.Filter(items, EveningPresetId.HiddenGems).Count);
+        Assert.Equal(3, EveningPresetSelector.Filter(items, EveningPresetId.Surprise).Count);
         Assert.Equal(3, EveningPresetSelector.Filter(items, EveningPresetId.All).Count);
+    }
+
+    [Fact]
+    public void Vector8_SpecV21ParityChecks_MatchExactly()
+    {
+        using var doc = LoadSpec();
+        var vec = GetVector(doc, "v21_era_midpoint_and_bulk_import_and_keys");
+
+        var era = vec.GetProperty("eraMidpoint");
+        Assert.Equal(
+            era.GetProperty("expectedBonus").GetDouble(),
+            TasteScorer.ComputeEraAffinityBonus(
+                era.GetProperty("candidateYear").GetDouble(),
+                era.GetProperty("p25Year").GetDouble(),
+                era.GetProperty("medianYear").GetDouble(),
+                era.GetProperty("p75Year").GetDouble()),
+            2);
+
+        var bulk = vec.GetProperty("bulkImportSeries");
+        var bulkEps = Enumerable.Range(1, bulk.GetProperty("newEpisodeCount").GetInt32())
+            .Select(ep => new EpisodeReleaseEntry(1, ep, 1, 1))
+            .ToList();
+        var bulkMatch = ContinuingSeriesDetector.Evaluate(new ContinuingSeriesInput
+        {
+            Title = bulk.GetProperty("title").GetString()!,
+            PlayedRegularEpisodes = bulk.GetProperty("playedRegularEpisodes").GetInt32(),
+            TotalRegularEpisodes = bulk.GetProperty("totalRegularEpisodes").GetInt32(),
+            NewRegularEpisodes = bulkEps,
+        });
+        Assert.Equal(bulk.GetProperty("expectedEligible").GetBoolean(), bulkMatch.IsEligible);
+
+        var emby = vec.GetProperty("standaloneEmbyLibrary");
+        Assert.Equal(
+            LibraryWeightMode.DedupOnly,
+            ProportionalLibraryWeighter.ClassifyLibrary(
+                emby.GetProperty("name").GetString()!,
+                emby.GetProperty("collectionType").GetString()!));
+
+        foreach (var fk in vec.GetProperty("franchiseKeys").EnumerateArray())
+        {
+            Assert.Equal(
+                fk.GetProperty("expected").GetString(),
+                RecommendationGenreHelpers.NormalizeFranchiseKey(fk.GetProperty("input").GetString()));
+        }
+
+        var mp = vec.GetProperty("matchPercent");
+        Assert.Equal(
+            mp.GetProperty("expected").GetInt32(),
+            RecommendationPoolMetrics.ComputeMatchPercent(
+                mp.GetProperty("score").GetDouble(),
+                mp.GetProperty("minScore").GetDouble(),
+                mp.GetProperty("maxScore").GetDouble()));
+
+        var alias = vec.GetProperty("presetAlias");
+        Assert.Equal(
+            alias.GetProperty("expectedCanonicalId").GetString(),
+            EveningPresetSelector.NormalizeKey(alias.GetProperty("input").GetString()));
     }
 
     private static RecommendationCandidate ParseCandidate(JsonElement el) => new()

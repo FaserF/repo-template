@@ -1,4 +1,4 @@
-"""Dataclasses and constants matching ``shared/recommendation-spec/recommendation-spec.json`` v2.0."""
+"""Dataclasses and constants matching ``shared/recommendation-spec/recommendation-spec.json`` v2.1."""
 
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ DEFAULT_NOISE_GENRES: tuple[str, ...] = (
 
 @dataclass(frozen=True, slots=True)
 class EveningPreset:
-    """Quick filter preset definition matching ``eveningQuickPresets`` in spec v2.0."""
+    """Quick filter preset definition matching ``eveningQuickPresets`` in spec v2.1."""
 
     id: str
     label: str
@@ -65,15 +65,17 @@ class EveningPreset:
     max_episode_runtime_min: int | None = None
     min_episode_count: int | None = None
     min_bayesian_rating: float | None = None
+    aliases: tuple[str, ...] = ()
 
 
 DEFAULT_EVENING_PRESETS: tuple[EveningPreset, ...] = (
     EveningPreset("all", "All Picks", ("movie", "series")),
-    EveningPreset("catch_up_new", "New Episodes (30d)", ("series",)),
-    EveningPreset("quick_anime", "20m Anime", ("series",), anime_only=True, max_episode_runtime_min=30),
+    EveningPreset("catch_up_new", "New Episodes", ("series",)),
+    EveningPreset("anime", "Anime", ("movie", "series"), anime_only=True, aliases=("quick_anime",)),
     EveningPreset("binge_series", "Binge Series", ("series",), min_episode_count=8),
     EveningPreset("movie_night", "Movie Night", ("movie",), min_bayesian_rating=7.0),
     EveningPreset("hidden_gems", "Hidden Gems", ("movie", "series"), min_bayesian_rating=7.2),
+    EveningPreset("surprise", "Surprise", ("movie", "series")),
 )
 
 
@@ -93,6 +95,8 @@ class RecommendationProfileConfig:
     excluded_tags: tuple[str, ...] = ()
     excluded_genres: tuple[str, ...] = DEFAULT_NOISE_GENRES
     excluded_languages: tuple[str, ...] = ()
+    subscribed_streaming_providers: tuple[str, ...] = ()
+    exclude_subscribed_providers: bool = False
     manual_scroll_pause_sec: int = 20
     source_mode: str = "hybrid"
 
@@ -141,6 +145,13 @@ class UserTasteSummary:
     median_year: float | None = None
     p75_year: float | None = None
     median_episodes: float | None = None
+    anime_median_episodes: float | None = None
+    live_median_episodes: float | None = None
+    explicit_ratings: dict[str, float] = field(default_factory=dict)
+    preferred_languages: dict[str, float] = field(default_factory=dict)
+    language_tagged_watch_count: int = 0
+    favorite_people: set[str] = field(default_factory=set)
+    library_weights: dict[str, LibraryWeightResult] = field(default_factory=dict)
 
 
 @dataclass(slots=True)
@@ -168,6 +179,11 @@ class RecommendationCandidate:
     reason: str = ""
     metadata_source: str = "local"
     slug: str = ""
+    streaming_providers: list[str] = field(default_factory=list)
+    people: list[str] = field(default_factory=list)
+    latest_season: int | None = None
+    latest_episode: int | None = None
+    latest_added_utc: str | None = None
 
 
 @dataclass(slots=True)
@@ -184,6 +200,7 @@ class RankedRecommendation:
     era_bonus_applied: float = 0.0
     length_bonus_applied: float = 0.0
     library_boost_applied: float = 0.0
+    match_percent: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -209,6 +226,7 @@ class ContinuingSeriesInput:
     max_episode_play_count: int = 1
     new_regular_episodes: list[EpisodeRelease] = field(default_factory=list)
     new_special_episodes: list[EpisodeRelease] = field(default_factory=list)
+    tags: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True, slots=True)

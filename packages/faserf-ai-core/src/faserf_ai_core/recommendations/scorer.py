@@ -6,10 +6,12 @@ import math
 from collections.abc import Collection
 
 from .helpers import (
+    compute_match_percent,
     expand_canonical_genres,
     is_likely_anime,
     is_series_media_type,
     normalize_franchise_key,
+    normalize_title_key,
 )
 from .models import (
     DEFAULT_EVENING_PRESETS,
@@ -152,36 +154,98 @@ class TasteScorer:
             + (2.5 if candidate.is_local_library else 0.0)
         )
         anime_bonus = ANIME_BONUS if (is_anime and taste.anime_affinity_ratio >= ANIME_AFFINITY_THRESHOLD) else 0.0
+        has_length_curve = is_series and candidate.episode_count is not None and (
+            (taste.anime_median_episodes if is_anime else taste.live_median_episodes)
+            or taste.median_episodes
+        )
+        preferred_median = (
+            (taste.anime_median_episodes if is_anime else taste.live_median_episodes)
+            or taste.median_episodes
+        )
+        length_bonus = (
+            self.score_length_affinity(candidate.episode_count, median_episodes=preferred_median)
+            if has_length_curve
+            else 0.0
+        )
         episode_bonus = 0.0
-        if is_series and candidate.episode_count is not None:
+        if not has_length_curve and is_series and candidate.episode_count is not None:
             if candidate.episode_count >= max(10, cfg.min_episodes):
                 episode_bonus = 3.0
             elif candidate.episode_count < 4:
                 episode_bonus = -4.0
 
+        has_era_curve = (
+            taste.p25_year is not None
+            and taste.median_year is not None
+            and taste.p75_year is not None
+            and candidate.year is not None
+        )
+        era_bonus = (
+            self.score_era_affinity(
+                candidate.year,
+                p25_year=taste.p25_year,
+                median_year=taste.median_year,
+                p75_year=taste.p75_year,
+            )
+            if has_era_curve
+            else 0.0
+        )
         year_bonus = 0.0
-        if candidate.year is not None:
+        if not has_era_curve and candidate.year is not None:
             if candidate.year >= 2018:
                 year_bonus = 2.5
             elif candidate.year >= 2010:
                 year_bonus = 1.0
 
-        era_bonus = self.score_era_affinity(
-            candidate.year,
-            p25_year=taste.p25_year,
-            median_year=taste.median_year,
-            p75_year=taste.p75_year,
-        )
-        length_bonus = (
-            self.score_length_affinity(candidate.episode_count, median_episodes=taste.median_episodes)
-            if is_series
-            else 0.0
-        )
         lib_boost = 0.0
-        if library_weights and candidate.library_name:
-            weight_entry = library_weights.get(candidate.library_name)
+        effective_lib_weights = library_weights or taste.library_weights
+        if effective_lib_weights and candidate.library_name:
+            weight_entry = effective_lib_weights.get(candidate.library_name)
             if weight_entry is not None:
                 lib_boost = weight_entry.boost
+
+        # Explicit rating (0-10 normalized) adjustment.
+        explicit_adj = 0.0
+        if taste.explicit_ratings:
+            title_key = normalize_title_key(candidate.title)
+            f_key = normalize_franchise_key(candidate.title)
+            tmdb_key = f"tmdb:{candidate.media_type}:{candidate.tmdb_id}" if candidate.tmdb_id else ""
+            explicit = (
+                taste.explicit_ratings.get(tmdb_key)
+                if tmdb_key
+                else None
+            )
+            if explicit is None and title_key:
+                explicit = taste.explicit_ratings.get(title_key)
+            if explicit is None and len(f_key) >= MIN_FRANCHISE_KEY_LEN:
+                explicit = taste.explicit_ratings.get(f_key)
+            if explicit is not None:
+                if explicit >= 8.0:
+                    explicit_adj = 4.5
+                elif explicit <= 5.5:
+                    explicit_adj = -6.0
+
+        # Language affinity penalty.
+        lang_adj = 0.0
+        if (
+            taste.preferred_languages
+            and taste.language_tagged_watch_count >= 5
+            and candidate.original_language
+        ):
+            lang = candidate.original_language.strip().lower()
+            if len(lang) >= 2 and lang not in taste.preferred_languages:
+                lang_adj = -4.5
+
+        # Subscribed DE streaming provider demotion.
+        provider_adj = 0.0
+        if (
+            not cfg.exclude_subscribed_providers
+            and cfg.subscribed_streaming_providers
+            and candidate.streaming_providers
+        ):
+            sub_set = {p.strip().lower() for p in cfg.subscribed_streaming_providers if p.strip()}
+            if any(p.strip().lower() in sub_set for p in candidate.streaming_providers):
+                provider_adj = -3.5
 
         drop_penalty = self.compute_early_drop_penalty(candidate, taste) if cfg.early_drop_penalty else 0.0
         total = (
@@ -194,6 +258,9 @@ class TasteScorer:
             + era_bonus
             + length_bonus
             + lib_boost
+            + explicit_adj
+            + lang_adj
+            + provider_adj
             - drop_penalty
         )
         return RankedRecommendation(
@@ -219,6 +286,11 @@ class TasteScorer:
     ) -> list[RankedRecommendation]:
         scored = [self.score(c, taste, config, library_weights=library_weights) for c in candidates]
         scored.sort(key=lambda r: r.score, reverse=True)
+        if scored:
+            min_s = min(r.score for r in scored)
+            max_s = max(r.score for r in scored)
+            for item in scored:
+                item.match_percent = compute_match_percent(item.score, min_s, max_s)
         return scored
 
 
@@ -299,37 +371,73 @@ class RatioQuotaSelector:
                 if idx not in used_indices and pred(item) and try_add(idx):  # type: ignore[operator]
                     taken += 1
 
+        if total_count >= 12 and (targets.target_movie_anime + targets.target_movie_non_anime) < 4:
+            deficit = 4 - (targets.target_movie_anime + targets.target_movie_non_anime)
+            take_non_anime = min(deficit, targets.target_series_non_anime)
+            take_anime = min(deficit - take_non_anime, targets.target_series_anime)
+            targets = ResolvedQuotaTargets(
+                series_ratio_pct=targets.series_ratio_pct,
+                anime_ratio_pct=targets.anime_ratio_pct,
+                target_series_anime=targets.target_series_anime - take_anime,
+                target_series_non_anime=targets.target_series_non_anime - take_non_anime,
+                target_movie_anime=targets.target_movie_anime,
+                target_movie_non_anime=targets.target_movie_non_anime + take_non_anime + take_anime,
+            )
+
+        if total_count >= 12 and (targets.target_series_non_anime + targets.target_movie_non_anime) < 4:
+            deficit = 4 - (targets.target_series_non_anime + targets.target_movie_non_anime)
+            take_series_anime = min(deficit, targets.target_series_anime)
+            take_movie_anime = min(deficit - take_series_anime, targets.target_movie_anime)
+            targets = ResolvedQuotaTargets(
+                series_ratio_pct=targets.series_ratio_pct,
+                anime_ratio_pct=targets.anime_ratio_pct,
+                target_series_anime=targets.target_series_anime - take_series_anime,
+                target_series_non_anime=targets.target_series_non_anime + take_series_anime,
+                target_movie_anime=targets.target_movie_anime - take_movie_anime,
+                target_movie_non_anime=targets.target_movie_non_anime + take_movie_anime,
+            )
+
         fill(targets.target_series_anime, lambda r: r.is_series and r.is_anime)
         fill(targets.target_series_non_anime, lambda r: r.is_series and not r.is_anime)
         fill(targets.target_movie_anime, lambda r: not r.is_series and r.is_anime)
         fill(targets.target_movie_non_anime, lambda r: not r.is_series and not r.is_anime)
 
-        if len(selected) < total_count:
-            series_deficit = max(
-                0, (targets.target_series_anime + targets.target_series_non_anime) - sum(1 for r in selected if r.is_series)
-            )
-            fill(series_deficit, lambda r: r.is_series)
-            movie_deficit = max(
-                0, (targets.target_movie_anime + targets.target_movie_non_anime) - sum(1 for r in selected if not r.is_series)
-            )
-            fill(movie_deficit, lambda r: not r.is_series)
-
-        if len(selected) < total_count:
-            for idx in range(len(ordered)):
+        # Animation-aware backfill matching C# RatioQuotaSelector.
+        prefer_anime = targets.anime_ratio_pct >= 50
+        for is_s, is_a in (
+            (True, not prefer_anime),
+            (False, prefer_anime),
+            (True, prefer_anime),
+            (False, not prefer_anime),
+        ):
+            if len(selected) >= total_count:
+                break
+            for idx, item in enumerate(ordered):
                 if len(selected) >= total_count:
                     break
-                try_add(idx)
+                if item.is_series == is_s and item.is_anime == is_a:
+                    try_add(idx)
         return selected
 
 
 class EveningPresetSelector:
-    """Applies canonical ``eveningQuickPresets`` filters to ranked recommendations."""
+    """Applies canonical ``eveningQuickPresets`` filters (Spec v2.1) with ``quick_anime`` -> ``anime`` alias."""
 
     def __init__(self, presets: tuple[EveningPreset, ...] = DEFAULT_EVENING_PRESETS) -> None:
-        self._presets = {p.id: p for p in presets}
+        self._presets: dict[str, EveningPreset] = {}
+        for p in presets:
+            self._presets[p.id] = p
+            for alias in p.aliases:
+                self._presets[alias] = p
+
+    @staticmethod
+    def normalize_preset_id(preset_id: str | None) -> str:
+        key = (preset_id or "all").strip().lower()
+        return "anime" if key == "quick_anime" else (key or "all")
 
     def get_preset(self, preset_id: str) -> EveningPreset:
-        return self._presets.get(preset_id, DEFAULT_EVENING_PRESETS[0])
+        key = (preset_id or "all").strip().lower()
+        return self._presets.get(key, DEFAULT_EVENING_PRESETS[0])
 
     def filter(
         self,

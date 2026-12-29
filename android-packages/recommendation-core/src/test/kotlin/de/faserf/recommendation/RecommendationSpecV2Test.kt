@@ -172,13 +172,18 @@ class RecommendationSpecV2Test {
         )
         assertEquals(3.0, scored.eraAffinityBonus, 0.01)
         assertEquals(3.0, scored.lengthAffinityBonus, 0.01)
-        assertEquals(ProportionalLibraryWeighter.MAX_LIBRARY_BOOST, scored.libraryBoost, 0.01)
+        val expectedAnimeShare = analyzed.libraryWeights["Anime"]!!.effectiveShare
+        assertEquals(
+            minOf(ProportionalLibraryWeighter.MAX_LIBRARY_BOOST, expectedAnimeShare * ProportionalLibraryWeighter.MAX_LIBRARY_BOOST),
+            scored.libraryBoost,
+            0.01,
+        )
     }
 
     @Test
     fun `evening preset selector filters all canonical 0-token presets`() {
         assertEquals(
-            listOf("all", "catch_up_new", "quick_anime", "binge_series", "movie_night", "hidden_gems"),
+            listOf("all", "catch_up_new", "anime", "binge_series", "movie_night", "hidden_gems", "surprise"),
             EveningPresetSelector.PRESETS.map { it.id },
         )
         val candidates = listOf(
@@ -286,6 +291,59 @@ class RecommendationSpecV2Test {
             assertEquals("/StreamHub/Recommendations/Request", req5.requestUrl!!.encodedPath)
             assertEquals(555, JSONObject(req5.body.readUtf8()).getInt("tmdbId"))
         }
+    }
+
+    @Test
+    fun `spec v21 parity checks match exactly`() {
+        val spec = loadSpec()
+        val vec = findVector(spec, "v21_era_midpoint_and_bulk_import_and_keys")
+
+        val era = vec.getJSONObject("eraMidpoint")
+        assertEquals(
+            era.getDouble("expectedBonus"),
+            TasteScorer.computeEraCurveBonus(
+                era.getInt("candidateYear"),
+                era.getDouble("p25Year"),
+                era.getDouble("medianYear"),
+                era.getDouble("p75Year"),
+            ),
+            0.01,
+        )
+
+        val bulk = vec.getJSONObject("bulkImportSeries")
+        val bulkEps = (1..bulk.getInt("newEpisodeCount")).map { ep ->
+            EpisodeReleaseInfo(season = 1, episode = ep, addedDaysAgo = 1.0, premiereDaysAgo = 1.0)
+        }
+        val bulkMatch = ContinuingSeriesDetector.evaluate(
+            ContinuingSeriesInput(
+                title = bulk.getString("title"),
+                playedRegularEpisodes = bulk.getInt("playedRegularEpisodes"),
+                totalRegularEpisodes = bulk.getInt("totalRegularEpisodes"),
+                newRegularEpisodes = bulkEps,
+            ),
+        )
+        assertEquals(bulk.getBoolean("expectedEligible"), bulkMatch.eligible)
+
+        val emby = vec.getJSONObject("standaloneEmbyLibrary")
+        assertEquals(
+            LibraryWeightMode.DEDUP_ONLY,
+            ProportionalLibraryWeighter.classifyMode(emby.getString("name"), emby.getString("collectionType")),
+        )
+
+        val fks = vec.getJSONArray("franchiseKeys")
+        for (i in 0 until fks.length()) {
+            val fk = fks.getJSONObject(i)
+            assertEquals(fk.getString("expected"), RecommendationGenreHelpers.normalizeFranchiseKey(fk.getString("input")))
+        }
+
+        val mp = vec.getJSONObject("matchPercent")
+        assertEquals(
+            mp.getInt("expected"),
+            TasteScorer.computeMatchPercent(mp.getDouble("score"), mp.getDouble("minScore"), mp.getDouble("maxScore")),
+        )
+
+        val alias = vec.getJSONObject("presetAlias")
+        assertEquals(alias.getString("expectedCanonicalId"), EveningPresetSelector.normalizePresetId(alias.getString("input")))
     }
 
     private fun loadSpec(): JSONObject =

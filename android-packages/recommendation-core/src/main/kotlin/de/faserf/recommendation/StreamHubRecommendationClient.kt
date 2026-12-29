@@ -231,6 +231,12 @@ class StreamHubRecommendationClient(
                     },
                     newRegularEpisodeCount = obj.optInt("newRegularEpisodeCount", 0),
                     hasNewEpisodesWithin30d = obj.optBoolean("hasNewEpisodesWithin30d", false),
+                    matchPercent = if (obj.has("matchPercent") && !obj.isNull("matchPercent")) obj.optInt("matchPercent") else null,
+                    streamingProviders = parseStringList(obj.optJSONArray("streamingProviders")),
+                    people = parseStringList(obj.optJSONArray("people")),
+                    latestSeason = if (obj.has("latestSeason") && !obj.isNull("latestSeason")) obj.optInt("latestSeason") else null,
+                    latestEpisode = if (obj.has("latestEpisode") && !obj.isNull("latestEpisode")) obj.optInt("latestEpisode") else null,
+                    latestAddedUtc = obj.optString("latestAddedUtc").takeIf { it.isNotBlank() },
                 ),
             )
         }
