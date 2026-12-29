@@ -54,7 +54,9 @@ class GitHubReleaseUpdateProvider:
         installed = self._installed_version().strip()
         raw_ch = str(context.get("channel") or "beta").lower()
         channel: Channel = "stable" if raw_ch == "stable" else ("dev" if raw_ch == "dev" else "beta")
-        result = await self._checker.check(repo, installed, channel=channel, force=bool(context.get("force", False)))
+        result = await self._checker.check(
+            repo, installed_version=installed, channel=channel, force=bool(context.get("force", False))
+        )
         target = result.target
         has_update = result.status == "available" and target is not None
         latest = target.tag_name.lstrip("vV") if target else installed
