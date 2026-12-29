@@ -188,12 +188,17 @@ cp "$SWITCH_DIR/audio-sysmodule/cevlon-audio.nsp" "$STANDALONE_STAGE/switch/cevl
 cp "$SWITCH_DIR/hud-overlay/cevlon-hud.ovl" "$STANDALONE_STAGE/switch/.overlays/cevlon-hud.ovl"
 cp "$SWITCH_DIR/hud-overlay/cevlon-hud.ovl" "$STANDALONE_STAGE/switch/cevlon-tv/stage/switch/.overlays/cevlon-hud.ovl"
 
-# 3. Optional signed installable NSP via hacBrewPack
+# 3. Optional signed installable forwarder NSP via nx-hbloader + hacBrewPack
 bash "$SWITCH_DIR/overlay/standalone/scripts/build_nsp.sh" \
     --nro "$SWITCH_DIR/app/cevlon-tv.nro" \
     --nacp "$SWITCH_DIR/app/cevlon-tv.nacp" \
+    --icon "$SWITCH_DIR/app/icon.jpg" \
+    --version "$APP_VERSION" \
+    --upstream-json "$UPSTREAM_JSON" \
     --out-dir "$OUT_DIR"
-if [[ -f "$OUT_DIR/cevlon-tv.nsp" ]]; then
+if [[ -f "$OUT_DIR/cevlon-tv-v${APP_VERSION}.nsp" ]]; then
+    cp "$OUT_DIR/cevlon-tv-v${APP_VERSION}.nsp" "$STANDALONE_STAGE/cevlon-tv-v${APP_VERSION}.nsp"
+elif [[ -f "$OUT_DIR/cevlon-tv.nsp" ]]; then
     cp "$OUT_DIR/cevlon-tv.nsp" "$STANDALONE_STAGE/cevlon-tv-v${APP_VERSION}.nsp"
 fi
 

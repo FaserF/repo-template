@@ -19,7 +19,7 @@ COMMON_DIR = SWITCH_ULAUNCH / "common"
 
 
 def test_upstream_json():
-    """Verify upstream.json pins XorTroll/uLaunch v1.2.7 and libtesla metadata."""
+    """Verify upstream.json pins uLaunch v1.2.7, libtesla, hacBrewPack, and nx-hbloader."""
     data = json.loads(UPSTREAM_JSON.read_text(encoding="utf-8"))
     assert data["branch"] == "unew"
     assert data["license"] == "GPL-2.0"
@@ -28,6 +28,25 @@ def test_upstream_json():
     assert data["release_asset_url"].endswith("/1.2.7/uLaunch.zip")
     assert data["libtesla_repo"] == "ppkantorski/libtesla"
     assert len(data["libtesla_sha"]) == 40
+    assert data["hacbrewpack_repo"] == "rlaphoenix/hacBrewPack"
+    assert len(data["hacbrewpack_sha"]) == 40
+    assert data["hbloader_repo"] == "switchbrew/nx-hbloader"
+    assert len(data["hbloader_sha"]) == 40
+
+
+def test_app_icon_valid_jpeg():
+    """Verify switch-ulaunch/app/icon.jpg exists and is a 256x256 JPEG."""
+    icon = SWITCH_ULAUNCH / "app" / "icon.jpg"
+    assert icon.is_file()
+    raw = icon.read_bytes()
+    assert raw.startswith(b"\xff\xd8\xff"), "icon.jpg must start with JPEG SOI marker"
+    assert raw.endswith(b"\xff\xd9"), "icon.jpg must end with JPEG EOI marker"
+    # Verify non-progressive SOF0 marker (0xFF 0xC0) and 256x256 dimensions
+    idx = raw.find(b"\xff\xc0")
+    assert idx != -1, "icon.jpg must be a baseline (SOF0) JPEG for Horizon OS"
+    height = int.from_bytes(raw[idx + 5 : idx + 7], "big")
+    width = int.from_bytes(raw[idx + 7 : idx + 9], "big")
+    assert (width, height) == (256, 256), f"Expected 256x256, got {width}x{height}"
 
 
 def test_theme_manifest_and_ui_tonal_glass():

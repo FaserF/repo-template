@@ -7,5 +7,9 @@
     "release_tag": "1.2.7",
     "release_asset_url": "https://github.com/XorTroll/uLaunch/releases/download/1.2.7/uLaunch.zip",
     "libtesla_repo": "ppkantorski/libtesla",
-    "libtesla_sha": "ad172e5e87a293725998114f67e2b0e951594fd9"
+    "libtesla_sha": "ad172e5e87a293725998114f67e2b0e951594fd9",
+    "hacbrewpack_repo": "rlaphoenix/hacBrewPack",
+    "hacbrewpack_sha": "745b16ecfc9ce055743067d200572204cb2aac6c",
+    "hbloader_repo": "switchbrew/nx-hbloader",
+    "hbloader_sha": "82b95122c5ae8dc059bf23893ba7623c72c86773"
 }
