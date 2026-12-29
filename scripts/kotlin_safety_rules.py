@@ -164,6 +164,42 @@ def check_unguarded_api31_calls(path: pathlib.Path, raw: str) -> list[str]:
     return errors
 
 
+def check_android_manifest_safety(manifest_path: pathlib.Path) -> list[str]:
+    """Flag DreamActivity process mismatches and RecognitionService missing metadata."""
+    try:
+        raw = manifest_path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    errors: list[str] = []
+    services = list(re.finditer(r"<service\b[\s\S]*?(?:/>|</service>)", raw))
+    dream_services = [m for m in services if "BIND_DREAM_SERVICE" in m.group(0)]
+    if any('android:process=":dream"' in m.group(0) for m in dream_services):
+        for m in dream_services:
+            if 'android:process=":dream"' not in m.group(0):
+                ln = raw.count("\n", 0, m.start()) + 1
+                errors.append(
+                    f"{manifest_path}:{ln}: [DREAM_ACTIVITY_PROCESS_MISMATCH] DreamService missing android:process=\":dream\""
+                )
+        act_match = re.search(
+            r"<activity\b[^>]*android:name=\"android\.service\.dreams\.DreamActivity\"[^>]*>",
+            raw,
+        )
+        if not act_match or 'android:process=":dream"' not in act_match.group(0):
+            errors.append(
+                f"{manifest_path}:1: [DREAM_ACTIVITY_PROCESS_MISMATCH] Manifest isolates DreamService in :dream "
+                "without binding android.service.dreams.DreamActivity to android:process=\":dream\""
+            )
+    for m in services:
+        block = m.group(0)
+        if "android.speech.RecognitionService" in block and 'android:name="android.speech"' not in block:
+            ln = raw.count("\n", 0, m.start()) + 1
+            errors.append(
+                f"{manifest_path}:{ln}: [RECOGNITION_SERVICE_MISSING_METADATA] RecognitionService missing "
+                '<meta-data android:name="android.speech" android:resource="@xml/..." />'
+            )
+    return errors
+
+
 def scan_extra_kotlin_rules(path: pathlib.Path, raw: str) -> list[str]:
     """Run all supplemental Kotlin safety rules against one source file."""
     return [

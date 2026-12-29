@@ -38,6 +38,8 @@ SKIP_DIRS = {
 }
 
 STUB_NOQA_RE = re.compile(r"#\s*noqa\s*:\s*[^\n]*\bstub\b", re.IGNORECASE)
+MODEL_NOQA_RE = re.compile(r"#\s*noqa\s*:\s*[^\n]*\bmodel\b", re.IGNORECASE)
+DEPRECATED_NOQA_RE = re.compile(r"#\s*noqa\s*:\s*[^\n]*\bdeprecated\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -157,6 +159,67 @@ def _check_handler_raise(
     return found
 
 
+def _check_extra_runtime_rules(
+    node: ast.AST,
+    rel_str: str,
+    lines: list[str],
+    *,
+    skip_prod_rules: bool,
+) -> list[HygieneViolation]:
+    if skip_prod_rules:
+        return []
+    out: list[HygieneViolation] = []
+    if isinstance(node, ast.ImportFrom) and node.module == "pychromecast.discovery":
+        for alias in node.names:
+            if alias.name == "discover_chromecasts":
+                line_txt = lines[node.lineno - 1] if 0 < node.lineno <= len(lines) else ""
+                if not DEPRECATED_NOQA_RE.search(line_txt):
+                    out.append(
+                        HygieneViolation(
+                            path=rel_str,
+                            line=node.lineno,
+                            rule="no-deprecated-pychromecast-discovery",
+                            message="Use CastBrowser instead of deprecated pychromecast.discovery.discover_chromecasts.",
+                        )
+                    )
+    elif isinstance(node, ast.Call):
+        line_txt = lines[node.lineno - 1] if 0 < node.lineno <= len(lines) else ""
+        if (
+            isinstance(node.func, ast.Attribute)
+            and node.func.attr == "getenv"
+            and len(node.args) >= 2
+            and isinstance(node.args[0], ast.Constant)
+            and node.args[0].value == "HUB_SUMMARY_MODEL"
+            and isinstance(node.args[1], ast.Constant)
+            and node.args[1].value == "fast"
+            and not MODEL_NOQA_RE.search(line_txt)
+        ):
+            out.append(
+                HygieneViolation(
+                    path=rel_str,
+                    line=node.lineno,
+                    rule="no-bare-fast-omniroute-model",
+                    message="Use 'auto/fast' instead of bare 'fast' (image-generation model) for HUB_SUMMARY_MODEL.",
+                )
+            )
+        for kw in node.keywords:
+            if (
+                kw.arg in {"model", "default_model"}
+                and isinstance(kw.value, ast.Constant)
+                and kw.value.value == "fast"
+                and not MODEL_NOQA_RE.search(line_txt)
+            ):
+                out.append(
+                    HygieneViolation(
+                        path=rel_str,
+                        line=node.lineno,
+                        rule="no-bare-fast-omniroute-model",
+                        message=f"Use 'auto/fast' instead of bare 'fast' for {kw.arg}= (OmniRoute rejects 'fast' on chat endpoints).",
+                    )
+                )
+    return out
+
+
 def check_file(
     path: Path,
     *,
@@ -232,6 +295,9 @@ def check_file(
     allowed_not_impl = _collect_allowed_not_impl_lines(tree)
 
     for node in ast.walk(tree):
+        violations.extend(
+            _check_extra_runtime_rules(node, rel_str, lines, skip_prod_rules=skip_stubs)
+        )
         if isinstance(node, ast.ExceptHandler):
             if len(node.body) == 1 and isinstance(node.body[0], ast.Pass):
                 violations.append(

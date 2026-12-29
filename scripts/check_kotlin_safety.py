@@ -20,9 +20,15 @@ import sys
 import tempfile
 
 try:
-    from kotlin_safety_rules import scan_extra_kotlin_rules
+    from kotlin_safety_rules import (
+        check_android_manifest_safety,
+        scan_extra_kotlin_rules,
+    )
 except ImportError:
-    from scripts.kotlin_safety_rules import scan_extra_kotlin_rules  # type: ignore[import-not-found,no-redef]
+    from scripts.kotlin_safety_rules import (  # type: ignore[import-not-found,no-redef]
+        check_android_manifest_safety,
+        scan_extra_kotlin_rules,
+    )
 
 __version__ = "12.6.5"
 
@@ -470,21 +476,19 @@ def main(argv: list[str]) -> int:
     for root in roots:
         if not root.exists():
             continue
-        files = [root] if root.is_file() else sorted(root.rglob("*.kt"))
-        for f in files:
+        for f in ([root] if root.is_file() else sorted(root.rglob("*.kt"))):
             if "build" in f.parts or ".gradle" in f.parts:
                 continue
             scanned += 1
-            all_errors.extend(
-                scan_kotlin_source(f, f.read_text(encoding="utf-8", errors="replace"))
-            )
+            all_errors.extend(scan_kotlin_source(f, f.read_text(encoding="utf-8", errors="replace")))
+        mfs = sorted(root.rglob("AndroidManifest.xml")) if root.is_dir() else ([root] if root.name == "AndroidManifest.xml" else [])
+        for mf in mfs:
+            if "build" not in mf.parts and ".gradle" not in mf.parts:
+                all_errors.extend(check_android_manifest_safety(mf))
     if all_errors:
         for err in all_errors:
             print(err, file=sys.stderr)
-        print(
-            f"check_kotlin_safety.py: FAILED ({len(all_errors)} issue(s) across {scanned} files)",
-            file=sys.stderr,
-        )
+        print(f"check_kotlin_safety.py: FAILED ({len(all_errors)} issue(s) across {scanned} files)", file=sys.stderr)
         return 1
     print(f"check_kotlin_safety.py: OK ({scanned} Kotlin files scanned, 0 issues)")
     return 0
