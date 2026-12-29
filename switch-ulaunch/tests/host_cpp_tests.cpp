@@ -1,4 +1,5 @@
 #include "cevlon_config.hpp"
+#include "cevlon_hub_client.hpp"
 #include "cevlon_mqtt_proto.hpp"
 #include "cevlon_theme_tokens.hpp"
 #include "cevlon_ulaunch_ctl.hpp"
@@ -124,6 +125,40 @@ static void test_ulaunch_and_sysmodules(const fs::path& tmp) {
     assert(fs::is_regular_file(sd / "atmosphere/contents/00FF000053484101/flags/boot2.flag.disabled"));
 }
 
+static void test_hub_parsers_and_base64() {
+    auto b64 = cevlon::hub::decode_base64("Q2V2bG9u");
+    assert(std::string(b64.begin(), b64.end()) == "Cevlon");
+    assert(cevlon::hub::url_encode_simple("hello world/1") == "hello%20world%2F1");
+
+    auto pair = cevlon::hub::parse_pairing_start_json(
+        R"({"token":"t123","user_code":"ABCD-EF","approve_url":"http://192.0.2.10:8198/?tv_pair=t123","qr_png_base64":"Q2V2bG9u"})"
+    );
+    assert(pair.ok && pair.token == "t123" && pair.user_code == "ABCD-EF");
+    assert(pair.verify_url == "http://192.0.2.10:8198/?tv_pair=t123");
+    assert(pair.qr_png_base64 == "Q2V2bG9u");
+
+    auto jf_url = cevlon::hub::parse_jellyfin_playback_json(
+        R"({"configured":true,"direct_stream_url":"http://192.0.2.10:8096/Videos/abc/stream","hls_url":"http://192.0.2.10:8096/Videos/abc/master.m3u8"})"
+    );
+    assert(jf_url == "http://192.0.2.10:8096/Videos/abc/stream");
+
+    auto yt_url = cevlon::hub::parse_youtube_playback_json(
+        R"({"resolved":true,"stream_url":"https://example.com/v.mp4","proxy_stream_url":"/api/v1/video/proxy"})"
+    );
+    assert(yt_url == "https://example.com/v.mp4");
+
+    auto audio_url = cevlon::hub::parse_resolve_audio_json(
+        R"({"extension_id":"waterfall","result":{"url":"https://example.com/track.flac","codec":"flac"}})"
+    );
+    assert(audio_url == "https://example.com/track.flac");
+
+    auto list = cevlon::hub::parse_media_list_json(
+        R"({"items":[{"id":"42","title":"Sample Track","artist":"Artist A","stream_url":"https://example.com/a.mp3"}]})",
+        "music"
+    );
+    assert(list.size() == 1 && list[0].id == "42" && list[0].stream_url == "https://example.com/a.mp3");
+}
+
 int main() {
     const fs::path tmp = fs::temp_directory_path() / "cevlon_switch_host_tests";
     fs::remove_all(tmp);
@@ -132,6 +167,7 @@ int main() {
     test_config_roundtrip(tmp);
     test_mqtt_proto();
     test_ulaunch_and_sysmodules(tmp);
+    test_hub_parsers_and_base64();
 
     assert(cevlon::theme::kBackground.r == 0x0A && cevlon::theme::kDesignWidth == 1280);
 

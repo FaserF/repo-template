@@ -26,6 +26,20 @@ on:
     secrets:
       SWITCH_PROD_KEYS:
         required: false
+  workflow_dispatch:
+    inputs:
+      app_version:
+        description: "Build version (leading v stripped automatically)"
+        type: string
+        default: "1.0.0-ci"
+      template_ref:
+        description: "Ref of FaserF/repo-template"
+        type: string
+        default: "refactor/centralization-v13"
+      runner:
+        description: "Runner environment ('ubuntu-latest' or 'self-hosted')"
+        type: string
+        default: "ubuntu-latest"
 
 permissions:
   contents: write
@@ -40,6 +54,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: github.event_name == 'workflow_call'
         with:
           path: target
 
@@ -51,25 +66,33 @@ jobs:
 
       - name: Run Centralized Switch Tests (Tokens, Scripts & Host C++17 Core)
         env:
-          TARGET_REPO: ${{ github.workspace }}/target
+          TARGET_REPO: ${{ github.event_name == 'workflow_call' && format('{0}/target', github.workspace) || format('{0}/repo-template', github.workspace) }}
         run: |
           python3 -m pip install --quiet pytest
           pytest -v repo-template/switch-ulaunch/tests/test_switch_ulaunch.py
 
-      - name: Build uLaunch Pack, Standalone NRO/NSP, Sysmodules & HUD Overlay
+      - name: Build uLaunch Pack, Standalone NRO/NSP, Sysmodules & libtesla HUD Overlay
         env:
           RAW_VERSION: ${{ inputs.app_version }}
           SWITCH_PROD_KEYS: ${{ secrets.SWITCH_PROD_KEYS }}
+          THEME_DIR: ${{ inputs.theme_dir || 'switch-tv' }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           APP_VERSION="${RAW_VERSION#v}"
           export APP_VERSION
           mkdir -p "${{ github.workspace }}/dist/switch"
+          TARGET_PATH="/work/repo-template"
+          THEME_PATH=""
+          if [[ "$EVENT_NAME" == "workflow_call" ]]; then
+            TARGET_PATH="/work/target"
+            THEME_PATH="/work/target/${THEME_DIR}"
+          fi
           docker run --rm \
             -v "${{ github.workspace }}:/work" \
             -e "APP_VERSION=${APP_VERSION}" \
             -e "SWITCH_PROD_KEYS=${SWITCH_PROD_KEYS}" \
-            -e "THEME_OVERRIDE_DIR=/work/target/${{ inputs.theme_dir }}" \
-            -e "TARGET_DIR=/work/target" \
+            -e "THEME_OVERRIDE_DIR=${THEME_PATH}" \
+            -e "TARGET_DIR=${TARGET_PATH}" \
             -e "OUT_DIR=/work/dist/switch" \
             -w /work \
             devkitpro/devkita64:latest \
@@ -83,7 +106,7 @@ jobs:
           retention-days: 14
 
       - name: Attach Switch Artifacts to Major Release
-        if: inputs.release_tag != ''
+        if: github.event_name == 'workflow_call' && inputs.release_tag != ''
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ inputs.release_tag }}

@@ -5,23 +5,25 @@ endif
 TOPDIR ?= $(CURDIR)
 include $(DEVKITPRO)/libnx/switch_rules
 
-TARGET      := cevlon-hud
-BUILD       := build
-SOURCES     := source ../common/src
-INCLUDES    := ../common/include
+TARGET       := cevlon-hud
+BUILD        := build
+SOURCES      := source ../common/src
+LIBTESLA_DIR ?= ../third_party/libtesla
+INCLUDES     := ../common/include $(LIBTESLA_DIR)/include
+NO_ICON      := 1
 
-APP_TITLE   := Cevlon HUD
-APP_AUTHOR  := FaserF
-APP_VERSION ?= 1.0.0
+APP_TITLE    := Cevlon HUD
+APP_AUTHOR   := FaserF
+APP_VERSION  ?= 1.0.0
 
-ARCH        := -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
-CFLAGS      := -g -Wall -O2 -ffunction-sections $(ARCH) $(INCLUDE) -D__SWITCH__
-CXXFLAGS    := $(CFLAGS) -std=gnu++17 -fno-exceptions
-LDFLAGS     = -specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
-LIBS        := -lnx
-LIBDIRS     := $(LIBNX)
+ARCH         := -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
+CFLAGS       := -g -Wall -O2 -ffunction-sections $(ARCH) $(INCLUDE) -D__SWITCH__
+CXXFLAGS     := $(CFLAGS) -fno-exceptions -std=c++20
+LDFLAGS      = -specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
+LIBS         := -lnx -lm
+LIBDIRS      := $(PORTLIBS) $(LIBNX)
 
-export LD   := $(CXX)
+export LD    := $(CXX)
 
 ifneq ($(BUILD),$(notdir $(CURDIR)))
 
@@ -32,7 +34,7 @@ export DEPSDIR  := $(CURDIR)/$(BUILD)
 
 CPPFILES        := $(notdir $(wildcard source/*.cpp)) cevlon_ulaunch_ctl.cpp
 export OFILES   := $(CPPFILES:.cpp=.o)
-export INCLUDE  := $(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) $(foreach dir,$(LIBDIRS),-I$(dir)/include)
+export INCLUDE  := $(foreach dir,$(INCLUDES),-I$(abspath $(dir))) $(foreach dir,$(LIBDIRS),-I$(dir)/include)
 export LIBPATHS := $(foreach dir,$(LIBDIRS),-L$(dir)/lib)
 
 .PHONY: $(BUILD) clean all

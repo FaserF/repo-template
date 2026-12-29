@@ -1,5 +1,7 @@
 #include "ui_shell.hpp"
 
+#include <SDL2/SDL_image.h>
+
 #include <cstdio>
 #include <ctime>
 
@@ -28,20 +30,12 @@ std::string current_clock_hhmm() {
     return buf;
 }
 
-std::uint32_t hash_cell(const std::string& s, int gx, int gy) {
-    std::uint32_t h = 2166136261u ^ static_cast<std::uint32_t>(gx * 131 + gy * 977);
-    for (unsigned char c : s) {
-        h ^= c;
-        h *= 16777619u;
-    }
-    return h;
-}
-
 }  // namespace
 
 bool UiShell::init(const char* title) {
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) != 0) return false;
     TTF_Init();
+    IMG_Init(IMG_INIT_PNG);
     window_ = SDL_CreateWindow(
         title,
         SDL_WINDOWPOS_CENTERED,
@@ -70,6 +64,16 @@ bool UiShell::init(const char* title) {
         font_md_ = TTF_OpenFont(chosen, 21);
         font_lg_ = TTF_OpenFont(chosen, 28);
     }
+#ifdef __SWITCH__
+    if (!font_md_) {
+        PlFontData font_data{};
+        if (R_SUCCEEDED(plGetSharedFontByType(&font_data, PlSharedFontType_Standard))) {
+            font_sm_ = TTF_OpenFontRW(SDL_RWFromConstMem(font_data.address, static_cast<int>(font_data.size)), 1, 16);
+            font_md_ = TTF_OpenFontRW(SDL_RWFromConstMem(font_data.address, static_cast<int>(font_data.size)), 1, 21);
+            font_lg_ = TTF_OpenFontRW(SDL_RWFromConstMem(font_data.address, static_cast<int>(font_data.size)), 1, 28);
+        }
+    }
+#endif
     return true;
 }
 
@@ -82,6 +86,7 @@ void UiShell::shutdown() {
     if (window_) SDL_DestroyWindow(window_);
     renderer_ = nullptr;
     window_ = nullptr;
+    IMG_Quit();
     TTF_Quit();
     SDL_Quit();
 }
@@ -176,24 +181,24 @@ void UiShell::draw_status_footer(const std::string& text) {
     draw_text("[L/R] Tabs   [A] Open   [Y] Refresh/Search   [+] Exit", cevlon::theme::kDesignWidth - 490, fy + 12, cevlon::theme::kSecondary, 16);
 }
 
-void UiShell::draw_pairing_qr(const std::string& payload, int x, int y, int size_px) {
-    constexpr int kGrid = 21;
-    const int cell = size_px / kGrid;
-    fill_rect(x - 8, y - 8, cell * kGrid + 16, cell * kGrid + 16, {255, 255, 255, 255});
-    for (int gy = 0; gy < kGrid; ++gy) {
-        for (int gx = 0; gx < kGrid; ++gx) {
-            const bool finder = (gx < 7 && gy < 7) || (gx >= kGrid - 7 && gy < 7) || (gx < 7 && gy >= kGrid - 7);
-            bool dark = false;
-            if (finder) {
-                int lx = gx >= kGrid - 7 ? gx - (kGrid - 7) : gx;
-                int ly = gy >= kGrid - 7 ? gy - (kGrid - 7) : gy;
-                dark = (lx == 0 || lx == 6 || ly == 0 || ly == 6 || (lx >= 2 && lx <= 4 && ly >= 2 && ly <= 4));
-            } else {
-                dark = (hash_cell(payload, gx, gy) & 1u) != 0u;
+void UiShell::draw_pairing_qr(const std::string& qr_png_base64, int x, int y, int size_px) {
+    fill_rect(x - 10, y - 10, size_px + 20, size_px + 20, {255, 255, 255, 255});
+    if (!qr_png_base64.empty() && renderer_) {
+        std::vector<std::uint8_t> png = cevlon::hub::decode_base64(qr_png_base64);
+        if (!png.empty()) {
+            SDL_RWops* rw = SDL_RWFromConstMem(png.data(), static_cast<int>(png.size()));
+            if (rw) {
+                SDL_Texture* tex = IMG_LoadTexture_RW(renderer_, rw, 1);
+                if (tex) {
+                    SDL_Rect dst{x, y, size_px, size_px};
+                    SDL_RenderCopy(renderer_, tex, nullptr, &dst);
+                    SDL_DestroyTexture(tex);
+                    return;
+                }
             }
-            if (dark) fill_rect(x + gx * cell, y + gy * cell, cell, cell, {10, 14, 23, 255});
         }
     }
+    draw_text("Use pairing code", x + 16, y + size_px / 2 - 12, {10, 14, 23, 255}, 18);
 }
 
 std::string prompt_keyboard(const std::string& guide_text, const std::string& initial) {

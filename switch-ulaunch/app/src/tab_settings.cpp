@@ -26,8 +26,10 @@ void poll_pairing_if_active(AppState& state) {
         if (!res.hub_url.empty()) state.config.hub_url = res.hub_url;
         cevlon::hub::fetch_switch_bootstrap(state.config);
         persist_config(state);
+        cevlon::hub::register_switch_device(state.config, "1.0.0", state.ulaunch_active);
         state.pairing_active = false;
         state.pairing_token.clear();
+        state.pairing_qr_b64.clear();
         state.status_banner = "Paired with Cevlon Hub & MQTT configured!";
     } else if (res.status == "expired") {
         state.pairing_active = false;
@@ -52,10 +54,10 @@ void draw_tab_settings(UiShell& ui, const AppState& state) {
         ui.draw_card(sx, 126 + i * 82, 680, 68, items[i][0], items[i][1], state.focus_index == i);
     }
 
-    if (state.pairing_active && !state.pairing_url.empty()) {
+    if (state.pairing_active && (!state.pairing_qr_b64.empty() || !state.pairing_url.empty())) {
         ui.fill_rect(790, 126, 420, 400, cevlon::theme::kSurface);
         ui.stroke_rect(790, 126, 420, 400, cevlon::theme::kAccent, 2);
-        ui.draw_pairing_qr(state.pairing_url, 895, 166, 210);
+        ui.draw_pairing_qr(state.pairing_qr_b64, 895, 166, 210);
         ui.draw_text("Code: " + state.pairing_code, 890, 400, cevlon::theme::kForeground, 26);
         ui.draw_text("Scan or approve in Cevlon Web/Phone", 828, 448, cevlon::theme::kSecondary, 16);
     } else {
@@ -82,6 +84,7 @@ void handle_tab_settings_action(AppState& state, int action_id) {
                 state.pairing_token = sess.token;
                 state.pairing_code = sess.user_code;
                 state.pairing_url = sess.verify_url;
+                state.pairing_qr_b64 = sess.qr_png_base64;
                 state.status_banner = "Pairing started — approve code " + sess.user_code;
             } else {
                 state.status_banner = "Could not start pairing with Hub";

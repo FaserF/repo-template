@@ -12,8 +12,8 @@ All Nintendo Switch CFW C++17 source code, design-token sync, build scripts, and
 2. **Atmosphere Sysmodules & HUD Overlay (replaces `ErSeraph/switch-assistant`)**:
    - `sysmodule/` (`00FF000043455601`, `1.5 MB` heap) — Self-contained MQTT 3.1.1 client publishing LWT availability, `cevlon/device/{id}/discovery`, and delta `telemetry`; receives `notify`, `power`, `screen`, `brightness`, and `media_player` commands.
    - `audio-sysmodule/` (`00FF000043455602`, `2.0 MB` heap) — Streams S16LE PCM from Cevlon Hub `/api/v1/switch/audio-stream` directly to `libnx` `audout`.
-   - `hud-overlay/` (`cevlon-hud.ovl`) — Displays incoming HA HUD popups and quick background-music / uLaunch / sleep controls.
-3. **Optional `XorTroll/uLaunch` Home Menu Replacement (`theme/cevlon-tv/`)** — `0100000000001000`, **disabled by default** (`exefs.nsp.disabled`). Styled from `tokens/tv-tonal-glass.json` + `shared/tv-ui-core/.../TvTheme.kt` via `scripts/sync_design_tokens.py`.
+   - `hud-overlay/` (`cevlon-hud.ovl`) — Real `libtesla` (`tsl::Overlay`) Ultrahand/Tesla overlay showing incoming HA HUD popups and quick background-music / uLaunch / sleep controls.
+3. **Optional `XorTroll/uLaunch` v1.2.7 Home Menu Replacement (`theme/cevlon-tv/`)** — `0100000000001000`, bundled from the pinned official release as `exefs.nsp.disabled` (**disabled by default**). Styled from `tokens/tv-tonal-glass.json` + `shared/tv-ui-core/.../TvTheme.kt` via `scripts/sync_design_tokens.py`.
 
 ## CI Cadence
 
@@ -22,6 +22,7 @@ All Nintendo Switch CFW C++17 source code, design-token sync, build scripts, and
 
 ## Credits & Licenses
 
-- **[XorTroll/uLaunch](https://github.com/XorTroll/uLaunch)** — GPL-2.0 (pinned in `upstream.json`).
+- **[XorTroll/uLaunch](https://github.com/XorTroll/uLaunch)** — GPL-2.0 (v1.2.7 pinned in `upstream.json`).
+- **[ppkantorski/libtesla](https://github.com/ppkantorski/libtesla)** / **WerWolv/libtesla** — GPL-2.0 (Switch overlay UI library).
 - **[ErSeraph/switch-assistant](https://github.com/ErSeraph/switch-assistant)** — MIT License, Copyright (c) 2026 ErSeraph (inspiration for Atmosphere MQTT sysmodule & in-game notification overlay).
-- **devkitPro (`devkitA64` / `libnx`)**, **SDL2 / SDL2_ttf**, and **libmpv / FFmpeg**.
+- **devkitPro (`devkitA64` / `libnx`)**, **SDL2 / SDL2_image / SDL2_ttf**, and **libmpv / FFmpeg**.

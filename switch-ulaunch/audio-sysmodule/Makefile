@@ -7,7 +7,7 @@ include $(DEVKITPRO)/libnx/switch_rules
 
 TARGET      := cevlon-audio
 BUILD       := build
-SOURCES     := source
+SOURCES     := source ../common/src
 INCLUDES    := ../common/include
 CONFIG_JSON := cevlon-audio.json
 
@@ -27,7 +27,7 @@ export TOPDIR   := $(CURDIR)
 export VPATH    := $(foreach dir,$(SOURCES),$(CURDIR)/$(dir))
 export DEPSDIR  := $(CURDIR)/$(BUILD)
 
-CPPFILES        := $(notdir $(wildcard source/*.cpp))
+CPPFILES        := $(notdir $(wildcard source/*.cpp)) cevlon_config.cpp
 export OFILES   := $(CPPFILES:.cpp=.o)
 export INCLUDE  := $(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) $(foreach dir,$(LIBDIRS),-I$(dir)/include)
 export LIBPATHS := $(foreach dir,$(LIBDIRS),-L$(dir)/lib)

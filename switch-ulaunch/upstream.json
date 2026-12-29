@@ -3,5 +3,9 @@
     "commit_sha": "6e0e1de633eec601fb527aadb602abe3bc817541",
     "license": "GPL-2.0",
     "attribution": "XorTroll/uLaunch",
-    "upstream_url": "https://github.com/XorTroll/uLaunch"
+    "upstream_url": "https://github.com/XorTroll/uLaunch",
+    "release_tag": "1.2.7",
+    "release_asset_url": "https://github.com/XorTroll/uLaunch/releases/download/1.2.7/uLaunch.zip",
+    "libtesla_repo": "ppkantorski/libtesla",
+    "libtesla_sha": "ad172e5e87a293725998114f67e2b0e951594fd9"
 }

@@ -10,7 +10,9 @@ void refresh_media_tab(AppState& state, const std::string& query) {
         return;
     }
     if (state.media_source == 0) {
-        state.media_items = cevlon::hub::fetch_jellyfin_libraries(state.config);
+        state.media_items = query.empty()
+            ? cevlon::hub::fetch_jellyfin_continue_watching(state.config)
+            : cevlon::hub::search_jellyfin(state.config, query);
         state.status_banner = "Loaded Jellyfin items: " + std::to_string(state.media_items.size());
     } else {
         const std::string q = query.empty() ? "trending" : query;
@@ -51,7 +53,8 @@ void handle_tab_media_action(AppState& state, int action_id) {
         return;
     }
     if (action_id == 1) {
-        std::string query = state.media_source == 1 ? prompt_keyboard("Search YouTube", "") : "";
+        const char* prompt = state.media_source == 1 ? "Search YouTube" : "Search Jellyfin (empty = Continue)";
+        std::string query = prompt_keyboard(prompt, "");
         refresh_media_tab(state, query);
         return;
     }

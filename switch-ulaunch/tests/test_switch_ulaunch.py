@@ -19,11 +19,15 @@ COMMON_DIR = SWITCH_ULAUNCH / "common"
 
 
 def test_upstream_json():
-    """Verify upstream.json pins XorTroll/uLaunch metadata."""
+    """Verify upstream.json pins XorTroll/uLaunch v1.2.7 and libtesla metadata."""
     data = json.loads(UPSTREAM_JSON.read_text(encoding="utf-8"))
     assert data["branch"] == "unew"
     assert data["license"] == "GPL-2.0"
     assert "commit_sha" in data and len(data["commit_sha"]) == 40
+    assert data["release_tag"] == "1.2.7"
+    assert data["release_asset_url"].endswith("/1.2.7/uLaunch.zip")
+    assert data["libtesla_repo"] == "ppkantorski/libtesla"
+    assert len(data["libtesla_sha"]) == 40
 
 
 def test_theme_manifest_and_ui_tonal_glass():
@@ -101,10 +105,12 @@ def test_host_cpp17_core(tmp_path: Path):
             "-std=c++17",
             "-Wall",
             "-Wextra",
+            "-DCEVLON_HUB_PARSER_ONLY",
             "-I",
             str(COMMON_DIR / "include"),
             str(SWITCH_ULAUNCH / "tests" / "host_cpp_tests.cpp"),
             str(COMMON_DIR / "src" / "cevlon_config.cpp"),
+            str(COMMON_DIR / "src" / "cevlon_hub_client.cpp"),
             str(COMMON_DIR / "src" / "cevlon_mqtt_proto.cpp"),
             str(COMMON_DIR / "src" / "cevlon_ulaunch_ctl.cpp"),
             "-o",

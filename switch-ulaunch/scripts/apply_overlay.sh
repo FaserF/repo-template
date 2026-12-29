@@ -27,9 +27,14 @@ OUT_DIR="${OUT_DIR:-$SWITCH_DIR/output}"
 BRANCH="$(python3 -c "import json, sys; print(json.load(open(sys.argv[1], encoding='utf-8'))['branch'])" "$UPSTREAM_JSON")"
 COMMIT_SHA="$(python3 -c "import json, sys; print(json.load(open(sys.argv[1], encoding='utf-8'))['commit_sha'])" "$UPSTREAM_JSON")"
 LICENSE="$(python3 -c "import json, sys; print(json.load(open(sys.argv[1], encoding='utf-8'))['license'])" "$UPSTREAM_JSON")"
+ULAUNCH_ZIP_URL="$(python3 -c "import json, sys; print(json.load(open(sys.argv[1], encoding='utf-8'))['release_asset_url'])" "$UPSTREAM_JSON")"
+ULAUNCH_TAG="$(python3 -c "import json, sys; print(json.load(open(sys.argv[1], encoding='utf-8'))['release_tag'])" "$UPSTREAM_JSON")"
+LIBTESLA_REPO="$(python3 -c "import json, sys; print(json.load(open(sys.argv[1], encoding='utf-8'))['libtesla_repo'])" "$UPSTREAM_JSON")"
+LIBTESLA_SHA="$(python3 -c "import json, sys; print(json.load(open(sys.argv[1], encoding='utf-8'))['libtesla_sha'])" "$UPSTREAM_JSON")"
 
 echo "=== Cevlon TV Switch Release Builder (v${APP_VERSION}) ==="
-echo "Upstream: XorTroll/uLaunch branch $BRANCH @ $COMMIT_SHA (License: $LICENSE)"
+echo "Upstream: XorTroll/uLaunch v${ULAUNCH_TAG} branch $BRANCH @ $COMMIT_SHA (License: $LICENSE)"
+echo "Overlay:  ${LIBTESLA_REPO} @ ${LIBTESLA_SHA}"
 echo "Output:   $OUT_DIR"
 
 if [[ $DRY_RUN -eq 1 ]]; then
@@ -61,6 +66,30 @@ python3 "$SWITCH_DIR/scripts/sync_design_tokens.py" \
 cp "$UPSTREAM_JSON" "$ULAUNCH_STAGE/config/cevlon/ulaunch-upstream.json"
 [[ -n "$THEME_OVERRIDE_DIR" && -f "$THEME_OVERRIDE_DIR/README.md" ]] && cp "$THEME_OVERRIDE_DIR/README.md" "$ULAUNCH_STAGE/README-SWITCH.md"
 [[ -n "$TARGET_DIR" && -f "$TARGET_DIR/THIRD_PARTY_NOTICES.md" ]] && cp "$TARGET_DIR/THIRD_PARTY_NOTICES.md" "$ULAUNCH_STAGE/THIRD_PARTY_NOTICES.md"
+
+echo "Downloading pinned XorTroll/uLaunch v${ULAUNCH_TAG}..."
+curl -fsSL -o "$WORK_TMP/ulaunch-upstream.zip" "$ULAUNCH_ZIP_URL"
+python3 - "$WORK_TMP/ulaunch-upstream.zip" "$ULAUNCH_STAGE" <<'PY'
+import pathlib, sys, zipfile
+zip_path, stage_dir = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+found_exefs = False
+with zipfile.ZipFile(zip_path, "r") as zf:
+    for info in zf.infolist():
+        if info.is_dir():
+            continue
+        name = info.filename.lstrip("/")
+        if name == "atmosphere/contents/0100000000001000/exefs.nsp":
+            dst = stage_dir / "atmosphere/contents/0100000000001000/exefs.nsp.disabled"
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(zf.read(info))
+            found_exefs = True
+        elif name.startswith(("ulaunch/bin/", "ulaunch/lang/", "switch/uManager.nro")):
+            dst = stage_dir / name
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(zf.read(info))
+if not found_exefs:
+    raise SystemExit("ERROR: exefs.nsp not found in pinned XorTroll/uLaunch zip")
+PY
 
 cat > "$ULAUNCH_STAGE/config/cevlon/config.example.json" <<'JSON'
 {
@@ -125,7 +154,7 @@ export PATH="$DEVKITPRO/tools/bin:$DEVKITA64/bin:$PATH"
 
 if command -v dkp-pacman >/dev/null 2>&1; then
     echo "Ensuring required Switch portlibs are installed..."
-    dkp-pacman -Sy --noconfirm --needed switch-sdl2 switch-sdl2_ttf switch-curl switch-mbedtls switch-zlib || true
+    dkp-pacman -Sy --noconfirm --needed switch-sdl2 switch-sdl2_image switch-sdl2_ttf switch-curl switch-mbedtls switch-zlib || true
     if dkp-pacman -S --noconfirm --needed switch-libmpv switch-ffmpeg; then
         export CEVLON_WITH_MPV=1
     else
@@ -134,10 +163,15 @@ if command -v dkp-pacman >/dev/null 2>&1; then
     fi
 fi
 
+echo "Fetching pinned ${LIBTESLA_REPO} @ ${LIBTESLA_SHA}..."
+mkdir -p "$WORK_TMP/libtesla"
+curl -fsSL "https://github.com/${LIBTESLA_REPO}/archive/${LIBTESLA_SHA}.tar.gz" \
+    | tar -xz --strip-components=1 -C "$WORK_TMP/libtesla"
+
 make -C "$SWITCH_DIR/app" APP_VERSION="$APP_VERSION" CEVLON_WITH_MPV="${CEVLON_WITH_MPV:-0}"
 make -C "$SWITCH_DIR/sysmodule"
 make -C "$SWITCH_DIR/audio-sysmodule"
-make -C "$SWITCH_DIR/hud-overlay"
+make -C "$SWITCH_DIR/hud-overlay" APP_VERSION="$APP_VERSION" LIBTESLA_DIR="$WORK_TMP/libtesla"
 
 cp "$SWITCH_DIR/app/cevlon-tv.nro" "$STANDALONE_STAGE/switch/cevlon-tv/cevlon-tv.nro"
 cp "$SWITCH_DIR/app/cevlon-tv.nacp" "$STANDALONE_STAGE/switch/cevlon-tv/cevlon-tv.nacp"

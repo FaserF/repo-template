@@ -1,13 +1,17 @@
+#include "cevlon_config.hpp"
 #include "cevlon_mini_json.hpp"
 
 #include <arpa/inet.h>
 #include <netdb.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <unistd.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -43,8 +47,10 @@ extern "C" {
         };
         socketInitialize(&sock_cfg);
         audoutInitialize();
+        audoutStartAudioOut();
     }
     void __appExit(void) {
+        audoutStopAudioOut();
         audoutExit();
         socketExit();
         fsdevUnmountAll();
@@ -56,8 +62,11 @@ extern "C" {
 
 namespace {
 
+constexpr const char* kConfigPath = "sdmc:/config/cevlon/config.json";
 constexpr const char* kAudioCmdPath = "sdmc:/config/cevlon/audio_cmd.json";
 constexpr const char* kAudioStatePath = "sdmc:/config/cevlon/audio_state.json";
+
+alignas(0x1000) std::uint8_t g_pcm_buf[0x4000];
 
 struct AudioState {
     bool playing = false;
@@ -65,10 +74,14 @@ struct AudioState {
     int volume = 80;
     std::string url;
     std::string title;
+    std::string token;
 };
 
-void write_state(const AudioState& st) {
-    std::ofstream ofs(kAudioStatePath, std::ios::binary | std::ios::trunc);
+void write_state_atomic(const AudioState& st) {
+    std::error_code ec;
+    std::filesystem::create_directories(std::filesystem::path(kAudioStatePath).parent_path(), ec);
+    const std::string tmp = std::string(kAudioStatePath) + ".tmp";
+    std::ofstream ofs(tmp, std::ios::binary | std::ios::trunc);
     if (!ofs.is_open()) return;
     ofs << "{"
         << "\"playing\":" << (st.playing ? "true" : "false") << ","
@@ -76,9 +89,13 @@ void write_state(const AudioState& st) {
         << "\"volume\":" << st.volume << ","
         << "\"title\":" << cevlon::json::quote(st.title)
         << "}\n";
+    ofs.flush();
+    ofs.close();
+    std::remove(kAudioStatePath);
+    std::rename(tmp.c_str(), kAudioStatePath);
 }
 
-bool read_and_consume_cmd(AudioState& st) {
+bool read_and_consume_cmd(AudioState& st, const cevlon::config::CevlonConfig& cfg) {
     std::ifstream ifs(kAudioCmdPath, std::ios::binary);
     if (!ifs.is_open()) return false;
     std::ostringstream oss;
@@ -94,6 +111,7 @@ bool read_and_consume_cmd(AudioState& st) {
     if (action == "play") {
         if (!strings["url"].empty()) st.url = strings["url"];
         if (!strings["title"].empty()) st.title = strings["title"];
+        st.token = !strings["token"].empty() ? strings["token"] : cfg.device_token;
         st.playing = !st.url.empty();
         st.paused = false;
     } else if (action == "pause") {
@@ -107,7 +125,7 @@ bool read_and_consume_cmd(AudioState& st) {
         int vol = static_cast<int>(cevlon::json::MiniParser::parse_int(raws["volume"], st.volume));
         st.volume = std::clamp(vol, 0, 100);
     }
-    write_state(st);
+    write_state_atomic(st);
     return true;
 }
 
@@ -129,7 +147,7 @@ bool parse_http_url(const std::string& url, std::string& host, std::string& port
     return !host.empty();
 }
 
-int open_pcm_stream(const std::string& url) {
+int open_pcm_stream(const std::string& url, const std::string& bearer_token) {
     std::string host, port, path;
     if (!parse_http_url(url, host, port, path)) return -1;
     struct addrinfo hints{};
@@ -139,22 +157,38 @@ int open_pcm_stream(const std::string& url) {
     if (getaddrinfo(host.c_str(), port.c_str(), &hints, &res) != 0 || !res) return -1;
     int fd = socket(res->ai_family, res->ai_socktype, res->ai_protocol);
     if (fd < 0) { freeaddrinfo(res); return -1; }
+    struct timeval tv{5, 0};
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
     if (connect(fd, res->ai_addr, res->ai_addrlen) != 0) {
         close(fd);
         freeaddrinfo(res);
         return -1;
     }
     freeaddrinfo(res);
-    const std::string req = "GET " + path + " HTTP/1.0\r\nHost: " + host + "\r\nConnection: close\r\n\r\n";
-    send(fd, req.data(), req.size(), 0);
 
-    // Drain HTTP response header
+    std::string req = "GET " + path + " HTTP/1.0\r\nHost: " + host + "\r\n";
+    if (!bearer_token.empty()) {
+        req += "Authorization: Bearer " + bearer_token + "\r\n";
+    }
+    req += "Connection: close\r\n\r\n";
+    if (send(fd, req.data(), req.size(), 0) <= 0) {
+        close(fd);
+        return -1;
+    }
+
     char hdr[1024];
     std::string acc;
     while (acc.find("\r\n\r\n") == std::string::npos && acc.size() < 4096) {
         ssize_t n = recv(fd, hdr, sizeof(hdr), 0);
         if (n <= 0) { close(fd); return -1; }
         acc.append(hdr, static_cast<std::size_t>(n));
+    }
+    std::size_t line_end = acc.find("\r\n");
+    std::string status_line = line_end == std::string::npos ? acc : acc.substr(0, line_end);
+    if (status_line.find(" 200") == std::string::npos) {
+        close(fd);
+        return -1;
     }
     return fd;
 }
@@ -164,26 +198,34 @@ int open_pcm_stream(const std::string& url) {
 int main(int argc, char** argv) {
     (void)argc;
     (void)argv;
+    cevlon::config::CevlonConfig cfg;
+    cevlon::config::load_config(kConfigPath, cfg);
     AudioState st;
+    st.token = cfg.device_token;
     int stream_fd = -1;
-    std::uint8_t pcm_buf[0x4000];
+
     while (true) {
-        if (read_and_consume_cmd(st)) {
+        if (read_and_consume_cmd(st, cfg)) {
+            cevlon::config::load_config(kConfigPath, cfg);
             if (stream_fd >= 0) { close(stream_fd); stream_fd = -1; }
             if (st.playing && !st.paused && !st.url.empty()) {
-                stream_fd = open_pcm_stream(st.url);
+                const std::string tok = !st.token.empty() ? st.token : cfg.device_token;
+                stream_fd = open_pcm_stream(st.url, tok);
+                if (stream_fd < 0) {
+                    st.playing = false;
+                    write_state_atomic(st);
+                }
             }
         }
         if (st.playing && !st.paused && stream_fd >= 0) {
-            ssize_t n = recv(stream_fd, pcm_buf, sizeof(pcm_buf), 0);
+            ssize_t n = recv(stream_fd, g_pcm_buf, sizeof(g_pcm_buf), 0);
             if (n <= 0) {
                 close(stream_fd);
                 stream_fd = -1;
                 st.playing = false;
-                write_state(st);
+                write_state_atomic(st);
             } else {
-                // Apply linear volume scaling on S16LE PCM samples from Hub proxy
-                auto* samples = reinterpret_cast<std::int16_t*>(pcm_buf);
+                auto* samples = reinterpret_cast<std::int16_t*>(g_pcm_buf);
                 const std::size_t count = static_cast<std::size_t>(n) / 2;
                 const int gain = st.volume;
                 for (std::size_t i = 0; i < count; ++i) {
@@ -191,8 +233,8 @@ int main(int argc, char** argv) {
                 }
 #ifdef __SWITCH__
                 AudioOutBuffer buf{};
-                buf.buffer = pcm_buf;
-                buf.buffer_size = sizeof(pcm_buf);
+                buf.buffer = g_pcm_buf;
+                buf.buffer_size = sizeof(g_pcm_buf);
                 buf.data_size = static_cast<u64>(count * 2);
                 AudioOutBuffer* released = nullptr;
                 audoutPlayBuffer(&buf, &released);

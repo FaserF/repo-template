@@ -26,7 +26,7 @@ CXXFLAGS    += -DCEVLON_WITH_MPV=1
 MPV_LIBS    := -lmpv -lavformat -lavcodec -lavutil -lswresample -lswscale
 endif
 
-LIBS        := $(MPV_LIBS) -lSDL2_ttf -lSDL2 -lfreetype -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lz -lnx
+LIBS        := $(MPV_LIBS) -lSDL2_image -lSDL2_ttf -lSDL2 -lpng -ljpeg -lfreetype -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lz -lnx
 LIBDIRS     := $(PORTLIBS) $(LIBNX)
 
 export LD   := $(CXX)

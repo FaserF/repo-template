@@ -8,7 +8,12 @@
 
 namespace cevlon::app {
 
-bool dispatch_bg_audio_command(const std::string& action, const std::string& stream_url, const std::string& title) {
+bool dispatch_bg_audio_command(
+    const std::string& action,
+    const std::string& stream_url,
+    const std::string& title,
+    const std::string& bearer_token
+) {
     std::error_code ec;
     const std::filesystem::path cmd_path = "sdmc:/config/cevlon/audio_cmd.json";
     std::filesystem::create_directories(cmd_path.parent_path(), ec);
@@ -18,8 +23,11 @@ bool dispatch_bg_audio_command(const std::string& action, const std::string& str
     ofs << "{"
         << "\"action\":" << cevlon::json::quote(action) << ","
         << "\"url\":" << cevlon::json::quote(stream_url) << ","
-        << "\"title\":" << cevlon::json::quote(title)
-        << "}\n";
+        << "\"title\":" << cevlon::json::quote(title);
+    if (!bearer_token.empty()) {
+        ofs << ",\"token\":" << cevlon::json::quote(bearer_token);
+    }
+    ofs << "}\n";
     ofs.flush();
     ofs.close();
     std::remove(cmd_path.string().c_str());
@@ -32,7 +40,7 @@ void refresh_music_tab(AppState& state) {
         state.status_banner = "Pair with Cevlon Hub in Settings first";
         return;
     }
-    state.music_items = cevlon::hub::fetch_music_playlists(state.config);
+    state.music_items = cevlon::hub::fetch_music_library(state.config);
     auto radio = cevlon::hub::fetch_music_radio(state.config);
     state.music_items.insert(state.music_items.end(), radio.begin(), radio.end());
     state.status_banner = "Loaded music items: " + std::to_string(state.music_items.size());
@@ -64,8 +72,8 @@ void handle_tab_music_action(AppState& state, int action_id) {
     const auto& item = state.music_items[static_cast<std::size_t>(state.focus_index)];
 
     if (action_id == 2) {
-        std::string url = cevlon::hub::resolve_music_stream_url(state.config, item.id, true);
-        if (dispatch_bg_audio_command("play", url, item.title)) {
+        std::string url = cevlon::hub::resolve_music_stream_url(state.config, item, true);
+        if (dispatch_bg_audio_command("play", url, item.title, state.config.device_token)) {
             state.status_banner = "Background audio started: " + item.title;
         } else {
             state.status_banner = "Failed sending command to cevlon-audio sysmodule";
@@ -73,7 +81,7 @@ void handle_tab_music_action(AppState& state, int action_id) {
         return;
     }
     if (action_id == 0) {
-        std::string url = cevlon::hub::resolve_music_stream_url(state.config, item.id, false);
+        std::string url = cevlon::hub::resolve_music_stream_url(state.config, item, false);
         MpvPlayer player;
         player.play_url(url, item.title, true);
     }

@@ -13,6 +13,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <new>
 #include <string>
 #include <vector>
 
@@ -77,7 +78,22 @@ namespace {
 constexpr const char* kConfigPath = "sdmc:/config/cevlon/config.json";
 constexpr const char* kNotifyPath = "sdmc:/config/cevlon/hud_notify.json";
 constexpr const char* kAudioCmdPath = "sdmc:/config/cevlon/audio_cmd.json";
+constexpr const char* kAudioStatePath = "sdmc:/config/cevlon/audio_state.json";
 constexpr const char* kAppVersion = "1.0.0";
+
+void read_audio_telemetry(cevlon::mqtt::TelemetrySnapshot& snap) {
+    std::ifstream ifs(kAudioStatePath, std::ios::binary);
+    if (!ifs.is_open()) return;
+    std::string body((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
+    std::map<std::string, std::string> strings, raws;
+    if (!cevlon::json::MiniParser(body).parse_flat_object(strings, raws)) return;
+    snap.bg_music_active = cevlon::json::MiniParser::parse_bool(raws["playing"], false)
+        && !cevlon::json::MiniParser::parse_bool(raws["paused"], false);
+    if (!strings["title"].empty()) snap.bg_music_title = strings["title"];
+    if (raws.count("volume")) {
+        snap.volume = static_cast<int>(cevlon::json::MiniParser::parse_int(raws["volume"], snap.volume));
+    }
+}
 
 void write_atomic_json(const char* target, const std::string& json) {
     std::error_code ec;
@@ -149,7 +165,24 @@ cevlon::mqtt::TelemetrySnapshot sample_telemetry(const cevlon::config::CevlonCon
             char hex[20];
             std::snprintf(hex, sizeof(hex), "%016lX", static_cast<unsigned long>(tid));
             snap.current_game_id = hex;
-            snap.current_game_title = hex;
+            static u64 s_last_tid = 0;
+            static std::string s_last_title;
+            if (tid != s_last_tid) {
+                s_last_tid = tid;
+                s_last_title = hex;
+                auto* ctrl = new (std::nothrow) NsApplicationControlData();
+                if (ctrl) {
+                    u64 actual = 0;
+                    if (R_SUCCEEDED(nsGetApplicationControlData(NsApplicationControlSource_Storage, tid, ctrl, sizeof(*ctrl), &actual))) {
+                        NacpLanguageEntry* entry = nullptr;
+                        if (R_SUCCEEDED(nacpGetLanguageEntry(&ctrl->nacp, &entry)) && entry && entry->name[0]) {
+                            s_last_title = entry->name;
+                        }
+                    }
+                    delete ctrl;
+                }
+            }
+            snap.current_game_title = s_last_title;
         }
     }
     int players = 0;
@@ -158,6 +191,7 @@ cevlon::mqtt::TelemetrySnapshot sample_telemetry(const cevlon::config::CevlonCon
     }
     snap.player_count = players;
 #endif
+    read_audio_telemetry(snap);
     (void)cfg;
     return snap;
 }
@@ -171,6 +205,7 @@ void execute_command(const cevlon::mqtt::MqttCommand& cmd, const cevlon::config:
     } else if (cmd.kind == CommandKind::MediaCommand) {
         std::string body = "{\"action\":" + cevlon::json::quote(cmd.action)
             + ",\"url\":" + cevlon::json::quote(cmd.media_url)
+            + ",\"title\":" + cevlon::json::quote(cmd.title)
             + ",\"volume\":" + std::to_string(cmd.int_value) + "}\n";
         write_atomic_json(kAudioCmdPath, body);
     } else if (cmd.kind == CommandKind::ScreenToggle) {

@@ -13,6 +13,7 @@ int main(int argc, char** argv) {
 
 #ifdef __SWITCH__
     socketInitializeDefault();
+    plInitialize(PlServiceType_User);
     nsInitialize();
     psmInitialize();
     spsmInitialize();
@@ -25,6 +26,9 @@ int main(int argc, char** argv) {
     cevlon::config::load_config(state.config_path, state.config);
     state.mqtt_configured = !state.config.mqtt_host.empty();
     state.ulaunch_active = cevlon::ctl::is_ulaunch_active("sdmc:");
+    if (!state.config.hub_url.empty() && !state.config.device_token.empty()) {
+        cevlon::hub::register_switch_device(state.config, "1.0.0", state.ulaunch_active);
+    }
     cevlon::app::load_installed_titles(state);
 
     cevlon::app::UiShell ui;
@@ -33,6 +37,7 @@ int main(int argc, char** argv) {
         spsmExit();
         psmExit();
         nsExit();
+        plExit();
         socketExit();
 #endif
         return 1;
@@ -99,6 +104,7 @@ int main(int argc, char** argv) {
     spsmExit();
     psmExit();
     nsExit();
+    plExit();
     socketExit();
 #endif
     return 0;

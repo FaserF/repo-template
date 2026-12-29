@@ -39,6 +39,7 @@ struct AppState {
     std::string pairing_token;
     std::string pairing_code;
     std::string pairing_url;
+    std::string pairing_qr_b64;
 
     std::vector<InstalledTitle> titles;
     std::vector<cevlon::hub::MediaEntry> continue_watching;
@@ -60,7 +61,7 @@ public:
     void draw_header(const AppState& state);
     void draw_card(int x, int y, int w, int h, const std::string& title, const std::string& subtitle, bool focused);
     void draw_status_footer(const std::string& text);
-    void draw_pairing_qr(const std::string& payload, int x, int y, int size_px);
+    void draw_pairing_qr(const std::string& qr_png_base64, int x, int y, int size_px);
 
     SDL_Renderer* renderer() const { return renderer_; }
 
@@ -85,7 +86,12 @@ void refresh_media_tab(AppState& state, const std::string& query = "");
 void draw_tab_music(UiShell& ui, const AppState& state);
 void handle_tab_music_action(AppState& state, int action_id);
 void refresh_music_tab(AppState& state);
-bool dispatch_bg_audio_command(const std::string& action, const std::string& stream_url, const std::string& title);
+bool dispatch_bg_audio_command(
+    const std::string& action,
+    const std::string& stream_url,
+    const std::string& title,
+    const std::string& bearer_token = ""
+);
 
 void draw_tab_settings(UiShell& ui, const AppState& state);
 void handle_tab_settings_action(AppState& state, int action_id);
