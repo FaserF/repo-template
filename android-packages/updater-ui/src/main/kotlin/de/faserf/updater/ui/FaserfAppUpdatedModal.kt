@@ -369,6 +369,18 @@ private fun PermissionDeltaSection(
                 color = if (isTv) Color(0xFFD1FAE5) else MaterialTheme.colorScheme.onSurface,
             )
         }
+        if (autoGrantStatus.isNotBlank()) {
+            Text(
+                autoGrantStatus,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (isTv) Color(0xFF7DD3FC) else MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0x2238BDF8))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+        }
         return
     }
 
@@ -388,7 +400,21 @@ private fun PermissionDeltaSection(
         }
     }
     if (autoGrantStatus.isNotBlank()) {
-        Text(autoGrantStatus, style = MaterialTheme.typography.labelSmall, color = Color(0xFF7DD3FC))
+        val isZeroOrErr = autoGrantStatus.contains("0/") ||
+            autoGrantStatus.contains("denied", ignoreCase = true) ||
+            autoGrantStatus.contains("abgelehnt", ignoreCase = true) ||
+            autoGrantStatus.contains("not active", ignoreCase = true) ||
+            autoGrantStatus.contains("nicht aktiv", ignoreCase = true)
+        Text(
+            autoGrantStatus,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (isZeroOrErr) Color(0xFFFCA5A5) else Color(0xFF7DD3FC),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (isZeroOrErr) Color(0x28EF4444) else Color(0x2238BDF8))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        )
     }
 
     if (deltaReport.newlyRequiredMissing.isNotEmpty()) {

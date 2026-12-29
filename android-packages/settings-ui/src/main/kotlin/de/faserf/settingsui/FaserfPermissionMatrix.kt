@@ -137,11 +137,18 @@ fun FaserfPermissionMatrix(
                         color = if (isTv) Color(0xFFCBD5E1) else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (statusMessage.isNotBlank()) {
-                        Text(
-                            statusMessage,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (isTv) Color(0xFF7DD3FC) else MaterialTheme.colorScheme.primary,
-                        )
+                        val isError = listOf("0/", "denied", "abgelehnt", "not active", "nicht aktiv").any { statusMessage.contains(it, ignoreCase = true) }
+                        val fg = if (isError) Color(0xFFFCA5A5) else Color(0xFF7DD3FC)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                .background(if (isError) Color(0x2AEF4444) else Color(0x2438BDF8))
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        ) {
+                            Icon(if (isError) Icons.Rounded.ErrorOutline else Icons.Rounded.Info, contentDescription = null, tint = fg, modifier = Modifier.size(15.dp))
+                            Text(statusMessage, style = MaterialTheme.typography.bodySmall, color = if (isError) Color(0xFFFECACA) else if (isTv) Color(0xFFBAE6FD) else MaterialTheme.colorScheme.primary)
+                        }
                     }
                 }
                 TextButton(

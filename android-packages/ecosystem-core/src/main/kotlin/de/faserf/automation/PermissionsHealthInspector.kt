@@ -38,22 +38,27 @@ object PermissionsHealthInspector {
         rootAvailable: Boolean = false,
         isTv: Boolean = false,
         apiLevel: Int = Build.VERSION.SDK_INT,
+        autoDetectPrivilege: Boolean = true,
     ): PermissionsHealthSnapshot {
         val pkg = context.packageName
+        val priv = if (autoDetectPrivilege) PrivilegeAutoDetector.detect(context) else null
+        val effShizuku = shizukuAvailable || priv?.shizukuReady == true
+        val effRoot = rootAvailable || priv?.rootAvailable == true
         val items = AutomationPermissionId.entries
             .filter { it.isApplicable(isTv = isTv, apiLevel = apiLevel, isFullFleet = isFullFleet) }
             .map { id ->
-                inspectSingle(
-                    context = context,
-                    pkg = pkg,
-                    id = id,
-                    apiLevel = apiLevel,
-                    accessibilityComponentName = accessibilityComponentName,
-                    notificationListenerComponentName = notificationListenerComponentName,
-                    deviceAdminComponentName = deviceAdminComponentName,
-                    shizukuAvailable = shizukuAvailable,
-                    rootAvailable = rootAvailable,
+                val item = inspectSingle(
+                    context, pkg, id, apiLevel,
+                    accessibilityComponentName, notificationListenerComponentName,
+                    deviceAdminComponentName, effShizuku, effRoot,
                 )
+                when {
+                    id == AutomationPermissionId.SHIZUKU_BRIDGE && priv != null ->
+                        item.copy(detail = PrivilegeAutoDetector.shizukuDetail(priv.shizukuStatus))
+                    id == AutomationPermissionId.ROOT_SHELL && priv != null ->
+                        item.copy(detail = PrivilegeAutoDetector.rootDetail(priv))
+                    else -> item
+                }
             }
         return PermissionsHealthSnapshot(items = items, isFullFleet = isFullFleet)
     }
@@ -273,12 +278,15 @@ object PermissionsHealthInspector {
         add("appops set $packageName WRITE_SETTINGS allow")
         add("appops set $packageName SCHEDULE_EXACT_ALARM allow")
         add("appops set $packageName PROJECT_MEDIA allow")
+        add("appops set $packageName AUTO_REVOKE_PERMISSIONS_IF_UNUSED ignore")
+        if (apiLevel >= 36) add("appops set $packageName POST_PROMOTED_NOTIFICATIONS allow")
         if (includeAssistantRole && apiLevel >= Build.VERSION_CODES.Q) add("cmd role add-role-holder android.app.role.ASSISTANT $packageName")
         if (deviceAdminComponent.isNotBlank()) add("dpm set-active-admin $deviceAdminComponent")
         add("pm grant $packageName android.permission.WRITE_SECURE_SETTINGS")
         if (apiLevel >= Build.VERSION_CODES.TIRAMISU) add("pm grant $packageName android.permission.POST_NOTIFICATIONS")
         if (apiLevel >= 36) add("pm grant $packageName $PERMISSION_ACCESS_LOCAL_NETWORK")
         add("pm grant $packageName android.permission.ACCESS_FINE_LOCATION")
+        add("pm grant $packageName android.permission.ACCESS_COARSE_LOCATION")
         if (apiLevel >= Build.VERSION_CODES.Q) {
             add("pm grant $packageName android.permission.ACCESS_BACKGROUND_LOCATION")
             add("pm grant $packageName android.permission.ACTIVITY_RECOGNITION")
@@ -286,10 +294,17 @@ object PermissionsHealthInspector {
         if (apiLevel >= Build.VERSION_CODES.S) {
             add("pm grant $packageName android.permission.BLUETOOTH_CONNECT")
             add("pm grant $packageName android.permission.BLUETOOTH_SCAN")
+            add("pm grant $packageName android.permission.BLUETOOTH_ADVERTISE")
         }
         add("pm grant $packageName android.permission.CAMERA")
+        add("pm grant $packageName android.permission.RECORD_AUDIO")
         add("pm grant $packageName android.permission.READ_CALENDAR")
         add("pm grant $packageName android.permission.READ_CONTACTS")
+        if (apiLevel >= Build.VERSION_CODES.TIRAMISU) {
+            add("pm grant $packageName android.permission.READ_MEDIA_IMAGES")
+        } else {
+            add("pm grant $packageName android.permission.READ_EXTERNAL_STORAGE")
+        }
         if (isFullFleet) {
             add("pm grant $packageName android.permission.READ_PHONE_STATE")
             add("pm grant $packageName android.permission.ANSWER_PHONE_CALLS")
@@ -340,10 +355,7 @@ object PermissionsHealthInspector {
         val enabled = runCatching {
             val raw = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
             if (component.isNotBlank()) raw.contains(component) else raw.contains(pkg)
-        }.getOrElse { err ->
-            FaserfLogger.w(TAG, "Accessibility check failed: ${err.message}")
-            false
-        }
+        }.onFailure { FaserfLogger.w(TAG, "Accessibility check failed: ${it.message}") }.getOrDefault(false)
         return PermissionHealthItem(AutomationPermissionId.ACCESSIBILITY, enabled, supportsTvAutoGrant = true)
     }
 
@@ -351,26 +363,22 @@ object PermissionsHealthInspector {
         val enabled = runCatching {
             val raw = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners").orEmpty()
             if (component.isNotBlank()) raw.contains(component) else raw.contains(pkg)
-        }.getOrElse { err ->
-            FaserfLogger.w(TAG, "NotificationListener check failed: ${err.message}")
-            false
-        }
+        }.onFailure { FaserfLogger.w(TAG, "NotificationListener check failed: ${it.message}") }.getOrDefault(false)
         return PermissionHealthItem(AutomationPermissionId.NOTIFICATION_LISTENER, enabled, supportsTvAutoGrant = true)
     }
 
-    private fun checkBatteryUnrestricted(context: Context, pkg: String): PermissionHealthItem {
-        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
-        return PermissionHealthItem(
+    private fun checkBatteryUnrestricted(context: Context, pkg: String): PermissionHealthItem =
+        PermissionHealthItem(
             AutomationPermissionId.UNRESTRICTED_BATTERY,
-            pm?.isIgnoringBatteryOptimizations(pkg) == true,
+            (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isIgnoringBatteryOptimizations(pkg) == true,
             supportsTvAutoGrant = true,
         )
-    }
 
-    private fun checkDndAccess(context: Context): PermissionHealthItem {
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-        return PermissionHealthItem(AutomationPermissionId.DND_POLICY, nm?.isNotificationPolicyAccessGranted == true)
-    }
+    private fun checkDndAccess(context: Context): PermissionHealthItem =
+        PermissionHealthItem(
+            AutomationPermissionId.DND_POLICY,
+            (context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)?.isNotificationPolicyAccessGranted == true,
+        )
 
     private fun checkUsageStats(context: Context, pkg: String): PermissionHealthItem {
         val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager
@@ -378,34 +386,29 @@ object PermissionsHealthInspector {
             @Suppress("DEPRECATION")
             val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 appOps?.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), pkg)
-            } else {
-                appOps?.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), pkg)
-            }
+            } else appOps?.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), pkg)
             mode == AppOpsManager.MODE_ALLOWED
-        }.getOrElse { err ->
-            FaserfLogger.w(TAG, "UsageStats check failed: ${err.message}")
-            false
-        }
+        }.onFailure { FaserfLogger.w(TAG, "UsageStats check failed: ${it.message}") }.getOrDefault(false)
         return PermissionHealthItem(AutomationPermissionId.USAGE_STATS, granted, supportsTvAutoGrant = true)
     }
 
-    private fun checkLocationForSsid(context: Context): PermissionHealthItem {
-        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        return PermissionHealthItem(AutomationPermissionId.LOCATION_WIFI_SSID, fine || coarse)
-    }
+    private fun checkLocationForSsid(context: Context): PermissionHealthItem = PermissionHealthItem(
+        AutomationPermissionId.LOCATION_WIFI_SSID,
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED,
+    )
 
-    private fun checkBackgroundLocation(context: Context, apiLevel: Int): PermissionHealthItem {
-        val ok = apiLevel < Build.VERSION_CODES.Q ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
-        return PermissionHealthItem(AutomationPermissionId.BACKGROUND_LOCATION, ok, supportsTvAutoGrant = true)
-    }
+    private fun checkBackgroundLocation(context: Context, apiLevel: Int): PermissionHealthItem = PermissionHealthItem(
+        AutomationPermissionId.BACKGROUND_LOCATION,
+        apiLevel < Build.VERSION_CODES.Q || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED,
+        supportsTvAutoGrant = true,
+    )
 
-    private fun checkActivityRecognition(context: Context, apiLevel: Int): PermissionHealthItem {
-        val ok = apiLevel < Build.VERSION_CODES.Q ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
-        return PermissionHealthItem(AutomationPermissionId.ACTIVITY_RECOGNITION, ok, supportsTvAutoGrant = true)
-    }
+    private fun checkActivityRecognition(context: Context, apiLevel: Int): PermissionHealthItem = PermissionHealthItem(
+        AutomationPermissionId.ACTIVITY_RECOGNITION,
+        apiLevel < Build.VERSION_CODES.Q || ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED,
+        supportsTvAutoGrant = true,
+    )
 
     private fun checkBluetoothConnect(context: Context, apiLevel: Int): PermissionHealthItem {
         val ok = apiLevel < Build.VERSION_CODES.S ||

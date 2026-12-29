@@ -259,11 +259,28 @@ fun AutomationsApp(
                                 Result.failure(IllegalStateException("Loopback ADB executor not connected"))
                             }
                         val okCount = results.values.count { it }
-                        feedback = "TV Auto-Grant: $okCount/${results.size} commands succeeded"
-                        permissions = PermissionsHealthInspector.inspect(context, isFullFleet = isFullFleet)
+                        val priv = de.faserf.automation.PrivilegeAutoDetector.detect(context)
+                        feedback = if (okCount == 0) {
+                            "TV Auto-Grant: 0/${results.size} failed (${priv.summaryLabel()} — enable Shizuku or Loopback ADB)"
+                        } else {
+                            "TV Auto-Grant: $okCount/${results.size} commands succeeded (${priv.summaryLabel()})"
+                        }
+                        permissions = PermissionsHealthInspector.inspect(
+                            context = context,
+                            isFullFleet = isFullFleet,
+                            isTv = env.isTv,
+                            autoDetectPrivilege = true,
+                        )
                     }
                 },
-                onRefreshPermissions = { permissions = PermissionsHealthInspector.inspect(context, isFullFleet = isFullFleet) },
+                onRefreshPermissions = {
+                    permissions = PermissionsHealthInspector.inspect(
+                        context = context,
+                        isFullFleet = isFullFleet,
+                        isTv = env.isTv,
+                        autoDetectPrivilege = true,
+                    )
+                },
                 modifier = tabModifier,
             )
             AutomationsTab.LAUNCHER -> AutomationsLauncherTab(env = env, onFeedback = { feedback = it }, modifier = tabModifier)
