@@ -43,9 +43,13 @@ services:
       JELLYFIN_BUILDER_CPUS: ${JELLYFIN_BUILDER_CPUS:-2.0}
       JELLYFIN_BUILDER_MEMORY: ${JELLYFIN_BUILDER_MEMORY:-2g}
       ARTIFACT_TTL_HOURS: ${ARTIFACT_TTL_HOURS:-24}
+      GITHUB_ACTOR: ${GITHUB_ACTOR:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      PACKAGES_READ_TOKEN: ${PACKAGES_READ_TOKEN:-}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ${HOST_DATA_DIR:-/opt/docker/data/build-runners}:/data
+      - ${HOST_GITHUB_DIR:-/opt/docker/data/antigravity/dell/workspaces}:${CONTAINER_GITHUB_PREFIX:-/root/GitHub}:ro
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/health', timeout=3)"]
       interval: 30s

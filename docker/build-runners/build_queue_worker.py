@@ -304,15 +304,23 @@ class BuildQueueManager:
                 "-v", f"{HOST_GRADLE_CACHE}:/opt/gradle-cache",
             ])
             sibling_rt = Path(CONTAINER_GITHUB_PREFIX) / "repo-template"
-            if (sibling_rt / "android-packages" / "settings.gradle.kts").is_file():
+            if (
+                job.env.get("SKIP_LOCAL_REPO_TEMPLATE") != "1"
+                and (sibling_rt / "android-packages" / "settings.gradle.kts").is_file()
+            ):
                 host_rt = f"{HOST_GITHUB_DIR}/repo-template"
                 cmd.extend([
-                    "-v", f"{host_rt}:/repo-template",
+                    "-v", f"{host_rt}:/repo-template:ro",
                     "-e", "REPO_TEMPLATE_PACKAGES_DIR=/repo-template/android-packages",
                     "-e", "REPO_TEMPLATE_DESKTOP_PACKAGES_DIR=/repo-template/desktop-packages",
                 ])
         elif job.runner_type == "jellyfin":
             cmd.extend(["-v", f"{HOST_NUGET_CACHE}:/opt/nuget-cache"])
+        for auth_key in ("GITHUB_ACTOR", "GITHUB_TOKEN", "PACKAGES_READ_TOKEN"):
+            if auth_key not in job.env:
+                auth_val = os.environ.get(auth_key, "").strip()
+                if auth_val:
+                    cmd.extend(["-e", f"{auth_key}={auth_val}"])
         for k, v in job.env.items():
             cmd.extend(["-e", f"{k}={v}"])
         cmd.extend([spec["image"], "bash", "-lc", job.command])
