@@ -69,16 +69,20 @@
   }
 
   function matchFixture(method, rawUrl) {
-    var path = String(rawUrl || '').split('?')[0];
+    var cleanUrl = String(rawUrl || '').replace(/^https?:\/\/[^/]+/i, '');
+    var path = cleanUrl.split('?')[0].replace(/\/+$/, '') || '/';
     var verb = String(method || 'GET').toUpperCase();
     var keys = Object.keys(fixtures);
     for (var i = 0; i < keys.length; i += 1) {
       var k = keys[i];
       var spaceIdx = k.indexOf(' ');
       var fVerb = spaceIdx > 0 ? k.slice(0, spaceIdx).toUpperCase() : '*';
-      var fPath = spaceIdx > 0 ? k.slice(spaceIdx + 1) : k;
+      var fRaw = spaceIdx > 0 ? k.slice(spaceIdx + 1) : k;
+      var fPath = fRaw.split('?')[0];
+      var isWild = fPath.endsWith('*');
+      var normF = (isWild ? fPath.slice(0, -1) : fPath).replace(/\/+$/, '') || '/';
       if (fVerb !== '*' && fVerb !== verb) continue;
-      if (path === fPath || path.endsWith(fPath) || (fPath.endsWith('*') && path.indexOf(fPath.slice(0, -1)) !== -1)) {
+      if (isWild ? path.indexOf(normF) !== -1 : (path === normF || path.endsWith(normF))) {
         return { key: k, data: fixtures[k] };
       }
     }
@@ -262,6 +266,8 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountBar);
   else mountBar();
 
+  global.__FASERF_DEMO_BACK_URL__ = config.backUrl || '../';
+  global.__FASERF_DEMO_API_LOG__ = function () { return clone(apiLog); };
   global.FaserfDemo = {
     getState: function () { return clone(state); },
     setState: function (next) { state = next; saveState(state); },
@@ -271,9 +277,12 @@
       try { sessionStorage.setItem(SCENARIO_KEY, s); } catch (_) { /* ignore */ }
     },
     getLog: function () { return clone(apiLog); },
+    backUrl: config.backUrl || '../',
     reset: function () {
-      try { sessionStorage.removeItem(STORE_KEY); } catch (_) { /* ignore */ }
+      try { sessionStorage.removeItem(STORE_KEY); sessionStorage.removeItem(SCENARIO_KEY); } catch (_) { /* ignore */ }
       state = clone(config.initialState || {});
+      if (typeof global.__FASERF_DEMO_RESET__ === 'function') global.__FASERF_DEMO_RESET__();
+      else location.reload();
     },
   };
 })(window);

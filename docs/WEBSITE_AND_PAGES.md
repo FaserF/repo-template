@@ -112,7 +112,7 @@ Enable an interactive sandbox under `/demo/` by configuring `demo:` in `.website
 |---|---|---|
 | `vite-spa` | Standalone React/Vite SPA demo | Copies `source_dir/dist_subdir`, injects runtime script, and mirrors declared `routes` to `index.html`. |
 | `ha-panel` | Home Assistant custom panel preview | Copies `ha-host.html`, `ha-mock-runtime.js`, `demo-data.json`, `preview-meta.json`, and panel bundle into `demo/bundle/`. |
-| `multi-device-launcher` | Multi-viewport / device switcher demo | Copies built app assets and injects runtime script with fixture scenarios. |
+| `multi-device-launcher` / `multi-device-studio` / `real-spa` | Real SPA live demo mounted directly at `/demo/` | Fail-fast builds `web_hub_dir` (or `source_dir`), copies `dist/` directly to `public/demo/`, copies optional `assets_dir` & resized `wallpapers_dir`, and injects `faserf-demo-runtime.js` with `demo_bar: hidden` by default (zero fake JS simulators, zero iframe wrapper). |
 | `addons-store` | HA Add-on Store catalog demo | Copies built catalog UI with fixture data and mirrors sub-routes. |
 | `custom-dir` | Pre-built static demo directory (default) | Copies `source_dir` (or `source_dir/dist_subdir`) straight into `public/demo/`. |
 

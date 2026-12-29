@@ -5,7 +5,6 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const RUNTIME_SRC = path.resolve(__dirname, "../src/demo/faserf-demo-runtime.js");
-const STUDIO_SRC = path.resolve(__dirname, "../src/demo/studio");
 const HA_HOST_SRC = path.resolve(__dirname, "../../pages-template/src/preview/ha-host.html");
 const HA_MOCK_SRC = path.resolve(__dirname, "../../pages-template/src/preview/ha-mock-runtime.js");
 
@@ -25,17 +24,22 @@ function injectRuntimeScript(htmlPath, basePrefix, fixtureJson, extraCfg = {}) {
   let html = fs.readFileSync(htmlPath, "utf-8");
   if (html.includes("faserf-demo-runtime.js")) return;
   const runtimeUrl = extraCfg.runtimeSrc || `${basePrefix}/demo/faserf-demo-runtime.js`.replace(/\/+/g, "/");
+  const demoBarPos = extraCfg.demoBarPosition || "bottom";
   const payload = {
     backUrl: extraCfg.backUrl || `${basePrefix}/`.replace(/\/+/g, "/"),
+    demoBarPosition: demoBarPos,
     fixtures: fixtureJson?.fixtures || {},
     initialState: fixtureJson?.initialState || {},
     scenarios: fixtureJson?.scenarios || ["demo_admin"],
     ...(extraCfg.defaultDevice ? { defaultDevice: extraCfg.defaultDevice } : {}),
   };
   const safeJson = JSON.stringify(payload).replace(/</g, "\\u003c");
-  const embedStyle = extraCfg.embeddedAware
-    ? `<style>html.is-embedded #faserf-demo-bar{display:none!important}html:not(.is-embedded) body{padding-bottom:calc(5.5rem + env(safe-area-inset-bottom,0px))}</style><script>if(location.search.includes("embed=1"))document.documentElement.classList.add("is-embedded");</script>`
-    : "";
+  const hideBar = demoBarPos === "hidden" || demoBarPos === "none";
+  const embedStyle = hideBar
+    ? `<style>#faserf-demo-bar{display:none!important}</style>`
+    : extraCfg.embeddedAware
+      ? `<style>html.is-embedded #faserf-demo-bar{display:none!important}html:not(.is-embedded) body{padding-bottom:calc(5.5rem + env(safe-area-inset-bottom,0px))}</style><script>if(location.search.includes("embed=1"))document.documentElement.classList.add("is-embedded");</script>`
+      : "";
   const snippet = `${embedStyle}<script>window.__FASERF_DEMO_CONFIG__=${safeJson};</script><script src="${runtimeUrl}"></script>`;
   html = html.includes("</head>") ? html.replace("</head>", `${snippet}</head>`) : `${snippet}${html}`;
   fs.writeFileSync(htmlPath, html, "utf-8");
@@ -91,44 +95,70 @@ for src, dst in pairs:
   }
 }
 
-function mountWebHub({ sourceDir, demoOut, demoCfg, fixtureData, basePrefix }) {
-  const webHubOut = path.join(demoOut, "web-hub");
-  const webHubDir = demoCfg.web_hub_dir ? path.resolve(sourceDir, demoCfg.web_hub_dir) : null;
-  const fallbackDist = demoCfg.source_dir ? path.resolve(sourceDir, demoCfg.source_dir, demoCfg.dist_subdir || "dist", "web-hub") : null;
-
-  let copied = false;
-  if (webHubDir && fs.existsSync(webHubDir) && fs.statSync(webHubDir).isDirectory()) {
-    const distDir = path.join(webHubDir, "dist");
-    if (demoCfg.web_hub_build_cmd) {
-      execSync(demoCfg.web_hub_build_cmd, { cwd: webHubDir, stdio: "inherit" });
-    } else if (!fs.existsSync(path.join(distDir, "index.html")) && fs.existsSync(path.join(webHubDir, "package.json"))) {
-      try {
-        if (!fs.existsSync(path.join(webHubDir, "node_modules"))) {
-          execSync("npm ci --no-audit --no-fund", { cwd: webHubDir, stdio: "inherit" });
-        }
-        execSync("npm run build", { cwd: webHubDir, stdio: "inherit" });
-      } catch (err) {
-        console.warn("web_hub_dir build skipped:", err?.message || err);
-      }
+function buildRealSpaApp({ sourceDir, demoOut, demoCfg, fixtureData, basePrefix }) {
+  const spaDir = demoCfg.web_hub_dir
+    ? path.resolve(sourceDir, demoCfg.web_hub_dir)
+    : demoCfg.source_dir
+      ? path.resolve(sourceDir, demoCfg.source_dir)
+      : null;
+  if (!spaDir || !fs.existsSync(spaDir) || !fs.statSync(spaDir).isDirectory()) {
+    throw new Error(`Demo real-spa source directory missing: ${spaDir || "(unset)"}`);
+  }
+  const distSubdir = demoCfg.web_hub_dir ? "dist" : (demoCfg.dist_subdir || "dist");
+  const distDir = path.join(spaDir, distSubdir);
+  const buildCmd = demoCfg.web_hub_build_cmd || (!demoCfg.web_hub_dir ? demoCfg.build_cmd : null);
+  if (buildCmd) {
+    execSync(buildCmd, { cwd: spaDir, stdio: "inherit" });
+  } else if (fs.existsSync(path.join(spaDir, "package.json"))) {
+    if (!fs.existsSync(path.join(spaDir, "node_modules"))) {
+      const hasLock = fs.existsSync(path.join(spaDir, "package-lock.json"));
+      execSync(hasLock ? "npm ci --no-audit --no-fund" : "npm install --no-audit --no-fund", { cwd: spaDir, stdio: "inherit" });
     }
-    if (fs.existsSync(path.join(distDir, "index.html"))) {
-      copyDir(distDir, webHubOut);
-      copied = true;
+    execSync("npm run build", { cwd: spaDir, stdio: "inherit" });
+  }
+  if (!fs.existsSync(path.join(distDir, "index.html"))) {
+    throw new Error(`Demo real-spa build did not produce ${path.join(distDir, "index.html")}`);
+  }
+  copyDir(distDir, demoOut);
+
+  if (demoCfg.assets_dir) {
+    const assetsSrc = path.resolve(sourceDir, demoCfg.assets_dir);
+    if (fs.existsSync(assetsSrc) && fs.statSync(assetsSrc).isDirectory()) {
+      copyDir(assetsSrc, path.join(demoOut, "assets"));
     }
   }
 
-  if (!copied && fallbackDist && fs.existsSync(path.join(fallbackDist, "index.html"))) {
-    copyDir(fallbackDist, webHubOut);
-    copied = true;
+  const dataCandidates = [
+    demoCfg.data_file ? path.resolve(sourceDir, demoCfg.data_file) : null,
+    demoCfg.source_dir ? path.resolve(sourceDir, demoCfg.source_dir, "demo-data.json") : null,
+    path.resolve(sourceDir, "demo-site", "demo-data.json"),
+  ].filter(Boolean);
+  let demoData = {};
+  for (const candidate of dataCandidates) {
+    if (fs.existsSync(candidate)) {
+      fs.copyFileSync(candidate, path.join(demoOut, "demo-data.json"));
+      try { demoData = JSON.parse(fs.readFileSync(candidate, "utf-8")); } catch { demoData = {}; }
+      break;
+    }
   }
 
-  if (copied) {
-    injectRuntimeScript(path.join(webHubOut, "index.html"), basePrefix, fixtureData, {
-      backUrl: "../",
-      runtimeSrc: "../faserf-demo-runtime.js",
-      embeddedAware: true,
-    });
+  const logoSrc = [
+    demoCfg.logo ? path.resolve(sourceDir, demoCfg.logo) : null,
+    path.resolve(sourceDir, "docs", "assets", "logo.png"),
+  ].find((p) => p && fs.existsSync(p));
+  if (logoSrc) {
+    const logoDest = path.join(demoOut, "assets", "logo.png");
+    fs.mkdirSync(path.dirname(logoDest), { recursive: true });
+    fs.copyFileSync(logoSrc, logoDest);
   }
+
+  optimizeAndCopyWallpapers({ sourceDir, demoOut, demoCfg, demoData });
+  injectRuntimeScript(path.join(demoOut, "index.html"), basePrefix, fixtureData, {
+    backUrl: `${basePrefix}/`.replace(/\/+/g, "/"),
+    runtimeSrc: "./faserf-demo-runtime.js",
+    demoBarPosition: demoCfg.demo_bar || "hidden",
+    defaultDevice: demoCfg.default_device || undefined,
+  });
 }
 
 export function extractDemoSubRoute(rawRoute, basePrefix = "") {
@@ -166,43 +196,10 @@ export function buildDemo({ sourceDir, publicDest, demoCfg, basePrefix }) {
   }
 
   const mode = demoCfg.mode || "custom-dir";
-  const isStudioMode = mode === "multi-device-studio" || mode === "multi-device-launcher";
+  const isRealSpaMode = mode === "real-spa" || mode === "multi-device-studio" || mode === "multi-device-launcher";
 
-  if (isStudioMode && fs.existsSync(STUDIO_SRC)) {
-    copyDir(STUDIO_SRC, demoOut);
-    const dataCandidates = [
-      demoCfg.data_file ? path.resolve(sourceDir, demoCfg.data_file) : null,
-      demoCfg.source_dir ? path.resolve(sourceDir, demoCfg.source_dir, "demo-data.json") : null,
-      path.resolve(sourceDir, "demo-site", "demo-data.json"),
-    ].filter(Boolean);
-    let demoData = {};
-    for (const candidate of dataCandidates) {
-      if (fs.existsSync(candidate)) {
-        fs.copyFileSync(candidate, path.join(demoOut, "demo-data.json"));
-        try { demoData = JSON.parse(fs.readFileSync(candidate, "utf-8")); } catch { demoData = {}; }
-        break;
-      }
-    }
-
-    const logoSrc = [
-      demoCfg.logo ? path.resolve(sourceDir, demoCfg.logo) : null,
-      path.resolve(sourceDir, "docs", "assets", "logo.png"),
-    ].find((p) => p && fs.existsSync(p));
-    if (logoSrc) {
-      const logoDest = path.join(demoOut, "assets", "logo.png");
-      fs.mkdirSync(path.dirname(logoDest), { recursive: true });
-      fs.copyFileSync(logoSrc, logoDest);
-    }
-
-    optimizeAndCopyWallpapers({ sourceDir, demoOut, demoCfg, demoData });
-    if (demoCfg.build_cmd && demoCfg.source_dir && !demoCfg.web_hub_dir) {
-      const workDir = path.join(sourceDir, demoCfg.source_dir);
-      if (fs.existsSync(workDir)) execSync(demoCfg.build_cmd, { cwd: workDir, stdio: "inherit" });
-    }
-    mountWebHub({ sourceDir, demoOut, demoCfg, fixtureData, basePrefix });
-    injectRuntimeScript(path.join(demoOut, "index.html"), basePrefix, fixtureData, {
-      defaultDevice: demoCfg.default_device || "tv",
-    });
+  if (isRealSpaMode) {
+    buildRealSpaApp({ sourceDir, demoOut, demoCfg, fixtureData, basePrefix });
   } else {
     if (demoCfg.build_cmd && demoCfg.source_dir) {
       const workDir = path.join(sourceDir, demoCfg.source_dir);
@@ -254,8 +251,10 @@ export function buildDemo({ sourceDir, publicDest, demoCfg, basePrefix }) {
       seenRoutes.add(normRoute);
       normalizedRoutes.push(normRoute);
     }
-    if (fs.existsSync(demoIndex) && mode !== "ha-panel") {
+    if (fs.existsSync(demoIndex) && mode !== "ha-panel" && !isRealSpaMode) {
       if (!relSub || relSub.includes("..") || relSub.endsWith(".html")) continue;
+      const htmlContent = fs.readFileSync(demoIndex, "utf-8");
+      if (/\b(?:src|href)=["']\.\//i.test(htmlContent)) continue;
       const routeDir = path.join(demoOut, relSub);
       fs.mkdirSync(routeDir, { recursive: true });
       const targetIndex = path.join(routeDir, "index.html");

@@ -326,10 +326,12 @@
         "label": { "type": "string", "default": "Live Demo" },
         "mode": {
           "type": "string",
-          "enum": ["vite-spa", "ha-panel", "multi-device-launcher", "multi-device-studio", "addons-store", "custom-dir"],
+          "enum": ["vite-spa", "real-spa", "ha-panel", "multi-device-launcher", "multi-device-studio", "addons-store", "custom-dir"],
           "default": "custom-dir"
         },
         "source_dir": { "type": "string" },
+        "assets_dir": { "type": "string" },
+        "demo_bar": { "type": "string", "enum": ["bottom", "top", "hidden", "none"] },
         "build_cmd": { "type": "string" },
         "dist_subdir": { "type": "string" },
         "fixture_script": { "type": "string" },

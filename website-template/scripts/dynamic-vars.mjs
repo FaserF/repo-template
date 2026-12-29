@@ -23,16 +23,23 @@ function readYamlSafe(filePath) {
   }
 }
 
-function countVirtualApps(sourceDir, plugins = []) {
+function collectVirtualAppMetrics(sourceDir, plugins = []) {
   const demoData = readJsonSafe(path.join(sourceDir, "demo-site", "demo-data.json"));
+  if (demoData?.virtualAppSummary && typeof demoData.virtualAppSummary.total === "number") {
+    return demoData.virtualAppSummary;
+  }
   if (Array.isArray(demoData?.virtualApps) && demoData.virtualApps.length > 0) {
-    return demoData.virtualApps.length;
+    const core = demoData.virtualApps.filter((v) => String(v?.group || v?.category || "").toLowerCase() === "core").length;
+    const hermes = demoData.virtualApps.filter((v) => String(v?.group || v?.category || "").toLowerCase().includes("hermes")).length;
+    const pluginSubapps = demoData.virtualApps.filter((v) => String(v?.group || v?.category || "").toLowerCase().includes("plugin")).length;
+    const total = core + hermes > 0 ? core + hermes : demoData.virtualApps.length;
+    return { total, core, hermes, pluginSubapps };
   }
   const fromPlugins = new Set();
   for (const p of plugins) {
     if (p && p.virtual_app_id) fromPlugins.add(String(p.virtual_app_id).trim());
   }
-  return fromPlugins.size;
+  return { total: fromPlugins.size, core: 0, hermes: 0, pluginSubapps: 0 };
 }
 
 function buildKindsSummary(plugins) {
@@ -120,8 +127,19 @@ export function collectDynamicMetrics({ sourceDir, rawCfg = null, storeMeta = nu
     if (kindsSummary) metrics.set("plugins.kinds_summary", kindsSummary);
   }
 
-  const vaTotal = countVirtualApps(sourceDir, resolvedPlugins);
-  if (vaTotal > 0) metrics.set("virtual_apps.total", String(vaTotal));
+  const va = collectVirtualAppMetrics(sourceDir, resolvedPlugins);
+  if (va.total > 0) {
+    metrics.set("virtual_apps.total", String(va.total));
+    if (va.core > 0) metrics.set("virtual_apps.core", String(va.core));
+    if (va.hermes > 0) metrics.set("virtual_apps.hermes", String(va.hermes));
+    if (va.pluginSubapps > 0) metrics.set("virtual_apps.plugin_subapps", String(va.pluginSubapps));
+    metrics.set(
+      "virtual_apps.summary",
+      va.core > 0 && va.hermes > 0
+        ? `${va.total} Virtual Apps (${va.core} Core + ${va.hermes} Hermes${va.pluginSubapps > 0 ? ` + ${va.pluginSubapps} plugin sub-apps` : ""})`
+        : `${va.total} Virtual Apps`,
+    );
+  }
 
   if (typeof storeMeta?.counts?.addons === "number") metrics.set("addons.total", String(storeMeta.counts.addons));
   if (typeof storeMeta?.counts?.integrations === "number") metrics.set("integrations.total", String(storeMeta.counts.integrations));
