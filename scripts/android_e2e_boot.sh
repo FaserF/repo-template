@@ -132,10 +132,21 @@ try_kvm_emulator() {
   yes | sdkmanager --licenses >/dev/null 2>&1 || true
   sdkmanager "platform-tools" "emulator" "$sys_img" >/dev/null
 
+  export ANDROID_USER_HOME="$HOME/.android"
+  export ANDROID_AVD_HOME="$HOME/.android/avd"
+  mkdir -p "$ANDROID_AVD_HOME"
+
   local avd_name="faserf-${DEVICE_PROFILE}-${EMULATOR_API_LEVEL}"
-  if [ ! -d "$HOME/.android/avd/${avd_name}.avd" ]; then
-    echo "no" | avdmanager create avd --force --name "$avd_name" --package "$sys_img" --device "$avd_profile" || \
-      echo "no" | avdmanager create avd --force --name "$avd_name" --package "$sys_img"
+  local avd_path="${ANDROID_AVD_HOME}/${avd_name}.avd"
+  if [ ! -f "${ANDROID_AVD_HOME}/${avd_name}.ini" ]; then
+    echo "no" | avdmanager create avd --force --name "$avd_name" --package "$sys_img" --path "$avd_path" --device "$avd_profile" || \
+      echo "no" | avdmanager create avd --force --name "$avd_name" --package "$sys_img" --path "$avd_path"
+  fi
+  if [ ! -f "${ANDROID_AVD_HOME}/${avd_name}.ini" ]; then
+    echo "::warning::AVD ${avd_name}.ini missing under ${ANDROID_AVD_HOME}."
+    avdmanager list avd || true
+    ls -la "$ANDROID_AVD_HOME" || true
+    return 1
   fi
 
   echo "Launching headless Android Emulator (${avd_name})..."

@@ -18,7 +18,7 @@ import tempfile
 from collections import deque
 from dataclasses import dataclass, field
 
-__version__ = "12.6.3"
+__version__ = "12.6.4"
 
 INCLUDE_BLOCK_RE = re.compile(r"\binclude\s*\(([\s\S]*?)\)")
 MODULE_NAME_RE = re.compile(r'":([a-zA-Z0-9_:-]+)"')
