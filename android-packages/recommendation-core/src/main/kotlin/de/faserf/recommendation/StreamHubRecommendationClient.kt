@@ -58,15 +58,16 @@ class StreamHubRecommendationClient(
         apiToken: String? = null,
     ): Result<EveningFeedPayload> = withContext(Dispatchers.IO) {
         runCatching {
+            val normalizedPreset = EveningPresetSelector.normalizePresetId(presetId)
             val endpoint = buildEndpoint(baseUrl, "/StreamHub/Recommendations/EveningFeed")
             val url = endpoint.newBuilder()
                 .addQueryParameter("userId", userId.trim())
-                .addQueryParameter("preset", presetId.trim().ifEmpty { "all" })
+                .addQueryParameter("preset", normalizedPreset)
                 .addQueryParameter("count", count.coerceIn(1, 50).toString())
                 .build()
 
             val body = executeForBody(applyToken(Request.Builder().url(url).get(), apiToken).build(), "evening feed")
-            parseEveningFeed(body, fallbackPresetId = presetId)
+            parseEveningFeed(body, fallbackPresetId = normalizedPreset)
         }
     }
 
@@ -158,21 +159,48 @@ class StreamHubRecommendationClient(
     internal fun parseResponse(jsonBody: String): List<RecommendationCandidate> {
         if (jsonBody.isBlank()) return emptyList()
         val root = JSONObject(jsonBody)
-        return parseCandidateArray(root.optJSONArray("items"))
+        return parseCandidateArray(optJsonArrayAny(root, "items", "Items"))
     }
 
     internal fun parseEveningFeed(jsonBody: String, fallbackPresetId: String = "all"): EveningFeedPayload {
         if (jsonBody.isBlank()) {
-            return EveningFeedPayload(presetId = fallbackPresetId, items = emptyList())
+            return EveningFeedPayload(
+                presetId = EveningPresetSelector.normalizePresetId(fallbackPresetId),
+                items = emptyList(),
+            )
         }
         val root = JSONObject(jsonBody)
+        val rawPreset = optStringAny(root, "presetId", "PresetId", "activePreset", "ActivePreset")
+            ?: fallbackPresetId
+        val itemsArr = optJsonArrayAny(root, "items", "Items")
+        val combinedItems = if (itemsArr != null) {
+            parseCandidateArray(itemsArr)
+        } else {
+            val local = parseCandidateArray(
+                optJsonArrayAny(root, "localLibraryPicks", "LocalLibraryPicks"),
+                defaultIsLocal = true,
+            )
+            val seerr = parseCandidateArray(
+                optJsonArrayAny(root, "seerrDiscoveryPicks", "SeerrDiscoveryPicks"),
+                defaultIsLocal = false,
+            )
+            local + seerr
+        }
+        val continuingArr = optJsonArrayAny(
+            root,
+            "continuingItems",
+            "ContinuingItems",
+            "catchUpNewEpisodes",
+            "CatchUpNewEpisodes",
+        )
+        val continuing = parseCatchUpOrCandidateArray(continuingArr)
         return EveningFeedPayload(
-            presetId = root.optString("presetId", fallbackPresetId).ifBlank { fallbackPresetId },
-            items = parseCandidateArray(root.optJSONArray("items")),
-            continuingItems = parseCandidateArray(root.optJSONArray("continuingItems")),
-            signature = root.optString("signature", ""),
-            generatedAtIso = root.optString("generatedAtIso").takeIf { it.isNotBlank() },
-            stale = root.optBoolean("stale", false),
+            presetId = EveningPresetSelector.normalizePresetId(rawPreset),
+            items = combinedItems,
+            continuingItems = continuing,
+            signature = optStringAny(root, "signature", "Signature").orEmpty(),
+            generatedAtIso = optStringAny(root, "generatedAtIso", "GeneratedAtIso", "generatedAtUtc", "GeneratedAtUtc"),
+            stale = optBoolAny(root, "stale", "Stale") ?: false,
         )
     }
 
@@ -181,66 +209,200 @@ class StreamHubRecommendationClient(
             return WeeklyDigestPayload(title = "", summary = "")
         }
         val root = JSONObject(jsonBody)
+        val itemsArr = optJsonArrayAny(root, "items", "Items")
+        val digestItems = if (itemsArr != null) {
+            parseCandidateArray(itemsArr)
+        } else {
+            val local = parseCandidateArray(
+                optJsonArrayAny(root, "newInJellyfinForYou", "NewInJellyfinForYou"),
+                defaultIsLocal = true,
+            )
+            val seerr = parseCandidateArray(
+                optJsonArrayAny(root, "weekendGemsAndSeerr", "WeekendGemsAndSeerr"),
+                defaultIsLocal = false,
+            )
+            val catchUp = parseCatchUpOrCandidateArray(
+                optJsonArrayAny(root, "newEpisodesForYou", "NewEpisodesForYou"),
+            )
+            local + seerr + catchUp
+        }
         return WeeklyDigestPayload(
-            title = root.optString("title", ""),
-            summary = root.optString("summary", ""),
-            items = parseCandidateArray(root.optJSONArray("items")),
-            generatedAtIso = root.optString("generatedAtIso").takeIf { it.isNotBlank() },
-            periodStartIso = root.optString("periodStartIso").takeIf { it.isNotBlank() },
-            periodEndIso = root.optString("periodEndIso").takeIf { it.isNotBlank() },
+            title = optStringAny(root, "title", "Title", "headline", "Headline").orEmpty(),
+            summary = optStringAny(root, "summary", "Summary").orEmpty(),
+            items = digestItems,
+            generatedAtIso = optStringAny(root, "generatedAtIso", "GeneratedAtIso", "generatedAtUtc", "GeneratedAtUtc"),
+            periodStartIso = optStringAny(root, "periodStartIso", "PeriodStartIso", "periodStartUtc", "PeriodStartUtc"),
+            periodEndIso = optStringAny(root, "periodEndIso", "PeriodEndIso", "periodEndUtc", "PeriodEndUtc"),
         )
     }
 
-    private fun parseCandidateArray(items: JSONArray?): List<RecommendationCandidate> {
+    private fun parseCatchUpOrCandidateArray(items: JSONArray?): List<RecommendationCandidate> {
         if (items == null) return emptyList()
+        val first = items.optJSONObject(0) ?: return emptyList()
+        val isCatchUp = optStringAny(first, "seriesTitle", "SeriesTitle", "seriesId", "SeriesId") != null
+        return if (isCatchUp) parseCatchUpArray(items) else parseCandidateArray(items, defaultIsLocal = true)
+    }
+
+    private fun parseCatchUpArray(items: JSONArray): List<RecommendationCandidate> {
         val result = mutableListOf<RecommendationCandidate>()
         for (i in 0 until items.length()) {
             val obj = items.optJSONObject(i) ?: continue
-            val title = obj.optString("title").trim()
-            if (title.isEmpty()) continue
-            val tmdbId = if (obj.has("tmdbId") && !obj.isNull("tmdbId")) obj.optInt("tmdbId") else null
-            val slug = obj.optString("slug").trim()
-            val id = slug.ifEmpty { tmdbId?.toString() ?: RecommendationGenreHelpers.normalizeTitleKey(title) }
+            val title = optStringAny(obj, "seriesTitle", "SeriesTitle", "title", "Title") ?: continue
+            val id = optStringAny(obj, "seriesId", "SeriesId", "id", "Id")
+                ?: RecommendationGenreHelpers.normalizeTitleKey(title)
+            val newEpCount = optIntAny(obj, "newEpisodeCount", "NewEpisodeCount", "newRegularEpisodeCount") ?: 0
             result.add(
                 RecommendationCandidate(
                     id = id,
                     title = title,
-                    mediaType = obj.optString("mediaType", "series").ifBlank { "series" },
-                    genres = parseStringList(obj.optJSONArray("genres")),
-                    tags = parseStringList(obj.optJSONArray("tags")),
-                    tmdbId = tmdbId,
-                    year = if (obj.has("year") && !obj.isNull("year")) obj.optInt("year") else null,
-                    rating = if (obj.has("rating") && !obj.isNull("rating")) obj.optDouble("rating") else null,
-                    voteCount = if (obj.has("voteCount") && !obj.isNull("voteCount")) obj.optInt("voteCount") else null,
-                    episodeCount = if (obj.has("episodeCount") && !obj.isNull("episodeCount")) obj.optInt("episodeCount") else null,
-                    overview = obj.optString("overview").takeIf { it.isNotBlank() },
-                    posterUrl = obj.optString("posterUrl").takeIf { it.isNotBlank() },
-                    originalLanguage = obj.optString("originalLanguage").takeIf { it.isNotBlank() },
-                    isAnime = obj.optBoolean("isAnime", false),
-                    isLocalLibrary = obj.optString("metadataSource").equals("local", ignoreCase = true),
-                    reason = obj.optString("reason"),
-                    metadataSource = obj.optString("metadataSource", "streamhub").ifBlank { "streamhub" },
-                    slug = slug,
-                    libraryId = obj.optString("libraryId").takeIf { it.isNotBlank() },
-                    libraryName = obj.optString("libraryName").takeIf { it.isNotBlank() },
-                    libraryCollectionType = obj.optString("libraryCollectionType").takeIf { it.isNotBlank() },
-                    episodeRuntimeMin = if (obj.has("episodeRuntimeMin") && !obj.isNull("episodeRuntimeMin")) {
-                        obj.optInt("episodeRuntimeMin")
-                    } else {
-                        null
-                    },
-                    newRegularEpisodeCount = obj.optInt("newRegularEpisodeCount", 0),
-                    hasNewEpisodesWithin30d = obj.optBoolean("hasNewEpisodesWithin30d", false),
-                    matchPercent = if (obj.has("matchPercent") && !obj.isNull("matchPercent")) obj.optInt("matchPercent") else null,
-                    streamingProviders = parseStringList(obj.optJSONArray("streamingProviders")),
-                    people = parseStringList(obj.optJSONArray("people")),
-                    latestSeason = if (obj.has("latestSeason") && !obj.isNull("latestSeason")) obj.optInt("latestSeason") else null,
-                    latestEpisode = if (obj.has("latestEpisode") && !obj.isNull("latestEpisode")) obj.optInt("latestEpisode") else null,
-                    latestAddedUtc = obj.optString("latestAddedUtc").takeIf { it.isNotBlank() },
+                    mediaType = "series",
+                    genres = parseStringList(optJsonArrayAny(obj, "genres", "Genres")),
+                    tmdbId = optIntAny(obj, "tmdbId", "TmdbId"),
+                    year = optIntAny(obj, "year", "Year"),
+                    rating = optDoubleAny(obj, "rating", "Rating"),
+                    posterUrl = optStringAny(obj, "posterUrl", "PosterUrl"),
+                    isAnime = optBoolAny(obj, "isAnime", "IsAnime") ?: false,
+                    isLocalLibrary = true,
+                    reason = optStringAny(obj, "reason", "Reason").orEmpty(),
+                    metadataSource = "local",
+                    libraryName = optStringAny(obj, "libraryName", "LibraryName"),
+                    episodeRuntimeMin = optIntAny(obj, "runtimeMinutes", "RuntimeMinutes", "episodeRuntimeMin", "EpisodeRuntimeMinutes"),
+                    newRegularEpisodeCount = newEpCount,
+                    hasNewEpisodesWithin30d = true,
+                    latestSeason = optIntAny(obj, "latestSeason", "LatestSeason"),
+                    latestEpisode = optIntAny(obj, "latestEpisode", "LatestEpisode"),
+                    latestAddedUtc = optStringAny(obj, "latestAddedUtc", "LatestAddedUtc", "latestEpisodeUtc", "LatestEpisodeUtc"),
                 ),
             )
         }
         return result
+    }
+
+    private fun parseCandidateArray(items: JSONArray?, defaultIsLocal: Boolean? = null): List<RecommendationCandidate> {
+        if (items == null) return emptyList()
+        val result = mutableListOf<RecommendationCandidate>()
+        for (i in 0 until items.length()) {
+            val obj = items.optJSONObject(i) ?: continue
+            val title = optStringAny(obj, "title", "Title") ?: continue
+            val tmdbId = optIntAny(obj, "tmdbId", "TmdbId")
+            val slug = optStringAny(obj, "slug", "Slug").orEmpty()
+            val itemId = optStringAny(obj, "itemId", "ItemId", "id", "Id")
+            val id = itemId ?: slug.ifEmpty { tmdbId?.toString() ?: RecommendationGenreHelpers.normalizeTitleKey(title) }
+            val metadataSource = optStringAny(obj, "metadataSource", "MetadataSource") ?: "streamhub"
+            val isLocal = optBoolAny(obj, "isLocalLibrary", "IsLocalLibrary")
+                ?: defaultIsLocal
+                ?: metadataSource.equals("local", ignoreCase = true)
+            result.add(
+                RecommendationCandidate(
+                    id = id,
+                    title = title,
+                    mediaType = optStringAny(obj, "mediaType", "MediaType") ?: "series",
+                    genres = parseStringList(optJsonArrayAny(obj, "genres", "Genres")),
+                    tags = parseStringList(optJsonArrayAny(obj, "tags", "Tags")),
+                    tmdbId = tmdbId,
+                    year = optIntAny(obj, "year", "Year"),
+                    rating = optDoubleAny(obj, "rating", "Rating"),
+                    voteCount = optIntAny(obj, "voteCount", "VoteCount"),
+                    episodeCount = optIntAny(obj, "episodeCount", "EpisodeCount"),
+                    overview = optStringAny(obj, "overview", "Overview"),
+                    posterUrl = optStringAny(obj, "posterUrl", "PosterUrl"),
+                    originalLanguage = optStringAny(obj, "originalLanguage", "OriginalLanguage"),
+                    isAnime = optBoolAny(obj, "isAnime", "IsAnime") ?: false,
+                    isLocalLibrary = isLocal,
+                    reason = optStringAny(obj, "reason", "Reason").orEmpty(),
+                    metadataSource = metadataSource,
+                    slug = slug,
+                    libraryId = optStringAny(obj, "libraryId", "LibraryId"),
+                    libraryName = optStringAny(obj, "libraryName", "LibraryName"),
+                    libraryCollectionType = optStringAny(obj, "libraryCollectionType", "LibraryCollectionType"),
+                    episodeRuntimeMin = optIntAny(
+                        obj,
+                        "episodeRuntimeMin",
+                        "episodeRuntimeMinutes",
+                        "EpisodeRuntimeMinutes",
+                        "runtimeMinutes",
+                        "RuntimeMinutes",
+                    ),
+                    newRegularEpisodeCount = optIntAny(
+                        obj,
+                        "newRegularEpisodeCount",
+                        "newEpisodeCount",
+                        "NewEpisodeCount",
+                    ) ?: 0,
+                    hasNewEpisodesWithin30d = optBoolAny(
+                        obj,
+                        "hasNewEpisodesWithin30d",
+                        "isContinuingNewEpisodes",
+                        "IsContinuingNewEpisodes",
+                    ) ?: false,
+                    matchPercent = optIntAny(obj, "matchPercent", "MatchPercent"),
+                    streamingProviders = parseStringList(optJsonArrayAny(obj, "streamingProviders", "StreamingProviders")),
+                    people = parseStringList(optJsonArrayAny(obj, "people", "People")),
+                    latestSeason = optIntAny(obj, "latestSeason", "LatestSeason"),
+                    latestEpisode = optIntAny(obj, "latestEpisode", "LatestEpisode"),
+                    latestAddedUtc = optStringAny(obj, "latestAddedUtc", "LatestAddedUtc"),
+                ),
+            )
+        }
+        return result
+    }
+
+    private fun optJsonArrayAny(obj: JSONObject, vararg keys: String): JSONArray? {
+        for (key in keys) {
+            if (obj.has(key) && !obj.isNull(key)) {
+                obj.optJSONArray(key)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun optStringAny(obj: JSONObject, vararg keys: String): String? {
+        for (key in keys) {
+            if (obj.has(key) && !obj.isNull(key)) {
+                val value = obj.optString(key).trim()
+                if (value.isNotEmpty() && !value.equals("null", ignoreCase = true)) return value
+            }
+        }
+        return null
+    }
+
+    private fun optIntAny(obj: JSONObject, vararg keys: String): Int? {
+        for (key in keys) {
+            if (obj.has(key) && !obj.isNull(key)) {
+                val value = obj.opt(key)
+                when (value) {
+                    is Number -> return value.toInt()
+                    is String -> value.trim().toIntOrNull()?.let { return it }
+                }
+            }
+        }
+        return null
+    }
+
+    private fun optDoubleAny(obj: JSONObject, vararg keys: String): Double? {
+        for (key in keys) {
+            if (obj.has(key) && !obj.isNull(key)) {
+                val value = obj.opt(key)
+                when (value) {
+                    is Number -> return value.toDouble()
+                    is String -> value.trim().toDoubleOrNull()?.let { return it }
+                }
+            }
+        }
+        return null
+    }
+
+    private fun optBoolAny(obj: JSONObject, vararg keys: String): Boolean? {
+        for (key in keys) {
+            if (obj.has(key) && !obj.isNull(key)) {
+                val value = obj.opt(key)
+                when (value) {
+                    is Boolean -> return value
+                    is String -> return value.trim().toBooleanStrictOrNull() ?: continue
+                }
+            }
+        }
+        return null
     }
 
     private fun buildEndpoint(baseUrl: String, path: String) =

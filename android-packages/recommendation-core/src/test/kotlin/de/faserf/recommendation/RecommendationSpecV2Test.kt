@@ -258,7 +258,7 @@ class RecommendationSpecV2Test {
             val client = StreamHubRecommendationClient()
 
             val evening = client.fetchEveningFeed(base, "u1", presetId = "quick_anime", count = 8, apiToken = "tok").getOrThrow()
-            assertEquals("quick_anime", evening.presetId)
+            assertEquals("anime", evening.presetId)
             assertEquals("sig-abc", evening.signature)
             assertEquals(1, evening.items.size)
             assertEquals(24, evening.items.first().episodeRuntimeMin)
@@ -266,7 +266,7 @@ class RecommendationSpecV2Test {
             assertEquals(2, evening.continuingItems.first().newRegularEpisodeCount)
             val req1 = server.takeRequest()
             assertEquals("/StreamHub/Recommendations/EveningFeed", req1.requestUrl!!.encodedPath)
-            assertEquals("quick_anime", req1.requestUrl!!.queryParameter("preset"))
+            assertEquals("anime", req1.requestUrl!!.queryParameter("preset"))
             assertEquals("tok", req1.getHeader("X-Emby-Token"))
 
             val digest = client.fetchWeeklyDigest(base, "u1", apiToken = "tok").getOrThrow()
@@ -344,6 +344,103 @@ class RecommendationSpecV2Test {
 
         val alias = vec.getJSONObject("presetAlias")
         assertEquals(alias.getString("expectedCanonicalId"), EveningPresetSelector.normalizePresetId(alias.getString("input")))
+    }
+
+    @Test
+    fun `parseEveningFeed and parseWeeklyDigest handle StreamHub PascalCase payloads`() {
+        val client = StreamHubRecommendationClient()
+        val eveningJson = """
+            {
+              "ActivePreset": "quick_anime",
+              "GeneratedAtUtc": "2026-12-29T02:00:00Z",
+              "LocalLibraryPicks": [
+                {
+                  "ItemId": "local-1",
+                  "Title": "Frieren",
+                  "MediaType": "series",
+                  "Year": 2023,
+                  "Rating": 9.1,
+                  "EpisodeRuntimeMinutes": 24,
+                  "MatchPercent": 96,
+                  "IsAnime": true,
+                  "IsLocalLibrary": true,
+                  "MetadataSource": "local",
+                  "PosterUrl": "https://img.example/frieren.jpg",
+                  "StreamingProviders": []
+                }
+              ],
+              "SeerrDiscoveryPicks": [
+                {
+                  "TmdbId": 999,
+                  "Title": "Andor",
+                  "MediaType": "series",
+                  "Year": 2022,
+                  "Rating": 8.4,
+                  "RuntimeMinutes": 45,
+                  "MatchPercent": 88,
+                  "IsAnime": false,
+                  "IsLocalLibrary": false,
+                  "MetadataSource": "seerr",
+                  "StreamingProviders": ["Disney+"]
+                }
+              ],
+              "CatchUpNewEpisodes": [
+                {
+                  "SeriesId": "cu-1",
+                  "SeriesTitle": "Dungeon Meshi",
+                  "NewEpisodeCount": 2,
+                  "LatestSeason": 1,
+                  "LatestEpisode": 14,
+                  "LatestAddedUtc": "2026-12-27T10:00:00Z",
+                  "IsAnime": true,
+                  "PosterUrl": "https://img.example/dm.jpg"
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val feed = client.parseEveningFeed(eveningJson, fallbackPresetId = "all")
+        assertEquals("anime", feed.presetId)
+        assertEquals("2026-12-29T02:00:00Z", feed.generatedAtIso)
+        assertEquals(2, feed.items.size)
+        val local = feed.items[0]
+        assertEquals("local-1", local.id)
+        assertTrue(local.isLocalLibrary)
+        assertEquals(24, local.episodeRuntimeMin)
+        assertEquals(96, local.matchPercent)
+        val seerr = feed.items[1]
+        assertEquals(999, seerr.tmdbId)
+        assertTrue(!seerr.isLocalLibrary)
+        assertEquals(45, seerr.episodeRuntimeMin)
+        assertEquals(88, seerr.matchPercent)
+        assertEquals(listOf("Disney+"), seerr.streamingProviders)
+        assertEquals(1, feed.continuingItems.size)
+        val cu = feed.continuingItems[0]
+        assertEquals("Dungeon Meshi", cu.title)
+        assertEquals(2, cu.newRegularEpisodeCount)
+        assertEquals(1, cu.latestSeason)
+        assertEquals(14, cu.latestEpisode)
+        assertEquals("2026-12-27T10:00:00Z", cu.latestAddedUtc)
+
+        val digestJson = """
+            {
+              "PeriodStartUtc": "2026-12-22T00:00:00Z",
+              "PeriodEndUtc": "2026-12-29T00:00:00Z",
+              "NewInJellyfinForYou": [
+                { "Title": "Local Pick", "MediaType": "movie", "Rating": 8.0 }
+              ],
+              "WeekendGemsAndSeerr": [
+                { "Title": "Seerr Gem", "MediaType": "movie", "Rating": 8.3, "TmdbId": 77 }
+              ],
+              "NewEpisodesForYou": [
+                { "SeriesId": "s1", "SeriesTitle": "Fresh Show", "NewEpisodeCount": 1 }
+              ]
+            }
+        """.trimIndent()
+        val digest = client.parseWeeklyDigest(digestJson)
+        assertEquals(3, digest.items.size)
+        assertEquals("2026-12-22T00:00:00Z", digest.periodStartIso)
+        assertEquals("2026-12-29T00:00:00Z", digest.periodEndIso)
     }
 
     private fun loadSpec(): JSONObject =
