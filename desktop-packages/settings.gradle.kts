@@ -28,5 +28,9 @@ includeBuild("../android-packages") {
         substitute(module("de.faserf:switchcraft-core")).using(project(":switchcraft-core"))
         substitute(module("de.faserf:tv-shell-core")).using(project(":tv-shell-core"))
         substitute(module("de.faserf:wallpaper-style-core")).using(project(":wallpaper-style-core"))
+        substitute(module("de.faserf:plugin-core")).using(project(":plugin-core"))
+        substitute(module("de.faserf:settings-ui")).using(project(":settings-ui"))
+        substitute(module("de.faserf:updater-core")).using(project(":updater-core"))
+        substitute(module("de.faserf:plugin-hub-ui")).using(project(":plugin-hub-ui"))
     }
 }

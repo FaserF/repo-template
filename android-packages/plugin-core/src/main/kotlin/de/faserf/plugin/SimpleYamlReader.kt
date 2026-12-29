@@ -73,7 +73,47 @@ internal object SimpleYamlReader {
             if (!line.text.startsWith("- ") && line.text != "-") break
             val rest = line.text.removePrefix("-").trim()
             idx++
-            list.add(if (rest.isEmpty()) null else parseScalar(rest))
+            if (rest.isEmpty()) {
+                if (idx < lines.size && lines[idx].indent > baseIndent) {
+                    val child = lines[idx]
+                    val (nested, next) = if (child.text.startsWith("- ") || child.text == "-") {
+                        parseSequence(lines, idx, child.indent)
+                    } else {
+                        parseMapping(lines, idx, child.indent)
+                    }
+                    list.add(nested)
+                    idx = next
+                } else {
+                    list.add(null)
+                }
+                continue
+            }
+            val colon = findMappingColon(rest)
+            if (colon != null) {
+                val entry = LinkedHashMap<String, Any?>()
+                val key = unquote(rest.substring(0, colon).trim())
+                val valRest = rest.substring(colon + 1).trim()
+                if (valRest.isEmpty() && idx < lines.size && lines[idx].indent > baseIndent) {
+                    val child = lines[idx]
+                    val (nested, next) = if (child.text.startsWith("- ") || child.text == "-") {
+                        parseSequence(lines, idx, child.indent)
+                    } else {
+                        parseMapping(lines, idx, child.indent)
+                    }
+                    entry[key] = nested
+                    idx = next
+                } else {
+                    entry[key] = if (valRest.isEmpty()) null else parseScalar(valRest)
+                }
+                if (idx < lines.size && lines[idx].indent > baseIndent) {
+                    val (more, next) = parseMapping(lines, idx, lines[idx].indent)
+                    entry.putAll(more)
+                    idx = next
+                }
+                list.add(entry)
+            } else {
+                list.add(parseScalar(rest))
+            }
         }
         return list to idx
     }

@@ -62,6 +62,24 @@ class RemoteSettingsSchemaAdapterTest {
                                     summary = "Windows display page",
                                     opensOnTargetDevice = true,
                                 ),
+                                RemoteSettingsEntry(
+                                    id = "host",
+                                    kind = RemoteSettingsEntryKind.TEXT_INPUT,
+                                    title = "Host",
+                                    textValue = "example.local",
+                                ),
+                                RemoteSettingsEntry(
+                                    id = "token",
+                                    kind = RemoteSettingsEntryKind.SECRET_INPUT,
+                                    title = "Token",
+                                    textValue = "masked",
+                                ),
+                                RemoteSettingsEntry(
+                                    id = "tags",
+                                    kind = RemoteSettingsEntryKind.LIST_INPUT,
+                                    title = "Tags",
+                                    textValue = "a,b",
+                                ),
                             ),
                         ),
                     ),
@@ -71,12 +89,22 @@ class RemoteSettingsSchemaAdapterTest {
         val adapted = RemoteSettingsSchemaAdapter.toSettingsSchema(remote) { captured.add(it) }
         assertEquals(1, adapted.sections.size)
         val entries = adapted.sections.first().groups.first().entries
-        assertEquals(4, entries.size)
+        assertEquals(7, entries.size)
         val toggle = entries[0] as SettingsEntry.Toggle
         toggle.onCheckedChange(true)
         assertEquals(true, captured.last().boolValue)
         val osAction = entries[3] as SettingsEntry.OsSystemEntry
         assertTrue(osAction.summary.orEmpty().contains("Opens on Notebook"))
+        val text = entries[4] as SettingsEntry.TextInput
+        assertEquals("example.local", text.value)
+        text.onValueChange("next.local")
+        assertEquals("next.local", captured.last().stringValue)
+        val secret = entries[5] as SettingsEntry.SecretInput
+        assertTrue(secret.isConfigured)
+        val list = entries[6] as SettingsEntry.ListInput
+        assertEquals(listOf("a", "b"), list.values)
+        list.onValuesChange(listOf("a", "c"))
+        assertEquals("a,c", captured.last().stringValue)
     }
 
     @Test

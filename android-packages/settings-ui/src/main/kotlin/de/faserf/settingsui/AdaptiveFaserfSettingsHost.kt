@@ -69,6 +69,7 @@ fun AdaptiveFaserfSettingsHost(
     initialEntryId: String? = null,
     oled: Boolean = false,
     overrideColorScheme: androidx.compose.material3.ColorScheme? = null,
+    customSlotRenderer: @Composable (slotKey: String) -> Unit = {},
     onExit: (() -> Unit)? = null,
 ) {
     if (isTv) {
@@ -78,6 +79,7 @@ fun AdaptiveFaserfSettingsHost(
             title = title,
             oled = oled,
             overrideColorScheme = overrideColorScheme,
+            customSlotRenderer = customSlotRenderer,
             onDismissOverlay = onExit,
         )
         return
@@ -120,6 +122,7 @@ fun AdaptiveFaserfSettingsHost(
                 initialSectionId = initialSectionId,
                 initialEntryId = initialEntryId,
                 modifier = modifier,
+                customSlotRenderer = customSlotRenderer,
                 onExit = onExit,
             )
         }
@@ -134,6 +137,7 @@ fun AdaptiveFaserfSettingsHost(
             initialSectionId = initialSectionId,
             initialEntryId = initialEntryId,
             overrideColorScheme = overrideColorScheme,
+            customSlotRenderer = customSlotRenderer,
             onExitRoot = onExit,
         )
     }
@@ -148,6 +152,7 @@ private fun AdaptiveTwoPaneSettingsContent(
     initialSectionId: String? = null,
     initialEntryId: String? = null,
     modifier: Modifier = Modifier,
+    customSlotRenderer: @Composable (slotKey: String) -> Unit = {},
     onExit: (() -> Unit)? = null,
 ) {
     val orderedSections = remember(schema) { schema.orderedForPhone() }
@@ -308,8 +313,10 @@ private fun AdaptiveTwoPaneSettingsContent(
                                     title = group.title,
                                     entries = visibleEntries,
                                     isDark = isDark,
+                                    isCommunityPlugin = group.isCommunityPlugin,
                                     onOpenSubPage = { page -> detailStack = detailStack.pushSubPage(page) },
                                     onOpenChoice = { activeChoice = it },
+                                    customSlotRenderer = customSlotRenderer,
                                 )
                             }
                         }

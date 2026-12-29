@@ -93,6 +93,8 @@ interface LauncherPlugin {
     fun notificationAssistantFacet(): NotificationAssistantProvider? = null
     fun notificationSourceFacet(): NotificationSourceProvider? = null
     fun updateSourceFacet(): UpdateSourceProvider? = null
+    fun settingsFacet(): PluginSettingsProvider? = null
+    fun inlinePreviewFacet(): InlinePreviewProvider? = null
 }
 
 /**
@@ -182,6 +184,8 @@ class PluginRegistry {
                 SmartHomeInterfaceProvider::class -> plugin.smartHomeFacet() ?: (plugin as? SmartHomeInterfaceProvider)
                 ConnectorInterfaceProvider::class -> plugin.connectorFacet() ?: (plugin as? ConnectorInterfaceProvider)
                 AutomationProvider::class -> plugin.automationFacet() ?: (plugin as? AutomationProvider)
+                PluginSettingsProvider::class -> plugin.settingsFacet() ?: (plugin as? PluginSettingsProvider)
+                InlinePreviewProvider::class -> plugin.inlinePreviewFacet() ?: (plugin as? InlinePreviewProvider)
                 else -> plugin as? T
             }
             if (candidate is T) add(candidate)
@@ -204,6 +208,12 @@ class PluginRegistry {
         providersOf(configStore, platform)
 
     fun automationProviders(configStore: PluginConfigStore, platform: PluginPlatform? = null): List<AutomationProvider> =
+        providersOf(configStore, platform)
+
+    fun settingsProviders(configStore: PluginConfigStore, platform: PluginPlatform? = null): List<PluginSettingsProvider> =
+        providersOf(configStore, platform)
+
+    fun inlinePreviewProviders(configStore: PluginConfigStore, platform: PluginPlatform? = null): List<InlinePreviewProvider> =
         providersOf(configStore, platform)
 
     fun get(slug: String): LauncherPlugin? = plugins[slug]

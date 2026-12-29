@@ -18,12 +18,14 @@ class SettingsTopPillarSpecTest {
     }
 
     @Test
-    fun unifiedDesktopGroupsExposeFourUniversalEntries() {
+    fun unifiedDesktopGroupsExposeFiveUniversalEntries() {
         val groups = SettingsTopPillarSpec.unifiedDesktopGroups
         assertEquals(
-            listOf("General", "Appearance", "Connections", "Advanced"),
+            listOf("General", "Appearance", "Connections", "Plugins & Updates", "Advanced"),
             groups.map { it.label },
         )
+        assertEquals(DesktopSettingsPillarId.PLUGINS_UPDATES, groups[3].id)
+        assertTrue(groups[3].supportsBadge)
         assertEquals(8, groups[2].moduleIds.size)
     }
 }

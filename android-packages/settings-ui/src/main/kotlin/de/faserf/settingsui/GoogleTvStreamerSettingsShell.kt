@@ -106,6 +106,9 @@ fun GoogleTvStreamerSettingsShell(
     aboutInfo: SettingsAboutInfo? = null,
     soundscapeEngine: LauncherSoundscapeEngine? = null,
     overrideColorScheme: androidx.compose.material3.ColorScheme? = null,
+    initialSectionId: String? = null,
+    initialEntryId: String? = null,
+    customSlotRenderer: @Composable (slotKey: String) -> Unit = {},
     onDismissOverlay: (() -> Unit)? = null,
 ) {
     val tvScheme = remember(overrideColorScheme, eco, oled) {
@@ -132,6 +135,26 @@ fun GoogleTvStreamerSettingsShell(
         var backProgress by remember { mutableFloatStateOf(0f) }
         val rootRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
         var hasRootFocus by remember { mutableStateOf(false) }
+
+        LaunchedEffect(initialSectionId, initialEntryId) {
+            val target = when {
+                !initialSectionId.isNullOrBlank() -> {
+                    val section = schema.sections.firstOrNull { it.id == initialSectionId }
+                    when {
+                        section == null -> null
+                        !initialEntryId.isNullOrBlank() ->
+                            SettingsSearchEngine.resolveNavigationStackForEntry(section, initialEntryId)
+                                ?: SettingsNavigationStack().pushSection(section)
+                        else -> SettingsNavigationStack().pushSection(section)
+                    }
+                }
+                !initialEntryId.isNullOrBlank() -> schema.sections.firstNotNullOfOrNull { sec ->
+                    SettingsSearchEngine.resolveNavigationStackForEntry(sec, initialEntryId)
+                }
+                else -> null
+            }
+            if (target != null) navStack = target
+        }
 
         fun emitCue(cue: SoundCue) {
             soundscapeEngine?.play(cue, LauncherSoundSurface.LAUNCHER_SETTINGS)
@@ -231,6 +254,7 @@ fun GoogleTvStreamerSettingsShell(
                             navStack = navStack.pushSubPage(subPage, returnFocusId = subPage.id)
                         },
                         onSoundCue = ::emitCue,
+                        customSlotRenderer = customSlotRenderer,
                     )
                 }
             }
@@ -387,18 +411,10 @@ private fun TvRootSectionPill(
                 Text(section.subtitle, color = subFg, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        section.badge?.let { badge ->
-            val pillBg = if (focused) MaterialTheme.colorScheme.inverseSurface else MaterialTheme.colorScheme.secondaryContainer
-            val pillFg = if (focused) MaterialTheme.colorScheme.inverseOnSurface else MaterialTheme.colorScheme.onSecondaryContainer
-            Surface(shape = RoundedCornerShape(999.dp), color = pillBg) {
-                Text(
-                    text = badge.label,
-                    color = pillFg,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                )
-            }
+        val resolvedBadge = section.badge
+            ?: if (section.isCommunityPlugin) SettingsBadge("Plugin", SettingsTone.INFO) else null
+        resolvedBadge?.let { badge ->
+            TvBadgePill(label = badge.label, focused = focused)
             Spacer(Modifier.width(6.dp))
         }
         Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = fg)

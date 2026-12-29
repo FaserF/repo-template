@@ -33,14 +33,24 @@ object SettingsSearchEngine {
         }
         for (section in orderedSections) {
             val sectionBreadcrumb = listOf(section.title)
+            val baseSectionKeywords = if (section.isCommunityPlugin) {
+                section.keywords + listOfNotNull("plugin", section.pluginSlug)
+            } else {
+                section.keywords
+            }
             for (group in section.groups) {
+                val groupKeywords = if (group.isCommunityPlugin || !group.pluginSlug.isNullOrBlank()) {
+                    baseSectionKeywords + listOfNotNull("plugin", group.pluginSlug, group.title)
+                } else {
+                    baseSectionKeywords
+                }
                 collectMatches(
                     entries = group.entries,
                     query = normalized,
                     formFactor = formFactor,
                     sectionId = section.id,
                     sectionTitle = section.title,
-                    sectionKeywords = section.keywords,
+                    sectionKeywords = groupKeywords,
                     breadcrumb = sectionBreadcrumb,
                     parentGroups = section.groups,
                     sink = results,
@@ -188,7 +198,19 @@ object SettingsSearchEngine {
         val title = entry.title.lowercase()
         val summary = entry.summary.orEmpty().lowercase()
         val id = entry.id.lowercase()
-        val keywords = entry.keywords.map { it.lowercase() }
+        val keywords = buildList {
+            entry.keywords.forEach { add(it.lowercase()) }
+            when (entry) {
+                is SettingsEntry.TextInput -> if (entry.placeholder.isNotBlank()) add(entry.placeholder.lowercase())
+                is SettingsEntry.SecretInput -> add("secret")
+                is SettingsEntry.ListInput -> {
+                    entry.values.forEach { add(it.lowercase()) }
+                    entry.suggestions.forEach { add(it.lowercase()) }
+                }
+                is SettingsEntry.CustomSlot -> add(entry.slotKey.lowercase())
+                else -> Unit
+            }
+        }
         val context = (breadcrumb + sectionTitle + sectionKeywords).joinToString(" ").lowercase()
 
         var best = 0

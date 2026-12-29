@@ -281,7 +281,9 @@ private fun DesktopRemoteEntryRow(
                     }
                 }
             }
-            RemoteSettingsEntryKind.TEXT_INPUT -> {
+            RemoteSettingsEntryKind.TEXT_INPUT,
+            RemoteSettingsEntryKind.SECRET_INPUT,
+            RemoteSettingsEntryKind.LIST_INPUT -> {
                 var text by remember(entry.id, entry.textValue) { mutableStateOf(entry.textValue.orEmpty()) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(

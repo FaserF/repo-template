@@ -68,14 +68,21 @@ internal fun TvTwoPaneDetailView(
     onBack: () -> Unit,
     onPushSubPage: (SettingsEntry.SubPage) -> Unit,
     onSoundCue: (SoundCue) -> Unit = {},
+    customSlotRenderer: @Composable (slotKey: String) -> Unit = {},
 ) {
-    val entries = remember(frame) {
-        SettingsSchema.orderEntriesByAvailability(
-            frame.groups.flatMap { it.entries }.filter { it.isVisibleOn(SettingsFormFactor.TV) },
-        )
+    val entryPairs = remember(frame) {
+        val raw = frame.groups.flatMap { group ->
+            group.entries
+                .filter { it.isVisibleOn(SettingsFormFactor.TV) }
+                .map { it to group.isCommunityPlugin }
+        }
+        val (avail, unavail) = raw.partition { it.first.available }
+        avail + unavail
     }
+    val entries = remember(entryPairs) { entryPairs.map { it.first } }
     var focusedEntry by remember(frame.id) { mutableStateOf(entries.firstOrNull()) }
     var activeChoice by remember { mutableStateOf<SettingsEntry.SingleChoice?>(null) }
+    var activeInputEntry by remember { mutableStateOf<SettingsEntry?>(null) }
     val itemRequesters = remember(frame.id) { mutableStateMapOf<String, FocusRequester>() }
 
     LaunchedEffect(frame.id, entries, restoreFocusEntryId) {
@@ -152,10 +159,11 @@ internal fun TvTwoPaneDetailView(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.weight(1f).fillMaxHeight(),
         ) {
-            itemsIndexed(entries, key = { _, e -> e.id }) { _, entry ->
+            itemsIndexed(entryPairs, key = { _, pair -> pair.first.id }) { _, (entry, isCommunity) ->
                 val requester = itemRequesters.getOrPut(entry.id) { FocusRequester() }
                 TvInverseFocusPillRow(
                     entry = entry,
+                    isCommunityPlugin = isCommunity,
                     modifier = Modifier.focusRequester(requester),
                     onFocused = {
                         if (focusedEntry?.id != entry.id) onSoundCue(SoundCue.NAV_MOVE)
@@ -176,8 +184,13 @@ internal fun TvTwoPaneDetailView(
                                 entry.onValueChange(wrapped)
                             }
                             is SettingsEntry.StatusPill -> { onSoundCue(SoundCue.CONFIRM_OPEN); entry.onClick?.invoke() }
+                            is SettingsEntry.TextInput,
+                            is SettingsEntry.SecretInput,
+                            is SettingsEntry.ListInput -> { onSoundCue(SoundCue.CONFIRM_OPEN); activeInputEntry = entry }
+                            is SettingsEntry.CustomSlot -> onSoundCue(SoundCue.NAV_MOVE)
                         }
                     },
+                    customSlotRenderer = customSlotRenderer,
                 )
             }
         }
@@ -186,14 +199,19 @@ internal fun TvTwoPaneDetailView(
     activeChoice?.let { choice ->
         PixelSingleChoiceDialog(entry = choice, onDismiss = { activeChoice = null })
     }
+    activeInputEntry?.let { inputEntry ->
+        TvInputEditDialog(entry = inputEntry, onDismiss = { activeInputEntry = null })
+    }
 }
 
 @Composable
 private fun TvInverseFocusPillRow(
     entry: SettingsEntry,
+    isCommunityPlugin: Boolean = false,
     modifier: Modifier = Modifier,
     onFocused: () -> Unit,
     onClick: () -> Unit,
+    customSlotRenderer: @Composable (slotKey: String) -> Unit = {},
 ) {
     var focused by remember { mutableStateOf(false) }
     val bg = if (focused) TvSettingsColors.FocusPillBg else TvSettingsColors.IdlePillBg
@@ -258,18 +276,39 @@ private fun TvInverseFocusPillRow(
         )
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(entry.title, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    entry.title,
+                    color = fg,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (isCommunityPlugin) {
+                    Spacer(Modifier.width(8.dp))
+                    TvBadgePill(label = "Plugin", focused = focused)
+                }
+            }
             val summary = listOfNotNull(
                 if (!entry.available) (entry.unavailableReason ?: "Not installed") else null,
                 when (entry) {
                     is SettingsEntry.Toggle -> entry.resolvedSummary()
                     is SettingsEntry.SingleChoice -> entry.selectedLabel()
                     is SettingsEntry.SliderStep -> entry.summary ?: entry.valueFormatter(entry.value)
+                    is SettingsEntry.TextInput -> entry.value.ifBlank { entry.placeholder }.ifBlank { entry.summary }
+                    is SettingsEntry.SecretInput -> if (entry.isConfigured) "Configured" else "Not configured"
+                    is SettingsEntry.ListInput -> if (entry.values.isEmpty()) "None" else entry.values.joinToString(", ")
                     else -> entry.summary
                 },
             ).joinToString(" · ").ifBlank { null }
             if (!summary.isNullOrBlank()) {
                 Text(summary, color = subFg, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (entry is SettingsEntry.CustomSlot) {
+                Spacer(Modifier.height(6.dp))
+                customSlotRenderer(entry.slotKey)
             }
         }
         Spacer(Modifier.width(12.dp))
@@ -277,10 +316,17 @@ private fun TvInverseFocusPillRow(
             is SettingsEntry.Toggle -> Switch(checked = entry.checked, onCheckedChange = entry.onCheckedChange, enabled = entry.enabled)
             is SettingsEntry.StatusPill -> Text(entry.statusLabel, color = fg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             is SettingsEntry.SliderStep -> Text(entry.valueFormatter(entry.value), color = fg, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            is SettingsEntry.SubPage,
+            is SettingsEntry.SubPage -> {
+                entry.badge?.let { TvBadgePill(label = it.label, focused = focused); Spacer(Modifier.width(6.dp)) }
+                Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = fg)
+            }
             is SettingsEntry.OsSystemEntry,
-            is SettingsEntry.SingleChoice -> Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = fg)
+            is SettingsEntry.SingleChoice,
+            is SettingsEntry.TextInput,
+            is SettingsEntry.SecretInput,
+            is SettingsEntry.ListInput -> Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = fg)
             is SettingsEntry.Action -> entry.badge?.let { Text(it.label, color = fg, fontSize = 12.sp, fontWeight = FontWeight.Medium) }
+            is SettingsEntry.CustomSlot -> Unit
         }
     }
 }

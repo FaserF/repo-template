@@ -16,6 +16,7 @@ from .notify_failover_core import (
     NotifyFailoverOutbox,
     TtlDedupCache,
 )
+from .plugin_hub import PluginHubService
 from .voice_talker_core import (
     HEAVY_WORK_RE,
     classify_needs_background_worker,
@@ -26,6 +27,7 @@ __all__ = [
     "HEAVY_WORK_RE",
     "ActionReceiptLedger",
     "NotifyFailoverOutbox",
+    "PluginHubService",
     "RollbackFn",
     "TtlDedupCache",
     "classify_needs_background_worker",

@@ -30,18 +30,25 @@ object RemoteSettingsSchemaAdapter {
         onMutate: (RemoteSettingsMutationRequest) -> Unit,
     ): SettingsSchema {
         val sections = remote.sections.map { sec ->
+            val pillarOrder = SettingsTopPillars.classifyUnifiedGroup(sec.pillar.wireId)?.order ?: sec.pillar.order
+            val resolvedBadge = when {
+                sec.pillar == RemoteSettingsPillar.OS_SETTINGS ->
+                    SettingsBadge(remote.platform.displayLabel, SettingsTone.INFO)
+                sec.isCommunityPlugin -> SettingsBadge("Plugin", SettingsTone.INFO)
+                else -> null
+            }
             SettingsSection(
                 id = "remote_${remote.deviceId}_${sec.id}",
                 title = sec.title,
                 subtitle = sec.subtitle ?: "${remote.deviceName} · ${remote.platform.displayLabel}",
                 iconKey = sec.iconKey,
                 iconTint = parseTone(sec.iconTint),
-                order = sec.order.takeIf { it != 0 } ?: sec.pillar.order,
+                order = sec.order.takeIf { it != 0 } ?: pillarOrder,
                 available = sec.available,
                 unavailableReason = sec.unavailableReason,
-                badge = if (sec.pillar == RemoteSettingsPillar.OS_SETTINGS) {
-                    SettingsBadge(remote.platform.displayLabel, SettingsTone.INFO)
-                } else null,
+                badge = resolvedBadge,
+                pluginSlug = sec.pluginSlug,
+                isCommunityPlugin = sec.isCommunityPlugin,
                 groups = sec.groups.map { mapGroup(remote, it, onMutate) },
             )
         }
@@ -199,15 +206,83 @@ object RemoteSettingsSchemaAdapter {
                 available = entry.available,
                 unavailableReason = entry.unavailableReason,
             )
-            RemoteSettingsEntryKind.TEXT_INPUT -> SettingsEntry.StatusPill(
+            RemoteSettingsEntryKind.TEXT_INPUT -> SettingsEntry.TextInput(
                 id = entry.id,
                 title = entry.title,
                 summary = summaryWithHint,
-                statusLabel = entry.textValue.orEmpty().ifBlank { "—" },
-                tone = parseTone(entry.iconTint),
                 iconKey = entry.iconKey,
+                iconTint = parseTone(entry.iconTint),
+                value = entry.textValue.orEmpty(),
                 available = entry.available,
                 unavailableReason = entry.unavailableReason,
+                onValueChange = { nextVal ->
+                    onMutate(
+                        RemoteSettingsMutationRequest(
+                            requestId = UUID.randomUUID().toString(),
+                            targetDeviceId = remote.deviceId,
+                            entryId = entry.id,
+                            kind = entry.kind,
+                            stringValue = nextVal,
+                        ),
+                    )
+                },
+            )
+            RemoteSettingsEntryKind.SECRET_INPUT -> SettingsEntry.SecretInput(
+                id = entry.id,
+                title = entry.title,
+                summary = summaryWithHint,
+                iconKey = entry.iconKey,
+                iconTint = parseTone(entry.iconTint),
+                isConfigured = !entry.textValue.isNullOrBlank(),
+                maskedHint = entry.textValue?.takeIf { it.isNotBlank() }?.let { "Configured" },
+                available = entry.available,
+                unavailableReason = entry.unavailableReason,
+                onSecretChange = { secret ->
+                    onMutate(
+                        RemoteSettingsMutationRequest(
+                            requestId = UUID.randomUUID().toString(),
+                            targetDeviceId = remote.deviceId,
+                            entryId = entry.id,
+                            kind = entry.kind,
+                            stringValue = secret,
+                        ),
+                    )
+                },
+                onClear = {
+                    onMutate(
+                        RemoteSettingsMutationRequest(
+                            requestId = UUID.randomUUID().toString(),
+                            targetDeviceId = remote.deviceId,
+                            entryId = entry.id,
+                            kind = entry.kind,
+                            stringValue = "",
+                        ),
+                    )
+                },
+            )
+            RemoteSettingsEntryKind.LIST_INPUT -> SettingsEntry.ListInput(
+                id = entry.id,
+                title = entry.title,
+                summary = summaryWithHint,
+                iconKey = entry.iconKey,
+                iconTint = parseTone(entry.iconTint),
+                values = entry.textValue.orEmpty()
+                    .split(',')
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() },
+                available = entry.available,
+                unavailableReason = entry.unavailableReason,
+                onValuesChange = { nextList ->
+                    onMutate(
+                        RemoteSettingsMutationRequest(
+                            requestId = UUID.randomUUID().toString(),
+                            targetDeviceId = remote.deviceId,
+                            entryId = entry.id,
+                            kind = entry.kind,
+                            stringValue = nextList.joinToString(","),
+                        ),
+                    )
+                },
             )
             RemoteSettingsEntryKind.SUB_PAGE -> SettingsEntry.SubPage(
                 id = entry.id,

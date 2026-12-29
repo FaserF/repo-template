@@ -1,8 +1,8 @@
 /**
  * Canonical settings menu & soundscape contract synchronized with
  * `shared/settings-spec/settings-top-menu-spec.json`.
- * v12.3 introduces the universal 4-group layout (`general`, `appearance`, `connections`, `advanced`)
- * while preserving the legacy 5-pillar IDs and exports for backward compatibility.
+ * Introduces the universal 5-group layout (`general`, `appearance`, `connections`,
+ * `plugins_updates`, `advanced`) while preserving legacy pillar IDs for compatibility.
  */
 export type SettingsTopPillarId =
   | "os_settings"
@@ -13,6 +13,7 @@ export type SettingsTopPillarId =
   | "general"
   | "appearance"
   | "connections"
+  | "plugins_updates"
   | "advanced";
 
 export type UnifiedSettingsGroupId =
@@ -20,6 +21,7 @@ export type UnifiedSettingsGroupId =
   | "general"
   | "appearance"
   | "connections"
+  | "plugins_updates"
   | "advanced";
 
 export type SettingsPlatform =
@@ -49,6 +51,8 @@ export interface SettingsTopPillarSpec {
   iconKey: string;
   order: number;
   defaultHiddenInLauncher?: boolean;
+  supportsBadge?: boolean;
+  badgeCount?: number;
   modules?: readonly InAppSettingsModuleId[];
   legacySectionIds?: readonly string[];
 }
@@ -94,7 +98,7 @@ export const DEFAULT_SOUNDSCAPE_CONFIG: SoundscapeConfig = {
   volumePct: 65,
 };
 
-/** Maps legacy pillar/section IDs into their canonical v12.3 universal group. */
+/** Maps legacy pillar/section IDs into their canonical universal group. */
 export function classifyLegacySectionId(sectionId: string): UnifiedSettingsGroupId | null {
   switch (sectionId.trim().toLowerCase()) {
     case "os_settings":
@@ -117,10 +121,14 @@ export function classifyLegacySectionId(sectionId: string): UnifiedSettingsGroup
     case "tv_remote":
     case "hermes_virtual_apps":
     case "apps":
-    case "plugins_extensions":
       return "connections";
-    case "advanced":
+    case "plugins":
     case "updates":
+    case "store_plugins":
+    case "plugins_extensions":
+    case "plugins_updates":
+      return "plugins_updates";
+    case "advanced":
     case "updates_about":
     case "about":
     case "diagnostics":
@@ -130,7 +138,7 @@ export function classifyLegacySectionId(sectionId: string): UnifiedSettingsGroup
   }
 }
 
-/** Returns universal v12.3 4-group settings layout (+ optional OS Settings shortcut). */
+/** Returns universal 5-group settings layout (+ optional OS Settings shortcut). */
 export function getUnifiedSettingsGroupsForPlatform(
   platform: SettingsPlatform = "web_pwa",
 ): SettingsTopPillarSpec[] {
@@ -161,17 +169,25 @@ export function getUnifiedSettingsGroupsForPlatform(
       modules: IN_APP_SETTINGS_MODULES,
     },
     {
+      id: "plugins_updates",
+      label: "Plugins & Updates",
+      iconKey: "plugins_updates",
+      order: 4,
+      supportsBadge: true,
+      legacySectionIds: ["plugins", "updates", "store_plugins", "plugins_extensions"],
+    },
+    {
       id: "advanced",
       label: "Advanced",
       iconKey: "advanced",
-      order: 4,
-      legacySectionIds: ["updates", "about"],
+      order: 5,
+      legacySectionIds: ["about", "updates_about"],
     },
   );
   return groups;
 }
 
-/** Canonical 4-group settings navigation list for Web/PWA surfaces. */
+/** Canonical 5-group settings navigation list for Web/PWA surfaces. */
 export const UNIFIED_WEB_SETTINGS_GROUPS: readonly SettingsTopPillarSpec[] =
   getUnifiedSettingsGroupsForPlatform("web_pwa");
 

@@ -44,6 +44,7 @@ enum class PluginHook(val wireName: String) {
     ON_UPDATE_CLEAR_SKIP("onUpdateClearSkip"),
     ON_UPDATE_CANCEL("onUpdateCancel"),
     ON_UPDATE_RELEASE_NOTES("onUpdateReleaseNotes"),
+    ON_INLINE_PREVIEW_RESOLVE("resolvePreview"),
 }
 
 /**
@@ -392,6 +393,9 @@ class SandboxedPluginRuntime(
             )
             PluginHook.ON_UPDATE_RELEASE_NOTES -> rhinoSandbox.invokeFunction(
                 manifest, source, "onUpdateReleaseNotes", listOf(context), storage, listOf("fetchReleaseNotes"),
+            )
+            PluginHook.ON_INLINE_PREVIEW_RESOLVE -> rhinoSandbox.invokeFunction(
+                manifest, source, "resolvePreview", listOf(context), storage, listOf("onInlinePreviewResolve"),
             )
         }
         return result.getOrThrow()

@@ -14,4 +14,7 @@ export * from "./spoiler-veil";
 export * from "./motion";
 export * from "./redactor";
 export * from "./media-connector";
+export * from "./settings-pillars";
+export * from "./plugin-settings";
+export * from "./tv-inline-preview";
 export * from "./config-backup";

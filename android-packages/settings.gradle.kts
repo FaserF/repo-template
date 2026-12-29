@@ -19,6 +19,7 @@ include(
     ":automation-core",
     ":updater-core",
     ":updater-ui",
+    ":plugin-hub-ui",
     ":updater-shizuku",
     ":updater-root",
     ":virtual-apps-model",

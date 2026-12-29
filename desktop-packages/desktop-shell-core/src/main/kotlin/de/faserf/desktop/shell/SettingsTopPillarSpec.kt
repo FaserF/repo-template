@@ -16,7 +16,8 @@ enum class DesktopSettingsPillarId(val wireId: String, val order: Int) {
     GENERAL("general", 1),
     APPEARANCE("appearance", 2),
     CONNECTIONS("connections", 3),
-    ADVANCED("advanced", 4),
+    PLUGINS_UPDATES("plugins_updates", 4),
+    ADVANCED("advanced", 5),
 }
 
 data class DesktopSettingsPillar(
@@ -25,6 +26,7 @@ data class DesktopSettingsPillar(
     val iconKey: String,
     val moduleIds: List<String> = emptyList(),
     val defaultHiddenInLauncher: Boolean = false,
+    val supportsBadge: Boolean = false,
 )
 
 data class DesktopAboutInfo(
@@ -50,7 +52,7 @@ object SettingsTopPillarSpec {
         "plugins_extensions",
     )
 
-    /** Universal v12.3 4-group Desktop settings layout plus optional OS shortcut. */
+    /** Universal v12.4 5-group Desktop settings layout plus optional OS shortcut. */
     val unifiedDesktopGroups: List<DesktopSettingsPillar> = listOf(
         DesktopSettingsPillar(id = DesktopSettingsPillarId.GENERAL, label = "General", iconKey = "general"),
         DesktopSettingsPillar(id = DesktopSettingsPillarId.APPEARANCE, label = "Appearance", iconKey = "appearance"),
@@ -59,6 +61,12 @@ object SettingsTopPillarSpec {
             label = "Connections",
             iconKey = "connections",
             moduleIds = inAppModuleIds,
+        ),
+        DesktopSettingsPillar(
+            id = DesktopSettingsPillarId.PLUGINS_UPDATES,
+            label = "Plugins & Updates",
+            iconKey = "plugins_updates",
+            supportsBadge = true,
         ),
         DesktopSettingsPillar(id = DesktopSettingsPillarId.ADVANCED, label = "Advanced", iconKey = "advanced"),
     )

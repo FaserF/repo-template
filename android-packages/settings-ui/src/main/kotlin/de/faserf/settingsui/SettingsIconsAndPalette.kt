@@ -10,8 +10,11 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.DisplaySettings
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.List
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Notifications
@@ -99,6 +102,9 @@ object SettingsIconsAndPalette {
         "music" -> Icons.Rounded.MusicNote
         "hermes", "assistant" -> Icons.Rounded.SmartToy
         "apps", "virtual_apps" -> Icons.Rounded.Apps
+        "extension", "plugin", "plugins", "plugins_updates" -> Icons.Rounded.Extension
+        "edit", "text" -> Icons.Rounded.Edit
+        "key", "secret", "password" -> Icons.Rounded.Key
         "updates", "update" -> Icons.Rounded.SystemUpdate
         "about", "info" -> Icons.Rounded.Info
         "notifications" -> Icons.Rounded.Notifications

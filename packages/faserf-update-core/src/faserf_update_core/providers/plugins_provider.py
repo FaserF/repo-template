@@ -13,6 +13,7 @@ from ..plugin_spi import (
     UpdateCategoryMeta,
     UpdateProviderCapabilities,
 )
+from ..version import is_newer
 
 
 class PluginsCatalogUpdateProvider:
@@ -22,9 +23,27 @@ class PluginsCatalogUpdateProvider:
     display_name = "Launcher Plugins"
     origin = "server"
 
-    def __init__(self, manifests_loader: Callable[[], list[dict[str, Any]]]) -> None:
+    def __init__(
+        self,
+        manifests_loader: Callable[[], list[dict[str, Any]]] | None = None,
+        *,
+        plugin_hub_service: Any | None = None,
+    ) -> None:
+        if manifests_loader is None and plugin_hub_service is not None:
+            if callable(getattr(plugin_hub_service, "list_plugins", None)):
+                manifests_loader = plugin_hub_service.list_plugins
+            elif callable(plugin_hub_service):
+                manifests_loader = plugin_hub_service
+        if manifests_loader is None:
+            raise ValueError("Provide either manifests_loader or plugin_hub_service")
         self._load_manifests = manifests_loader
+        self._plugin_hub_service = plugin_hub_service
         self.categories = [UpdateCategoryMeta(id=CATEGORY_PLUGINS, label="Plugins", icon_key="apps", sort_order=30)]
+
+    @classmethod
+    def from_plugin_hub(cls, plugin_hub_service: Any) -> PluginsCatalogUpdateProvider:
+        """Creates a provider backed directly by a PluginHubService-compatible object."""
+        return cls(plugin_hub_service=plugin_hub_service)
 
     def capabilities(self) -> UpdateProviderCapabilities:
         return UpdateProviderCapabilities(can_install=False, supports_release_notes=False)
@@ -39,7 +58,11 @@ class PluginsCatalogUpdateProvider:
             pid = str(m.get("id") or m.get("slug") or "").strip().lower()
             if not pid:
                 continue
-            ver = str(m.get("version") or "1.0.0").lstrip("vV")
+            installed_ver = str(m.get("version") or "1.0.0").lstrip("vV")
+            latest_ver = str(
+                m.get("latest_version") or m.get("available_version") or installed_ver
+            ).lstrip("vV")
+            has_update = is_newer(latest_ver, installed_ver) if latest_ver != installed_ver else False
             items.append(
                 ManagedUpdateItem(
                     id=f"plugin:{pid}",
@@ -54,9 +77,9 @@ class PluginsCatalogUpdateProvider:
                     category_label="Plugins",
                     source_label="Plugin Catalog",
                     source_ref=pid,
-                    installed_version=ver,
-                    latest_version=ver,
-                    has_update=False,
+                    installed_version=installed_ver,
+                    latest_version=latest_ver,
+                    has_update=has_update,
                     release_url=str(m.get("url") or ""),
                     supports_remote_trigger=False,
                     origin=self.origin,

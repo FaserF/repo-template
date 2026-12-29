@@ -121,6 +121,8 @@ object PluginYamlParser {
             entities = root.stringList("entities"),
             actions = root.map("actions").mapValues { (_, v) -> v?.toString().orEmpty() },
             events = root.stringList("events"),
+            settingsPlacement = PluginSettingsCodec.parsePlacement(root["settings_placement"]),
+            settingsUi = PluginSettingsCodec.parseSettingsUi(root["settings_ui"]),
         )
     }
 

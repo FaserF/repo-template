@@ -106,23 +106,27 @@ class SettingsTopPillarTest {
     }
 
     @Test
-    fun unifiedFourGroupLayoutCoversAllPlatformsAndLegacyIds() {
+    fun unifiedFiveGroupLayoutCoversAllPlatformsAndLegacyIds() {
         val web = SettingsTopPillars.unifiedFor(SettingsPlatform.WEB_PWA)
         assertEquals(
             listOf(
                 SettingsTopPillarId.GENERAL,
                 SettingsTopPillarId.APPEARANCE,
                 SettingsTopPillarId.CONNECTIONS,
+                SettingsTopPillarId.PLUGINS_UPDATES,
                 SettingsTopPillarId.ADVANCED,
             ),
             web.map { it.id },
         )
         val tv = SettingsTopPillars.unifiedFor(SettingsPlatform.ANDROID_TV)
-        assertEquals(5, tv.size)
+        assertEquals(6, tv.size)
         assertEquals("System Settings", tv[0].label)
         assertEquals(SettingsTopPillarId.GENERAL, SettingsTopPillars.classifyUnifiedGroup("launcher_settings"))
         assertEquals(SettingsTopPillarId.APPEARANCE, SettingsTopPillars.classifyUnifiedGroup("in_app_settings"))
-        assertEquals(SettingsTopPillarId.ADVANCED, SettingsTopPillars.classifyUnifiedGroup("updates"))
+        assertEquals(SettingsTopPillarId.PLUGINS_UPDATES, SettingsTopPillars.classifyUnifiedGroup("updates"))
+        assertEquals(SettingsTopPillarId.PLUGINS_UPDATES, SettingsTopPillars.classifyUnifiedGroup("plugins"))
+        assertEquals(SettingsTopPillarId.PLUGINS_UPDATES, SettingsTopPillars.classifyUnifiedGroup("store_plugins"))
+        assertEquals(SettingsTopPillarId.PLUGINS_UPDATES, SettingsTopPillars.classifyUnifiedGroup("plugins_extensions"))
         assertEquals(SettingsTopPillarId.ADVANCED, SettingsTopPillars.classifyUnifiedGroup("about"))
         assertEquals(SettingsTopPillarId.CONNECTIONS, SettingsTopPillars.classifyUnifiedGroup("media_hub"))
     }

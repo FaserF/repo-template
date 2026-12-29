@@ -34,11 +34,25 @@ enum class RemoteSettingsPillar(val wireId: String, val order: Int, val defaultL
     IN_APP_SETTINGS("in_app_settings", 2, "In-App Settings"),
     UPDATES("updates", 3, "Updates"),
     ABOUT("about", 4, "About"),
+    GENERAL("general", 1, "General"),
+    APPEARANCE("appearance", 2, "Appearance"),
+    CONNECTIONS("connections", 3, "Connections"),
+    PLUGINS_UPDATES("plugins_updates", 4, "Plugins & Updates"),
+    ADVANCED("advanced", 5, "Advanced"),
     ;
 
     companion object {
-        fun fromWire(value: String?): RemoteSettingsPillar =
-            entries.firstOrNull { it.wireId.equals(value?.trim(), ignoreCase = true) } ?: LAUNCHER_SETTINGS
+        fun fromWire(value: String?): RemoteSettingsPillar {
+            val clean = value?.trim()?.lowercase().orEmpty()
+            entries.firstOrNull { it.wireId == clean }?.let { return it }
+            return when (clean) {
+                "plugins", "store_plugins", "plugins_extensions" -> PLUGINS_UPDATES
+                "launcher" -> LAUNCHER_SETTINGS
+                "theme", "look" -> APPEARANCE
+                "diagnostics" -> ADVANCED
+                else -> LAUNCHER_SETTINGS
+            }
+        }
     }
 }
 
@@ -50,6 +64,8 @@ enum class RemoteSettingsEntryKind(val wireId: String) {
     OS_ACTION("os_action"),
     STATUS_PILL("status_pill"),
     TEXT_INPUT("text_input"),
+    SECRET_INPUT("secret_input"),
+    LIST_INPUT("list_input"),
     SUB_PAGE("sub_page"),
     ;
 
@@ -156,6 +172,8 @@ data class RemoteSettingsEntry(
     val tone: String? = null,
     val textValue: String? = null,
     val groups: List<RemoteSettingsGroup> = emptyList(),
+    val pluginSlug: String? = null,
+    val isCommunityPlugin: Boolean = false,
 ) {
     fun requiresGate(): Boolean = destructive || requiresConfirmation
 
@@ -183,6 +201,8 @@ data class RemoteSettingsEntry(
         tone?.let { put("tone", it) }
         textValue?.let { put("textValue", it) }
         if (groups.isNotEmpty()) put("groups", JSONArray(groups.map { it.toJson() }))
+        pluginSlug?.let { put("pluginSlug", it) }
+        if (isCommunityPlugin) put("isCommunityPlugin", true)
     }
 
     companion object {
@@ -210,6 +230,8 @@ data class RemoteSettingsEntry(
             tone = json.optStringOrNull("tone"),
             textValue = json.optStringOrNull("textValue"),
             groups = json.optJSONArray("groups").toObjectList().map(RemoteSettingsGroup::fromJson),
+            pluginSlug = json.optStringOrNull("pluginSlug"),
+            isCommunityPlugin = json.optBoolean("isCommunityPlugin", false),
         )
     }
 }
@@ -245,6 +267,8 @@ data class RemoteSettingsSection(
     val available: Boolean = true,
     val unavailableReason: String? = null,
     val groups: List<RemoteSettingsGroup> = emptyList(),
+    val pluginSlug: String? = null,
+    val isCommunityPlugin: Boolean = false,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -257,6 +281,8 @@ data class RemoteSettingsSection(
         put("available", available)
         unavailableReason?.let { put("unavailableReason", it) }
         put("groups", JSONArray(groups.map { it.toJson() }))
+        pluginSlug?.let { put("pluginSlug", it) }
+        if (isCommunityPlugin) put("isCommunityPlugin", true)
     }
 
     companion object {
@@ -271,6 +297,8 @@ data class RemoteSettingsSection(
             available = json.optBoolean("available", true),
             unavailableReason = json.optStringOrNull("unavailableReason"),
             groups = json.optJSONArray("groups").toObjectList().map(RemoteSettingsGroup::fromJson),
+            pluginSlug = json.optStringOrNull("pluginSlug"),
+            isCommunityPlugin = json.optBoolean("isCommunityPlugin", false),
         )
     }
 }

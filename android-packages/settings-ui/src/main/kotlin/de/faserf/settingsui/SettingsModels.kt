@@ -173,6 +173,67 @@ sealed interface SettingsEntry {
         val onClick: (() -> Unit)? = null,
     ) : SettingsEntry
 
+    data class TextInput(
+        override val id: String,
+        override val title: String,
+        override val summary: String? = null,
+        override val iconKey: String = "edit",
+        override val iconTint: SettingsTone = SettingsTone.DEFAULT,
+        val value: String = "",
+        val placeholder: String = "",
+        val isNumeric: Boolean = false,
+        val validatorError: String? = null,
+        override val keywords: List<String> = emptyList(),
+        override val visibleOn: Set<SettingsFormFactor> = ALL_FORM_FACTORS,
+        override val available: Boolean = true,
+        override val unavailableReason: String? = null,
+        val onValueChange: (String) -> Unit = {},
+    ) : SettingsEntry
+
+    data class SecretInput(
+        override val id: String,
+        override val title: String,
+        override val summary: String? = null,
+        override val iconKey: String = "key",
+        override val iconTint: SettingsTone = SettingsTone.AMBER,
+        val isConfigured: Boolean = false,
+        val maskedHint: String? = null,
+        override val keywords: List<String> = emptyList(),
+        override val visibleOn: Set<SettingsFormFactor> = ALL_FORM_FACTORS,
+        override val available: Boolean = true,
+        override val unavailableReason: String? = null,
+        val onSecretChange: (String) -> Unit = {},
+        val onClear: (() -> Unit)? = null,
+    ) : SettingsEntry
+
+    data class ListInput(
+        override val id: String,
+        override val title: String,
+        override val summary: String? = null,
+        override val iconKey: String = "list",
+        override val iconTint: SettingsTone = SettingsTone.TEAL,
+        val values: List<String> = emptyList(),
+        val suggestions: List<String> = emptyList(),
+        override val keywords: List<String> = emptyList(),
+        override val visibleOn: Set<SettingsFormFactor> = ALL_FORM_FACTORS,
+        override val available: Boolean = true,
+        override val unavailableReason: String? = null,
+        val onValuesChange: (List<String>) -> Unit = {},
+    ) : SettingsEntry
+
+    data class CustomSlot(
+        override val id: String,
+        override val title: String,
+        override val summary: String? = null,
+        override val iconKey: String = "extension",
+        override val iconTint: SettingsTone = SettingsTone.PURPLE,
+        val slotKey: String,
+        override val keywords: List<String> = emptyList(),
+        override val visibleOn: Set<SettingsFormFactor> = ALL_FORM_FACTORS,
+        override val available: Boolean = true,
+        override val unavailableReason: String? = null,
+    ) : SettingsEntry
+
     companion object {
         val ALL_FORM_FACTORS: Set<SettingsFormFactor> = setOf(SettingsFormFactor.PHONE, SettingsFormFactor.TV)
     }
@@ -182,6 +243,8 @@ data class SettingsCardGroup(
     val id: String,
     val title: String? = null,
     val entries: List<SettingsEntry>,
+    val pluginSlug: String? = null,
+    val isCommunityPlugin: Boolean = false,
 )
 
 data class SettingsDeviceTarget(
@@ -214,6 +277,8 @@ data class SettingsSection(
     val available: Boolean = true,
     val unavailableReason: String? = null,
     val categoryGroup: String? = null,
+    val pluginSlug: String? = null,
+    val isCommunityPlugin: Boolean = false,
 )
 
 data class SettingsAccountHeader(

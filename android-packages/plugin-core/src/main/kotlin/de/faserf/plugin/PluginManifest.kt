@@ -90,6 +90,7 @@ enum class PluginCapability(val wireName: String) {
     SYSTEM_FEATURE("system_feature"),
     PWA_HOST("pwa_host"),
     UPDATE_SOURCE("update_source"),
+    INLINE_PREVIEW("inline_preview"),
     ;
 
     companion object {
@@ -162,6 +163,34 @@ data class PluginValidationError(
 )
 
 /**
+ * How a plugin's settings contribution mounts inside the launcher settings hierarchy.
+ */
+enum class PluginSettingsMountMode(val wireName: String) {
+    INLINE("inline"),
+    SUBPAGE("subpage"),
+    SECTION("section"),
+    ;
+
+    companion object {
+        fun fromWire(value: String?): PluginSettingsMountMode? =
+            entries.firstOrNull { it.wireName.equals(value?.trim(), ignoreCase = true) }
+    }
+}
+
+/**
+ * Declarative settings placement requested by a plugin manifest (`settings_placement`).
+ */
+data class PluginSettingsPlacement(
+    val targetGroup: String = "connections",
+    val mountMode: PluginSettingsMountMode = PluginSettingsMountMode.SUBPAGE,
+    val order: Int = 100,
+    val title: String? = null,
+    val subtitle: String? = null,
+    val iconKey: String? = null,
+    val keywords: List<String> = emptyList(),
+)
+
+/**
  * Parsed HA-style `config.yaml` plugin manifest shared across Android & Desktop.
  */
 data class PluginManifest(
@@ -200,6 +229,8 @@ data class PluginManifest(
     val entities: List<String> = emptyList(),
     val actions: Map<String, String> = emptyMap(),
     val events: List<String> = emptyList(),
+    val settingsPlacement: PluginSettingsPlacement? = null,
+    val settingsUi: List<PluginUiNode> = emptyList(),
 ) {
     /**
      * Returns true when this plugin declares explicit LAN/overlay network permission.
@@ -301,6 +332,8 @@ data class PluginManifest(
         put("entities", JSONArray(entities))
         put("actions", JSONObject().apply { actions.forEach { (k, v) -> put(k, v) } })
         put("events", JSONArray(events))
+        settingsPlacement?.let { put("settings_placement", PluginSettingsCodec.placementToJson(it)) }
+        if (settingsUi.isNotEmpty()) put("settings_ui", PluginSettingsCodec.settingsUiToJson(settingsUi))
     }
 
     companion object {
@@ -380,6 +413,8 @@ data class PluginManifest(
                     }
                 },
                 events = obj.optJSONArray("events").toStringList(),
+                settingsPlacement = obj.optJSONObject("settings_placement")?.let(PluginSettingsCodec::parsePlacementFromJson),
+                settingsUi = obj.optJSONArray("settings_ui")?.let(PluginSettingsCodec::parseSettingsUi).orEmpty(),
             )
         }
     }

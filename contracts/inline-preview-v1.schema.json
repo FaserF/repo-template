@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/FaserF/repo-template/main/contracts/inline-preview-v1.schema.json",
+  "title": "FaserF Inline Media Preview v1 Contract",
+  "description": "Canonical schema for requesting and resolving inline hover/focus video previews on TV and desktop clients with trailer fallback, progress-reporting suppression, and fullscreen handoff.",
+  "oneOf": [
+    { "$ref": "#/$defs/inlinePreviewRequest" },
+    { "$ref": "#/$defs/inlinePreviewSpec" }
+  ],
+  "$defs": {
+    "mediaKind": {
+      "type": "string",
+      "enum": [
+        "movie",
+        "series",
+        "episode",
+        "video",
+        "short",
+        "live",
+        "trailer",
+        "music",
+        "other"
+      ]
+    },
+    "inlinePreviewRequest": {
+      "type": "object",
+      "required": ["itemId", "sourcePlugin", "mediaKind"],
+      "additionalProperties": false,
+      "properties": {
+        "itemId": { "type": "string", "minLength": 1 },
+        "sourcePlugin": { "type": "string", "minLength": 1 },
+        "mediaKind": { "$ref": "#/$defs/mediaKind" },
+        "episodeId": { "type": "string", "minLength": 1 },
+        "trailerUrl": { "type": "string", "minLength": 1 },
+        "resumePositionMs": { "type": "integer", "minimum": 0 },
+        "maxHeight": { "type": "integer", "minimum": 144, "maximum": 4320 }
+      }
+    },
+    "inlinePreviewSpec": {
+      "type": "object",
+      "required": ["streamUrl", "isTrailer", "suppressProgressReporting"],
+      "additionalProperties": false,
+      "properties": {
+        "streamUrl": { "type": "string", "minLength": 1 },
+        "headers": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "default": {}
+        },
+        "startPositionMs": { "type": "integer", "minimum": 0, "default": 0 },
+        "isTrailer": { "type": "boolean" },
+        "suppressProgressReporting": { "type": "boolean" },
+        "fullscreenDeepLink": { "type": "string", "minLength": 1 },
+        "handoffToken": { "type": "string", "minLength": 1 },
+        "fallbackFrames": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "default": []
+        }
+      }
+    }
+  }
+}

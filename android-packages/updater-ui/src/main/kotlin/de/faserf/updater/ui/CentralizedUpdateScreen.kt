@@ -55,6 +55,9 @@ import de.faserf.updater.UpdateCategoryMeta
  * Morphe rebuild controls, custom GitHub/Forgejo/Store source management,
  * and a bottom greyed-out section for undetected/unconfigured targets.
  */
+@Deprecated(
+    message = "Use de.faserf.pluginhub.UnifiedPluginAndUpdateHub instead. Retained as a temporary strangler-migration delegate.",
+)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CentralizedUpdateScreen(

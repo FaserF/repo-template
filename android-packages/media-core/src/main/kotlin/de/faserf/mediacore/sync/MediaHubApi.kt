@@ -106,11 +106,11 @@ class MediaHubApi(
     suspend fun castPlay(payload: JSONObject): ApiResult = post("/api/v1/cast/play", payload)
     suspend fun castHaPlay(payload: JSONObject): ApiResult = post("/api/v1/cast/ha-play", payload)
     suspend fun syncOutbox(payload: JSONObject): ApiResult = post("/api/v1/sync/outbox", payload)
-    suspend fun extensions(): ApiResult = get("/api/v1/extensions")
+    suspend fun extensions(): ApiResult = get("/api/v1/plugins")
     suspend fun toggleExtension(extId: String, enabled: Boolean): ApiResult =
-        post("/api/v1/extensions/${encodeQuery(extId)}/toggle", JSONObject().put("enabled", enabled))
-    suspend fun updateAllExtensions(): ApiResult = post("/api/v1/extensions/update-all")
-    suspend fun extensionBundleManifest(): ApiResult = get("/api/v1/extensions/bundle-manifest")
+        post("/api/v1/plugins/${encodeQuery(extId)}/toggle", JSONObject().put("enabled", enabled))
+    suspend fun updateAllExtensions(): ApiResult = post("/api/v1/plugins/sync")
+    suspend fun extensionBundleManifest(): ApiResult = get("/api/v1/plugins/bundle-manifest")
     suspend fun togetherRooms(): ApiResult = get("/api/v1/together/rooms")
     suspend fun createTogetherRoom(name: String): ApiResult =
         post("/api/v1/together/rooms", JSONObject().put("name", name))

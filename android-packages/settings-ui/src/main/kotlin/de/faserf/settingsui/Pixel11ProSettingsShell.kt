@@ -85,6 +85,7 @@ fun Pixel11ProSettingsShell(
     initialSectionId: String? = null,
     initialEntryId: String? = null,
     overrideColorScheme: androidx.compose.material3.ColorScheme? = null,
+    customSlotRenderer: @Composable (slotKey: String) -> Unit = {},
     onExitRoot: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -125,6 +126,7 @@ fun Pixel11ProSettingsShell(
             isDark = isDark,
             initialSectionId = initialSectionId,
             initialEntryId = initialEntryId,
+            customSlotRenderer = customSlotRenderer,
             onExitRoot = onExitRoot,
         )
     }
@@ -139,6 +141,7 @@ private fun Pixel11ProSettingsContent(
     isDark: Boolean = true,
     initialSectionId: String? = null,
     initialEntryId: String? = null,
+    customSlotRenderer: @Composable (slotKey: String) -> Unit = {},
     onExitRoot: (() -> Unit)? = null,
 ) {
     var navStack by remember(initialSectionId, initialEntryId) {
@@ -287,6 +290,7 @@ private fun Pixel11ProSettingsContent(
                             navStack = navStack.pushSubPage(page)
                         },
                         onOpenChoice = { activeChoice = it },
+                        customSlotRenderer = customSlotRenderer,
                     )
                 } else if (activeFrame == null) {
                     val visibleCategories = remember(orderedSections) {
@@ -336,8 +340,10 @@ private fun Pixel11ProSettingsContent(
                                         title = group.title,
                                         entries = visibleEntries,
                                         isDark = isDark,
+                                        isCommunityPlugin = group.isCommunityPlugin,
                                         onOpenSubPage = { page -> navStack = navStack.pushSubPage(page) },
                                         onOpenChoice = { activeChoice = it },
+                                        customSlotRenderer = customSlotRenderer,
                                     )
                                 }
                             }

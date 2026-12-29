@@ -13,6 +13,8 @@ export * from "./redactor";
 export * from "./media-connector";
 export * from "./form-validation";
 export * from "./settings-pillars";
+export * from "./plugin-settings";
+export * from "./tv-inline-preview";
 export * from "./config-backup";
 export { FaserfConnectorBadge, type ConnectorStatus } from "./components/connector-badge";
 export { FaserfPeerOnboarding, type DiscoveredPeer } from "./components/peer-onboarding";

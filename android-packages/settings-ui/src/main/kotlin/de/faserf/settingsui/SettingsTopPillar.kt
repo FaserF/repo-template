@@ -18,7 +18,8 @@ enum class SettingsTopPillarId(
     GENERAL("general", "general", 1),
     APPEARANCE("appearance", "appearance", 2),
     CONNECTIONS("connections", "connections", 3),
-    ADVANCED("advanced", "advanced", 4),
+    PLUGINS_UPDATES("plugins_updates", "plugins_updates", 4),
+    ADVANCED("advanced", "advanced", 5),
 }
 
 enum class SettingsPlatform(val wireId: String) {
@@ -118,7 +119,7 @@ object SettingsTopPillars {
         )
     }
 
-    /** Universal v12.3 4-group settings layout (+ optional OS Settings shortcut). */
+    /** Universal 5-group settings layout (+ optional OS Settings shortcut). */
     fun unifiedFor(platform: SettingsPlatform): List<SettingsTopPillarSpec> = buildList {
         when (platform) {
             SettingsPlatform.ANDROID_TV, SettingsPlatform.ANDROID_PHONE -> add(
@@ -147,10 +148,17 @@ object SettingsTopPillars {
                 moduleIds = inAppModuleIds,
             ),
         )
+        add(
+            SettingsTopPillarSpec(
+                id = SettingsTopPillarId.PLUGINS_UPDATES,
+                label = "Plugins & Updates",
+                iconKey = "plugins_updates",
+            ),
+        )
         add(SettingsTopPillarSpec(id = SettingsTopPillarId.ADVANCED, label = "Advanced", iconKey = "advanced"))
     }
 
-    /** Maps canonical and legacy section IDs into their corresponding v12.3 universal group. */
+    /** Maps canonical and legacy section IDs into their corresponding unified 5-group pillar. */
     fun classifyUnifiedGroup(sectionId: String): SettingsTopPillarId? = when (sectionId.lowercase()) {
         "os_settings", "android_os_settings", "windows_os_settings", "os" ->
             SettingsTopPillarId.OS_SETTINGS
@@ -158,9 +166,11 @@ object SettingsTopPillars {
             SettingsTopPillarId.GENERAL
         "appearance", "in_app_settings", "theme", "look" ->
             SettingsTopPillarId.APPEARANCE
-        "connections", "tv_remote", "media_hub", "hermes_virtual_apps", "apps", "plugins_extensions" ->
+        "connections", "tv_remote", "media_hub", "hermes_virtual_apps", "apps" ->
             SettingsTopPillarId.CONNECTIONS
-        "advanced", "updates", "updates_about", "about", "diagnostics" ->
+        "plugins", "updates", "store_plugins", "plugins_extensions", "plugins_updates" ->
+            SettingsTopPillarId.PLUGINS_UPDATES
+        "advanced", "updates_about", "about", "diagnostics" ->
             SettingsTopPillarId.ADVANCED
         else -> null
     }
@@ -175,6 +185,8 @@ object SettingsTopPillars {
             SettingsTopPillarId.APPEARANCE
         "connections" ->
             SettingsTopPillarId.CONNECTIONS
+        "plugins_updates", "plugins", "store_plugins" ->
+            SettingsTopPillarId.PLUGINS_UPDATES
         "advanced" ->
             SettingsTopPillarId.ADVANCED
         "launcher_settings", "launcher" ->

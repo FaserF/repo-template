@@ -9,6 +9,7 @@ android {
 
 dependencies {
     api(project(":automation-core"))
+    api(project(":plugin-core"))
     api(project(":remote-settings-core"))
     api(project(":device-mesh-core"))
     implementation(project(":compose-designsystem"))

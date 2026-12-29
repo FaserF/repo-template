@@ -117,6 +117,9 @@ data class OtaUpdateUiModel(
  *   1 — Fleet & Apps (Morphe, catalog, plugins & HA fleet — available on both Phone and TV)
  *   2 — Sources & Settings (Schedule interval, notifications, channel, metered guard, Local Network)
  */
+@Deprecated(
+    message = "Use de.faserf.pluginhub.UnifiedPluginAndUpdateHub instead. Retained as a temporary strangler-migration delegate.",
+)
 @Composable
 fun FaserfOtaUpdateScreen(
     model: OtaUpdateUiModel,

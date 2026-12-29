@@ -17,6 +17,8 @@ object PluginFacetNames {
     const val NOTIFICATION_SOURCE = "notification_source"
     const val HERO_CAROUSEL = "hero_carousel"
     const val UPDATE_SOURCE = "update_source"
+    const val SETTINGS = "settings"
+    const val INLINE_PREVIEW = "inline_preview"
 }
 
 /**
@@ -55,6 +57,7 @@ data class PluginMediaItem(
     val resumePositionMs: Long = 0L,
     val deepLink: String? = null,
     val metadata: Map<String, String> = emptyMap(),
+    val previewRequest: InlinePreviewRequest? = null,
 )
 
 /**

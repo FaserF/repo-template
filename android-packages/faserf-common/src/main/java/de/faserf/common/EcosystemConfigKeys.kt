@@ -92,6 +92,9 @@ object EcosystemConfigKeys {
         SettingSpec("mdblist_api_key", SettingType.String, "", secret = true, description = "Optional MDBList API key for IMDb/Rotten Tomatoes badges", store = "ecosystem"),
         SettingSpec("cinema_icon_enabled", SettingType.Bool, "true", description = "Show Cinema launcher icon and virtual tile", store = "ecosystem"),
         SettingSpec("video_icon_enabled", SettingType.Bool, "true", description = "Show Video launcher icon and virtual tile", store = "ecosystem"),
+        SettingSpec("tv_inline_preview_enabled", SettingType.Bool, "false", description = "Enable muted inline video previews on focused TV cards", store = "ecosystem"),
+        SettingSpec("tv_inline_preview_dwell_mode", SettingType.Enum, "normal", enumValues = listOf("fast", "normal", "relaxed"), description = "Focus dwell time before starting TV inline preview", store = "ecosystem"),
+        SettingSpec("tv_inline_preview_max_height", SettingType.Int, "720", 360.0, 1080.0, description = "Maximum vertical resolution (px) for TV inline previews", store = "ecosystem"),
         SettingSpec("video_backend_preference", SettingType.String, "auto", description = "4-tier video backend override (auto, SMARTTUBE, MORPHE_YOUTUBE, REVANCED_YOUTUBE, OFFICIAL_YOUTUBE, or package)", store = "ecosystem"),
         SettingSpec("video_settings_json", SettingType.String, "{}", description = "Serialized VideoSettingsConfig JSON", store = "ecosystem"),
         SettingSpec("youtube_oauth_json", SettingType.String, "", secret = true, description = "Encrypted YouTube OAuth session JSON", store = "ecosystem"),
@@ -234,6 +237,9 @@ object EcosystemConfigKeys {
         "cinema_icon_enabled" -> c.cinemaIconEnabled
         "video_icon_enabled" -> c.videoIconEnabled
         "shorts_icon_enabled" -> c.shortsIconEnabled
+        "tv_inline_preview_enabled" -> c.tvInlinePreviewEnabled
+        "tv_inline_preview_dwell_mode" -> c.tvInlinePreviewDwellMode
+        "tv_inline_preview_max_height" -> c.tvInlinePreviewMaxHeight
         "video_backend_preference" -> c.videoBackendPreference
         "video_settings_json" -> c.videoSettingsJson
         "shorts_settings_json" -> c.shortsSettingsJson

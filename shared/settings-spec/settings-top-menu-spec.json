@@ -1,6 +1,6 @@
 {
-  "schemaVersion": 1,
-  "description": "Canonical 4-group top-level settings menu (plus optional platform System Settings), in-app module list, default-hidden Updates launcher tile flag, and opt-in soundscape specification (v12.3).",
+  "schemaVersion": 2,
+  "description": "Canonical 5-group top-level settings menu (plus optional platform System Settings), plugin mount rules, in-app module list, and opt-in soundscape specification (v12.4).",
   "platforms": [
     "android_tv",
     "android_phone",
@@ -86,12 +86,31 @@
       ]
     },
     {
-      "id": "advanced",
+      "id": "plugins_updates",
       "order": 4,
+      "iconKey": "plugins_updates",
+      "sectionId": "plugins_updates",
+      "legacySectionIds": [
+        "plugins",
+        "updates",
+        "store_plugins",
+        "plugins_extensions"
+      ],
+      "supportsBadge": true,
+      "labels": {
+        "android_tv": "Plugins & Updates",
+        "android_phone": "Plugins & Updates",
+        "windows_desktop": "Plugins & Updates",
+        "web_pwa": "Plugins & Updates"
+      },
+      "defaultHiddenInLauncher": false
+    },
+    {
+      "id": "advanced",
+      "order": 5,
       "iconKey": "settings",
       "sectionId": "advanced",
       "legacySectionIds": [
-        "updates",
         "updates_about",
         "about"
       ],
@@ -104,6 +123,19 @@
       "defaultHiddenInLauncher": false
     }
   ],
+  "pluginMountRules": {
+    "allowedCommunityGroups": [
+      "general",
+      "appearance",
+      "connections",
+      "advanced"
+    ],
+    "forbiddenGroups": [
+      "os_settings"
+    ],
+    "communityMinOrder": 100,
+    "idPrefixTemplate": "plugin:{slug}:{id}"
+  },
   "inAppModules": [
     {
       "id": "media_cinema",

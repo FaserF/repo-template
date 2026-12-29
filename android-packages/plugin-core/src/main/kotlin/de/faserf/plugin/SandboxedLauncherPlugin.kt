@@ -265,6 +265,52 @@ class SandboxedLauncherPlugin(
         }
     }
 
+    override fun settingsFacet(): PluginSettingsProvider? {
+        val rawPlacement = manifest.settingsPlacement ?: if (manifest.settingsUi.isNotEmpty()) {
+            PluginSettingsPlacement()
+        } else {
+            return null
+        }
+        val enforcedPlacement = PluginSettingsTrustPolicy.enforcePlacement(manifest, rawPlacement)
+        return object : PluginSettingsProvider {
+            override fun placement(): PluginSettingsPlacement = enforcedPlacement
+
+            override fun buildSettingsContributions(host: LauncherPluginHost): List<PluginSettingsContribution> {
+                val contribution = PluginSettingsContribution(
+                    id = "main",
+                    pluginSlug = manifest.slug,
+                    placement = enforcedPlacement,
+                    title = enforcedPlacement.title ?: manifest.name,
+                    subtitle = enforcedPlacement.subtitle ?: manifest.description.ifBlank { null },
+                    iconKey = enforcedPlacement.iconKey ?: "extension",
+                    keywords = enforcedPlacement.keywords,
+                    isCommunityPlugin = PluginSettingsTrustPolicy.isCommunity(manifest),
+                    uiNodes = manifest.settingsUi,
+                )
+                return listOf(PluginSettingsTrustPolicy.enforceContribution(manifest, contribution))
+            }
+
+            override suspend fun onAction(actionId: String, params: Map<String, Any?>): PluginActionResult =
+                executeAction(actionId, params)
+        }
+    }
+
+    override fun inlinePreviewFacet(): InlinePreviewProvider? {
+        if (!declaresFacet(PluginFacetNames.INLINE_PREVIEW, PluginCapability.INLINE_PREVIEW)) return null
+        return object : InlinePreviewProvider {
+            override val providerSlug: String = manifest.slug
+
+            override fun canHandle(request: InlinePreviewRequest): Boolean =
+                request.sourcePlugin.isBlank() || request.sourcePlugin.equals(manifest.slug, ignoreCase = true)
+
+            override suspend fun resolvePreview(request: InlinePreviewRequest): InlinePreviewSpec? {
+                val json = runtime.executeHook(manifest, source, PluginHook.ON_INLINE_PREVIEW_RESOLVE, request.toJson())
+                    .getOrNull() ?: return null
+                return InlinePreviewSpec.fromJson(json, defaultProviderSlug = manifest.slug)
+            }
+        }
+    }
+
     override fun updateSourceFacet(): UpdateSourceProvider? {
         if (!declaresFacet(PluginFacetNames.UPDATE_SOURCE, PluginCapability.UPDATE_SOURCE)) return null
         return object : UpdateSourceProvider {
@@ -392,6 +438,7 @@ class SandboxedLauncherPlugin(
                         kind = o.optCleanString("kind") ?: "movie",
                         imageUrl = o.optCleanString("image_url") ?: o.optCleanString("imageUrl"),
                         deepLink = o.optCleanString("deep_link") ?: o.optCleanString("deepLink"),
+                        previewRequest = o.optJSONObject("preview_request")?.let(InlinePreviewRequest::fromJson),
                     ),
                 )
             }

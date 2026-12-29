@@ -1,0 +1,181 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/FaserF/repo-template/main/contracts/plugin-settings-v1.schema.json",
+  "title": "FaserF Plugin Settings Contribution v1 Contract",
+  "description": "Canonical schema for plugins contributing structured settings entries into the 5-group Cevlon settings taxonomy while enforcing community mount rules.",
+  "oneOf": [
+    { "$ref": "#/$defs/pluginSettingsContribution" },
+    { "$ref": "#/$defs/settingsPlacement" },
+    { "$ref": "#/$defs/pluginSettingsEntry" },
+    { "$ref": "#/$defs/pluginMountRules" }
+  ],
+  "$defs": {
+    "settingsMountMode": {
+      "type": "string",
+      "description": "How a plugin's settings surface is mounted inside its target top-level group.",
+      "enum": ["inline", "subpage", "section"]
+    },
+    "settingsTargetGroup": {
+      "type": "string",
+      "description": "Canonical top-level settings group IDs permitted for plugin contributions (os_settings is forbidden). Community plugins are further restricted by pluginMountRules.allowedCommunityGroups.",
+      "enum": [
+        "general",
+        "appearance",
+        "connections",
+        "plugins_updates",
+        "advanced"
+      ]
+    },
+    "pluginEntryKind": {
+      "type": "string",
+      "enum": [
+        "toggle",
+        "single_choice",
+        "slider",
+        "text_input",
+        "secret_input",
+        "list_input",
+        "action",
+        "status_pill"
+      ]
+    },
+    "tone": {
+      "type": "string",
+      "enum": [
+        "default",
+        "primary",
+        "success",
+        "warning",
+        "error",
+        "info",
+        "teal",
+        "purple",
+        "amber",
+        "coral"
+      ]
+    },
+    "choiceOption": {
+      "type": "object",
+      "required": ["id", "label"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "subtitle": { "type": "string" }
+      }
+    },
+    "settingsPlacement": {
+      "type": "object",
+      "required": ["targetGroup", "mountMode", "order", "title"],
+      "additionalProperties": false,
+      "properties": {
+        "targetGroup": { "$ref": "#/$defs/settingsTargetGroup" },
+        "mountMode": { "$ref": "#/$defs/settingsMountMode" },
+        "order": { "type": "integer", "minimum": 0 },
+        "title": { "type": "string", "minLength": 1 },
+        "subtitle": { "type": "string" },
+        "iconKey": { "type": "string", "default": "settings" },
+        "keywords": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "default": []
+        }
+      }
+    },
+    "pluginSettingsEntry": {
+      "type": "object",
+      "required": ["id", "kind", "title"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "kind": { "$ref": "#/$defs/pluginEntryKind" },
+        "title": { "type": "string", "minLength": 1 },
+        "summary": { "type": "string" },
+        "iconKey": { "type": "string", "default": "settings" },
+        "iconTint": { "$ref": "#/$defs/tone", "default": "default" },
+        "order": { "type": "integer", "minimum": 0, "default": 0 },
+        "available": { "type": "boolean", "default": true },
+        "unavailableReason": { "type": "string" },
+        "destructive": { "type": "boolean", "default": false },
+        "requiresConfirmation": { "type": "boolean", "default": false },
+        "checked": { "type": "boolean" },
+        "selectedId": { "type": "string" },
+        "options": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/choiceOption" }
+        },
+        "value": { "type": "number" },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "steps": { "type": "integer", "minimum": 0 },
+        "unit": { "type": "string" },
+        "textValue": { "type": "string" },
+        "placeholder": { "type": "string" },
+        "secretConfigured": { "type": "boolean" },
+        "listValues": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "actionLabel": { "type": "string" },
+        "statusLabel": { "type": "string" },
+        "tone": { "$ref": "#/$defs/tone" },
+        "keywords": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "default": []
+        }
+      }
+    },
+    "pluginMountRules": {
+      "type": "object",
+      "required": [
+        "allowedCommunityGroups",
+        "forbiddenGroups",
+        "communityMinOrder",
+        "idPrefixTemplate"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "allowedCommunityGroups": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "forbiddenGroups": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "communityMinOrder": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "idPrefixTemplate": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "pluginSettingsContribution": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "pluginSlug",
+        "isCommunityPlugin",
+        "placement",
+        "entries"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": { "type": "integer", "const": 1 },
+        "pluginSlug": { "type": "string", "minLength": 1 },
+        "isCommunityPlugin": { "type": "boolean" },
+        "placement": { "$ref": "#/$defs/settingsPlacement" },
+        "entries": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/pluginSettingsEntry" }
+        }
+      }
+    }
+  }
+}

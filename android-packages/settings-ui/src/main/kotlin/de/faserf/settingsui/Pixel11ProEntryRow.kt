@@ -105,7 +105,9 @@ internal fun PixelCategoryCard(
                     )
                 }
             }
-            section.badge?.let { badge ->
+            val resolvedBadge = section.badge
+                ?: if (section.isCommunityPlugin) SettingsBadge("Plugin", SettingsTone.INFO) else null
+            resolvedBadge?.let { badge ->
                 Spacer(Modifier.width(10.dp))
                 val (bg, tint) = SettingsIconsAndPalette.tintPair(badge.tone, isDark)
                 Surface(shape = RoundedCornerShape(999.dp), color = bg) {
@@ -127,17 +129,27 @@ internal fun PixelSegmentedSection(
     title: String?,
     entries: List<SettingsEntry>,
     isDark: Boolean,
+    isCommunityPlugin: Boolean = false,
     onOpenSubPage: (SettingsEntry.SubPage) -> Unit,
     onOpenChoice: (SettingsEntry.SingleChoice) -> Unit,
+    customSlotRenderer: @Composable (slotKey: String) -> Unit = {},
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         if (!title.isNullOrBlank()) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
-            )
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                if (isCommunityPlugin) {
+                    Spacer(Modifier.width(8.dp))
+                    PluginOriginBadge(isDark = isDark)
+                }
+            }
         }
         Column(verticalArrangement = Arrangement.spacedBy(SettingsSegmentedShapeSpec.ITEM_GAP_DP.dp)) {
             entries.forEachIndexed { index, entry ->
@@ -147,8 +159,10 @@ internal fun PixelSegmentedSection(
                     shape = shape,
                     isDark = isDark,
                     breadcrumbHint = null,
+                    isCommunityPlugin = isCommunityPlugin,
                     onOpenSubPage = onOpenSubPage,
                     onOpenChoice = onOpenChoice,
+                    customSlotRenderer = customSlotRenderer,
                 )
             }
         }
@@ -161,6 +175,7 @@ internal fun PixelSearchResultsList(
     isDark: Boolean,
     onOpenSubPage: (SettingsEntry.SubPage) -> Unit,
     onOpenChoice: (SettingsEntry.SingleChoice) -> Unit,
+    customSlotRenderer: @Composable (slotKey: String) -> Unit = {},
 ) {
     if (results.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -179,8 +194,10 @@ internal fun PixelSearchResultsList(
                 shape = SettingsIconsAndPalette.segmentedShape(index, results.size),
                 isDark = isDark,
                 breadcrumbHint = result.breadcrumb.joinToString(" › "),
+                isCommunityPlugin = false,
                 onOpenSubPage = onOpenSubPage,
                 onOpenChoice = onOpenChoice,
+                customSlotRenderer = customSlotRenderer,
             )
         }
     }
@@ -192,8 +209,10 @@ private fun PixelEntryCard(
     shape: RoundedCornerShape,
     isDark: Boolean,
     breadcrumbHint: String?,
+    isCommunityPlugin: Boolean = false,
     onOpenSubPage: (SettingsEntry.SubPage) -> Unit,
     onOpenChoice: (SettingsEntry.SingleChoice) -> Unit,
+    customSlotRenderer: @Composable (slotKey: String) -> Unit = {},
 ) {
     val haptic = LocalHapticFeedback.current
     val (iconBg, iconTint) = SettingsIconsAndPalette.tintPair(entry.iconTint, isDark)
@@ -203,13 +222,19 @@ private fun PixelEntryCard(
         is SettingsEntry.Toggle -> if (entry.enabled) ({ entry.onCheckedChange(!entry.checked) }) else null
         is SettingsEntry.SingleChoice -> ({ onOpenChoice(entry) })
         is SettingsEntry.Action -> entry.onClick
-        is SettingsEntry.SliderStep -> null
+        is SettingsEntry.SliderStep,
+        is SettingsEntry.TextInput,
+        is SettingsEntry.SecretInput,
+        is SettingsEntry.ListInput,
+        is SettingsEntry.CustomSlot -> null
         is SettingsEntry.StatusPill -> entry.onClick
     }
     val summaryText = when (entry) {
         is SettingsEntry.Toggle -> entry.resolvedSummary()
         is SettingsEntry.SingleChoice -> entry.selectedLabel()
         is SettingsEntry.SliderStep -> entry.summary ?: entry.valueFormatter(entry.value)
+        is SettingsEntry.SecretInput -> entry.summary ?: if (entry.isConfigured) "Configured" else "Not configured"
+        is SettingsEntry.ListInput -> entry.summary ?: if (entry.values.isEmpty()) "None" else "${entry.values.size} item(s)"
         else -> entry.summary
     }
 
@@ -245,19 +270,26 @@ private fun PixelEntryCard(
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = entry.title,
-                        fontSize = 16.sp,
-                        lineHeight = 20.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = if (entry is SettingsEntry.Action && entry.destructive) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = entry.title,
+                            fontSize = 16.sp,
+                            lineHeight = 20.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = if (entry is SettingsEntry.Action && entry.destructive) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (isCommunityPlugin) {
+                            Spacer(Modifier.width(6.dp))
+                            PluginOriginBadge(isDark = isDark)
+                        }
+                    }
                     val subtitle = listOfNotNull(breadcrumbHint, summaryText).joinToString(" · ")
                     if (subtitle.isNotBlank()) {
                         Text(
@@ -275,15 +307,36 @@ private fun PixelEntryCard(
                     PixelEntryTrailing(entry = entry, isDark = isDark)
                 }
             }
-            if (entry is SettingsEntry.SliderStep) {
-                Spacer(Modifier.height(6.dp))
-                Slider(
-                    value = entry.value,
-                    onValueChange = entry.onValueChange,
-                    valueRange = entry.valueRange,
-                    steps = entry.steps,
-                    modifier = Modifier.padding(start = 54.dp),
-                )
+            when (entry) {
+                is SettingsEntry.SliderStep -> {
+                    Spacer(Modifier.height(6.dp))
+                    Slider(
+                        value = entry.value,
+                        onValueChange = entry.onValueChange,
+                        valueRange = entry.valueRange,
+                        steps = entry.steps,
+                        modifier = Modifier.padding(start = 54.dp),
+                    )
+                }
+                is SettingsEntry.TextInput -> {
+                    Spacer(Modifier.height(8.dp))
+                    PixelTextInputEditor(entry = entry, modifier = Modifier.padding(start = 54.dp))
+                }
+                is SettingsEntry.SecretInput -> {
+                    Spacer(Modifier.height(8.dp))
+                    PixelSecretInputEditor(entry = entry, modifier = Modifier.padding(start = 54.dp))
+                }
+                is SettingsEntry.ListInput -> {
+                    Spacer(Modifier.height(8.dp))
+                    PixelListInputEditor(entry = entry, modifier = Modifier.padding(start = 54.dp))
+                }
+                is SettingsEntry.CustomSlot -> {
+                    Spacer(Modifier.height(8.dp))
+                    Box(modifier = Modifier.padding(start = 54.dp)) {
+                        customSlotRenderer(entry.slotKey)
+                    }
+                }
+                else -> Unit
             }
         }
     }
@@ -294,9 +347,13 @@ private fun hasTrailingContent(entry: SettingsEntry): Boolean = when (entry) {
     is SettingsEntry.StatusPill,
     is SettingsEntry.SliderStep -> true
     is SettingsEntry.Action -> entry.badge != null
-    is SettingsEntry.SubPage,
+    is SettingsEntry.SubPage -> entry.badge != null
+    is SettingsEntry.SecretInput -> entry.isConfigured
     is SettingsEntry.OsSystemEntry,
-    is SettingsEntry.SingleChoice -> false
+    is SettingsEntry.SingleChoice,
+    is SettingsEntry.TextInput,
+    is SettingsEntry.ListInput,
+    is SettingsEntry.CustomSlot -> false
 }
 
 @Composable
@@ -338,14 +395,40 @@ private fun PixelEntryTrailing(entry: SettingsEntry, isDark: Boolean) {
                 )
             }
         }
+        is SettingsEntry.SubPage -> entry.badge?.let { badge ->
+            val (bg, tint) = SettingsIconsAndPalette.tintPair(badge.tone, isDark)
+            Surface(shape = RoundedCornerShape(999.dp), color = bg) {
+                Text(
+                    text = badge.label,
+                    color = tint,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+        }
+        is SettingsEntry.SecretInput -> if (entry.isConfigured) {
+            val (bg, tint) = SettingsIconsAndPalette.tintPair(SettingsTone.SUCCESS, isDark)
+            Surface(shape = RoundedCornerShape(999.dp), color = bg) {
+                Text(
+                    text = "Set",
+                    color = tint,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+            }
+        }
         is SettingsEntry.SliderStep -> Text(
             text = entry.valueFormatter(entry.value),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        is SettingsEntry.SubPage,
         is SettingsEntry.OsSystemEntry,
-        is SettingsEntry.SingleChoice -> Unit
+        is SettingsEntry.SingleChoice,
+        is SettingsEntry.TextInput,
+        is SettingsEntry.ListInput,
+        is SettingsEntry.CustomSlot -> Unit
     }
 }
 

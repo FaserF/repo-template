@@ -28,6 +28,7 @@ java {
 
 sourceSets["main"].kotlin.srcDir("../../shared/updater-core/src/commonMain/kotlin")
 sourceSets["main"].kotlin.srcDir("../../shared/updater-ui/src/commonMain/kotlin")
+sourceSets["main"].kotlin.srcDir("../../shared/plugin-hub-ui/src/commonMain/kotlin")
 
 dependencies {
     api("org.jetbrains.compose.runtime:runtime:1.13.0")

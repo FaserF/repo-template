@@ -173,7 +173,7 @@ data class PluginSyncRecord(
     }
 }
 
-/** Fleet-wide plugin sync ledger exchanged via `/api/v1/launcher/plugins/sync`. */
+/** Fleet-wide plugin sync ledger exchanged via `/api/v1/plugins/sync`. */
 data class PluginSyncLedger(
     val schemaVersion: Int = 1,
     val updatedAtEpochMs: Long = 0L,
@@ -213,7 +213,7 @@ data class SyncDecision(
 
 /**
  * Deterministic bidirectional plugin sync engine + OkHttp client for
- * `GET/POST /api/v1/launcher/plugins/sync`.
+ * `GET/POST /api/v1/plugins/sync`.
  */
 class PluginFleetSyncEngine(
     private val httpClient: OkHttpClient = defaultHttpClient(),
@@ -353,7 +353,7 @@ class PluginFleetSyncEngine(
     }
 
     /**
-     * Fetches the remote fleet ledger from `GET {baseUrl}/api/v1/launcher/plugins/sync`.
+     * Fetches the remote fleet ledger from `GET {baseUrl}/api/v1/plugins/sync`.
      */
     suspend fun fetchRemoteLedger(baseUrl: String, bearerToken: String): Result<PluginSyncLedger> =
         withContext(Dispatchers.IO) {
@@ -374,7 +374,7 @@ class PluginFleetSyncEngine(
         }
 
     /**
-     * Pushes a merged ledger to `POST {baseUrl}/api/v1/launcher/plugins/sync`.
+     * Pushes a merged ledger to `POST {baseUrl}/api/v1/plugins/sync`.
      */
     suspend fun pushLedger(
         baseUrl: String,
@@ -403,7 +403,7 @@ class PluginFleetSyncEngine(
         map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
 
     companion object {
-        const val SYNC_PATH = "/api/v1/launcher/plugins/sync"
+        const val SYNC_PATH = "/api/v1/plugins/sync"
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
         private fun defaultHttpClient(): OkHttpClient = FaserfHttpPool.client(connectTimeoutMs = 10_000L, readTimeoutMs = 15_000L)

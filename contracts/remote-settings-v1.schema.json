@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/FaserF/repo-template/main/contracts/remote-settings-v1.schema.json",
   "title": "FaserF Cross-Device Live Remote Settings v1 Contract",
-  "description": "Canonical schema for discovering online/offline fleet devices, exporting live device settings schemas across the 5 pillars, executing safe/confirmed remote mutations, and pushing live settings updates across Android Phone, Android TV, Windows Desktop, Web PWA, and Home Assistant.",
+  "description": "Canonical schema for discovering online/offline fleet devices, exporting live device settings schemas across the 6 canonical pillars (aligned with shared/settings-spec/settings-top-menu-spec.json v2), executing safe/confirmed remote mutations, and pushing live settings updates across Android Phone, Android TV, Windows Desktop, Web PWA, and Home Assistant.",
   "oneOf": [
     { "$ref": "#/$defs/deviceDescriptor" },
     { "$ref": "#/$defs/remoteSettingsSchema" },
@@ -17,7 +17,15 @@
     },
     "settingsPillar": {
       "type": "string",
-      "enum": ["os_settings", "launcher_settings", "in_app_settings", "updates", "about"]
+      "description": "Canonical settings pillars aligned with settings-top-menu-spec.json v2 (replaces legacy aliases launcher_settings, in_app_settings, updates, about).",
+      "enum": [
+        "os_settings",
+        "general",
+        "appearance",
+        "connections",
+        "plugins_updates",
+        "advanced"
+      ]
     },
     "entryKind": {
       "type": "string",
@@ -29,6 +37,8 @@
         "os_action",
         "status_pill",
         "text_input",
+        "secret_input",
+        "list_input",
         "sub_page"
       ]
     },
@@ -108,6 +118,8 @@
         "statusLabel": { "type": "string" },
         "tone": { "$ref": "#/$defs/tone" },
         "textValue": { "type": "string" },
+        "pluginSlug": { "type": "string", "minLength": 1 },
+        "isCommunityPlugin": { "type": "boolean" },
         "groups": {
           "type": "array",
           "items": { "$ref": "#/$defs/remoteSettingsGroup" }
@@ -141,6 +153,8 @@
         "order": { "type": "integer", "default": 0 },
         "available": { "type": "boolean", "default": true },
         "unavailableReason": { "type": "string" },
+        "pluginSlug": { "type": "string", "minLength": 1 },
+        "isCommunityPlugin": { "type": "boolean" },
         "groups": {
           "type": "array",
           "items": { "$ref": "#/$defs/remoteSettingsGroup" }
