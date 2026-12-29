@@ -136,7 +136,7 @@ public:
 
         auto* sleep_item = new tsl::elm::ListItem("Sleep Console");
         sleep_item->setClickListener([](u64 keys) {
-            if (keys & HidNpadButton_A) { spsmPutToSleep(); return true; }
+            if (keys & HidNpadButton_A) { serviceDispatch(spsmGetServiceSession(), 0); return true; }
             return false;
         });
         list->addItem(sleep_item);

@@ -153,9 +153,10 @@ cevlon::mqtt::TelemetrySnapshot sample_telemetry(const cevlon::config::CevlonCon
     if (R_SUCCEEDED(tsGetTemperature(TsLocation_Internal, &temp_c))) snap.temperature_c = static_cast<double>(temp_c);
     float br = 1.0f;
     if (R_SUCCEEDED(lblGetCurrentBrightnessSetting(&br))) snap.screen_brightness = static_cast<int>(br * 100.0f);
-    bool screen_on = true;
-    lblIsBacklightEnabled(&screen_on);
-    snap.screen_on = screen_on;
+    LblBacklightSwitchStatus bl_status = LblBacklightSwitchStatus_Enabled;
+    if (R_SUCCEEDED(lblGetBacklightSwitchStatus(&bl_status))) {
+        snap.screen_on = (bl_status == LblBacklightSwitchStatus_Enabled || bl_status == LblBacklightSwitchStatus_Enabling);
+    }
 
     u64 pid = 0;
     u64 tid = 0;
@@ -224,7 +225,7 @@ void execute_command(const cevlon::mqtt::MqttCommand& cmd, const cevlon::config:
             cevlon::ctl::set_ulaunch_enabled("sdmc:", next);
         }
 #ifdef __SWITCH__
-        else if (act == "sleep") spsmPutToSleep();
+        else if (act == "sleep") serviceDispatch(spsmGetServiceSession(), 0);
         else if (act == "reboot") spsmShutdown(true);
         else if (act == "shutdown") spsmShutdown(false);
         else if (act == "close_game") {
