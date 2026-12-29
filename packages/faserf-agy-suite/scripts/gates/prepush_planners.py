@@ -245,12 +245,21 @@ def _plan_python(
             else:
                 key = "tests"
             grouped.setdefault(key, []).append(t)
+        is_ha_repo = (repo_root / "custom_components").is_dir()
+        pytest_plugin_args = [] if is_ha_repo else ["-p", "no:homeassistant"]
         for key, group_targets in grouped.items():
             label = "pytest" if len(grouped) == 1 else f"pytest ({key})"
             plan.append(
                 (
                     label,
-                    [sys.executable, "-m", "pytest", "-q", *group_targets],
+                    [
+                        sys.executable,
+                        "-m",
+                        "pytest",
+                        *pytest_plugin_args,
+                        "-q",
+                        *group_targets,
+                    ],
                     repo_root,
                 )
             )

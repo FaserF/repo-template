@@ -29,6 +29,29 @@ except ImportError:
     from repo_config import load_repo_config  # type: ignore[import-not-found,no-redef]
 
 
+_SYSTEM_DIST_PACKAGES = frozenset(
+    {
+        "/usr/lib/python3/dist-packages",
+        "/usr/local/lib/python3/dist-packages",
+    }
+)
+
+
+def _clean_subprocess_env() -> dict[str, str]:
+    env = dict(os.environ)
+    if sys.prefix != sys.base_prefix and "PYTHONPATH" in env:
+        kept = [
+            p
+            for p in env["PYTHONPATH"].split(os.pathsep)
+            if p and p.rstrip("/") not in _SYSTEM_DIST_PACKAGES
+        ]
+        if kept:
+            env["PYTHONPATH"] = os.pathsep.join(kept)
+        else:
+            env.pop("PYTHONPATH", None)
+    return env
+
+
 def get_changed_files(repo_root: Path, base: str | None = None) -> list[str]:
     files, _, _, _ = gate_refs.changed_files_for_push(repo_root, None, base)
     return files
@@ -163,9 +186,10 @@ def main(argv: list[str] | None = None) -> int:
         print("prepush_compile_gate: PASS (no affected compile targets)")
         return 0
 
+    sub_env = _clean_subprocess_env()
     for label, cmd, cwd in plan:
         t0 = time.monotonic()
-        res = subprocess.run(cmd, cwd=cwd, check=False)
+        res = subprocess.run(cmd, cwd=cwd, env=sub_env, check=False)
         dt = time.monotonic() - t0
         if res.returncode != 0:
             print(f"[FAIL] {label} ({dt:.1f}s, exit {res.returncode})", file=sys.stderr)
