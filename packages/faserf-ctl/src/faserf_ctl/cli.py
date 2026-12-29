@@ -10,6 +10,13 @@ from pathlib import Path
 from typing import Any
 
 from faserf_ctl.coverage import evaluate_coverage, render_markdown_report
+from faserf_ctl.crawler import (
+    CrawlAdbClient,
+    run_crawl,
+    write_crawl_reports,
+)
+from faserf_ctl.crawler import detect_profile as detect_crawl_profile
+from faserf_ctl.crawler import load_allowlist as load_crawl_allowlist
 from faserf_ctl.launcher_config import (
     DEFAULT_REMOTE_RECEIVER,
     adb_export_config,
@@ -159,6 +166,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_cov.add_argument("--report", default=None)
     p_cov.add_argument("--min-coverage", type=float, default=0.0)
 
+    p_crawl = sub.add_parser("crawl", help="Run multi-signal ADB UI crawler (Phone touch & TV D-pad)")
+    p_crawl.add_argument("--profile", choices=("auto", "phone", "tv"), default="auto")
+    p_crawl.add_argument("--mode", choices=("smoke", "exhaustive"), default="smoke")
+    p_crawl.add_argument("--budget-sec", type=int, default=0)
+    p_crawl.add_argument("--out", default=".e2e-out-crawl")
+    p_crawl.add_argument("--junit", default=None)
+    p_crawl.add_argument("--allowlist", default=None)
+    p_crawl.add_argument("--activity", default=None)
+    p_crawl.add_argument("--destructive-phase", action="store_true")
+    p_crawl.add_argument("--fail-on", default=None)
+
     p_lc = sub.add_parser("launcher-config", help="Validate, export, import, or sync launcher config v2")
     lc_sub = p_lc.add_subparsers(dest="lc_cmd", required=True)
     p_lcv = lc_sub.add_parser("validate")
@@ -261,6 +279,23 @@ async def _dispatch_cli(args: argparse.Namespace) -> int:
             report_path.write_text(content, encoding="utf-8")
         print(json.dumps(report.to_dict(), indent=2))
         return 0 if report.overall_percent >= args.min_coverage else 1
+
+    if args.command == "crawl":
+        budget = args.budget_sec or (90 if args.mode == "smoke" else 270)
+        fail_str = args.fail_on if args.fail_on is not None else ("crash,anr,stub,no_op" if args.mode == "exhaustive" else "crash,anr")
+        fail_cats = {c.strip().upper() for c in fail_str.split(",") if c.strip()}
+        adb = CrawlAdbClient(serial=args.serial, package=args.package, activity=args.activity, receiver=args.receiver)
+        profile = detect_crawl_profile(adb, args.profile)
+        allowlist = load_crawl_allowlist(Path(args.allowlist) if args.allowlist else None)
+        out_dir = Path(args.out)
+        crawl_rep = run_crawl(
+            adb=adb, profile=profile, mode=args.mode, budget_sec=budget,
+            out_dir=out_dir, allowlist=allowlist, destructive_phase=args.destructive_phase,
+        )
+        jp, mp = write_crawl_reports(crawl_rep, out_dir, Path(args.junit) if args.junit else None)
+        hits = [f for f in crawl_rep.findings if f.category.upper() in fail_cats]
+        print(json.dumps({"profile": profile, "mode": args.mode, "routes": crawl_rep.routes_visited, "controls": crawl_rep.controls_tested, "findings": len(crawl_rep.findings), "gating_hits": len(hits), "json": str(jp), "md": str(mp)}, indent=2))
+        return 1 if hits else 0
 
     if args.command == "run":
         if getattr(args, "target", None) is None:
