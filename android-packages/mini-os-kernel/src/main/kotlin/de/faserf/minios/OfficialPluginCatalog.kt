@@ -7,7 +7,7 @@ import de.faserf.plugin.PluginManifest
 import de.faserf.plugin.PluginPlatform
 
 /**
- * Pure-JVM Single Source of Truth for all 69 official Cevlon plugins
+ * Pure-JVM Single Source of Truth for all 70 official Cevlon plugins
  * shared across Android Phone, Android TV, Windows Desktop, and Mini-OS runtime hosts.
  */
 object OfficialPluginCatalog {
@@ -45,6 +45,7 @@ object OfficialPluginCatalog {
     const val SLUG_SHIELDDNS = "shielddns"
     const val SLUG_AEGISBOT = "aegisbot"
     const val SLUG_DBF_TRANSIT = "dbf-transit"
+    const val SLUG_BAHNVORHERSAGE = "bahnvorhersage"
     const val SLUG_FINANCE_HUB = "finance-hub"
     const val SLUG_OPENWRT = "openwrt"
     const val SLUG_MORPHE = "morphe"
@@ -124,7 +125,8 @@ object OfficialPluginCatalog {
         OfficialPluginSpec(SLUG_PAPERLESS, "Paperless-ngx", PluginKind.INTERFACE, "productivity", PHONE_WIN_WEB, allowPrivateNetwork = true),
         OfficialPluginSpec(SLUG_SHIELDDNS, "ShieldDNS", PluginKind.INTERFACE, "connectivity", allowPrivateNetwork = true),
         OfficialPluginSpec(SLUG_AEGISBOT, "AegisBot", PluginKind.INTERFACE, "automation", PHONE_WIN_WEB, allowPrivateNetwork = true),
-        OfficialPluginSpec(SLUG_DBF_TRANSIT, "DBF Transit", PluginKind.INTERFACE, "utilities"),
+        OfficialPluginSpec(SLUG_DBF_TRANSIT, "DBF Transit", PluginKind.HYBRID, "utilities", virtualAppId = "transit", allowPrivateNetwork = true),
+        OfficialPluginSpec(SLUG_BAHNVORHERSAGE, "Bahn-Vorhersage", PluginKind.HYBRID, "utilities", virtualAppId = "transit", allowPrivateNetwork = true),
         OfficialPluginSpec(SLUG_FINANCE_HUB, "Finance Hub", PluginKind.INTERFACE, "finance", PHONE_WIN_WEB, virtualAppId = "finance", allowPrivateNetwork = true),
         OfficialPluginSpec(SLUG_OPENWRT, "OpenWrt & WoL", PluginKind.INTERFACE, "connectivity", allowPrivateNetwork = true),
         OfficialPluginSpec(SLUG_MORPHE, "Morphe", PluginKind.INTERFACE, "media", TV_PHONE, defaultEnabled = false),

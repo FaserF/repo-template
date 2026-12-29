@@ -9,15 +9,15 @@ import org.junit.Test
 
 class VirtualAppRegistryTest {
     @Test
-    fun `registry exposes core 14 and 10 active hermes domain virtual apps`() {
-        assertEquals(14, VirtualAppRegistry.coreApps.size)
+    fun `registry exposes core 15 and 10 active hermes domain virtual apps`() {
+        assertEquals(15, VirtualAppRegistry.coreApps.size)
         assertEquals(10, VirtualAppRegistry.hermesDomainApps.size)
-        assertEquals(24, VirtualAppRegistry.allApps.size)
+        assertEquals(25, VirtualAppRegistry.allApps.size)
 
         val expectedCore = setOf(
             "settings", "tv_remote", "media", "music", "shorts", "hermes",
             "agents", "integrations", "updates",
-            "store", "messaging_hub", "google_home", "virtual_android", "nexscore",
+            "store", "messaging_hub", "google_home", "virtual_android", "nexscore", "transit",
         )
         assertEquals(expectedCore, VirtualAppRegistry.coreApps.map { it.id }.toSet())
         val shorts = VirtualAppRegistry.findById(VirtualAppRegistry.CORE_SHORTS)!!

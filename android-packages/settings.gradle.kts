@@ -61,6 +61,7 @@ include(
     ":config-backup-core",
     ":profiles-core",
     ":weather-core",
+    ":transit-core",
     ":phone-link-core",
     ":ambilight-core",
     ":faserf-common",

@@ -27,6 +27,7 @@ object VirtualAppRegistry {
     const val CORE_GOOGLE_HOME = "google_home"
     const val CORE_VIRTUAL_ANDROID = "virtual_android"
     const val CORE_NEXSCORE = "nexscore"
+    const val CORE_TRANSIT = "transit"
 
     const val HERMES_CHATS = "chats"
     const val HERMES_MONITOR = "monitor"
@@ -358,6 +359,30 @@ object VirtualAppRegistry {
                 VirtualAppQuickAction("nexscore_career", "Career", "faserf-app://nexscore?tab=career"),
             ),
         ),
+        VirtualAppManifest(
+            id = CORE_TRANSIT,
+            virtualPackage = "de.faserf.virtual.transit",
+            title = "Transit",
+            subtitle = "Live departures, GPS nearby & connection planner",
+            category = VirtualAppCategory.CORE,
+            iconKey = "transit",
+            aliasClassName = "de.faserf.virtualapps.alias.TransitAlias",
+            supportsOffline = false,
+            defaultAliasOnPhone = true,
+            defaultAliasOnTv = true,
+            enabledByDefault = true,
+            legacyIds = listOf("dbf", "dbf_transit", "dbf-transit", "bahnvorhersage", "rail", "bahn"),
+            pluginSlug = "dbf-transit",
+            accentColorArgb = 0xFFDC2626.toInt(),
+            pwaSubdomainSlug = "transit",
+            hasSystemAlias = true,
+            supportsLiveUpdates = true,
+            quickActions = listOf(
+                VirtualAppQuickAction("transit_plan", "Plan Journey", "faserf-app://transit?tab=connections"),
+                VirtualAppQuickAction("transit_live", "Nearby Live", "faserf-app://transit?tab=live"),
+                VirtualAppQuickAction("transit_favs", "Favorites", "faserf-app://transit?tab=favorites"),
+            ),
+        ),
     )
 
     val hermesDomainApps: List<VirtualAppManifest> = buildHermesDomainApps()
@@ -377,54 +402,7 @@ object VirtualAppRegistry {
 
     val allApps: List<VirtualAppManifest> = coreApps + hermesDomainApps
 
-    val pluginApps: List<VirtualAppManifest> = listOf(
-        VirtualAppManifest(
-            id = PLUGIN_SWITCHCRAFT,
-            virtualPackage = "de.faserf.virtual.switchcraft",
-            title = "SwitchCraft",
-            subtitle = "Silent installer packaging, WinGet & Intune tools",
-            category = VirtualAppCategory.PLUGIN,
-            iconKey = "switchcraft",
-            aliasClassName = "de.faserf.virtualapps.alias.SwitchCraftAlias",
-            supportsPhone = true,
-            supportsTv = false,
-            supportsOffline = false,
-            defaultAliasOnPhone = false,
-            defaultAliasOnTv = false,
-            enabledByDefault = false,
-            pluginSlug = "switchcraft",
-            accentColorArgb = 0xFFD64938.toInt(),
-            pwaSubdomainSlug = "switchcraft",
-            hasSystemAlias = true,
-            quickActions = listOf(
-                VirtualAppQuickAction("switchcraft_open", "Open SwitchCraft", "faserf-app://switchcraft"),
-                VirtualAppQuickAction("switchcraft_wizard", "Packaging Wizard", "faserf-app://switchcraft?tab=wizard"),
-                VirtualAppQuickAction("switchcraft_winget", "WinGet Search", "faserf-app://switchcraft?tab=winget"),
-            ),
-        ),
-        VirtualAppManifest(
-            id = PLUGIN_MORPHE,
-            virtualPackage = "de.faserf.virtual.morphe",
-            title = "Morphe",
-            subtitle = "Managed APK patching, updates & fleet sync",
-            category = VirtualAppCategory.PLUGIN,
-            iconKey = "morphe",
-            aliasClassName = "de.faserf.virtualapps.alias.MorpheAlias",
-            supportsPhone = true,
-            supportsTv = false,
-            supportsOffline = false,
-            defaultAliasOnPhone = false,
-            defaultAliasOnTv = false,
-            enabledByDefault = false,
-            pluginSlug = "morphe",
-            accentColorArgb = 0xFFA855F7.toInt(),
-            pwaSubdomainSlug = "morphe",
-            hasSystemAlias = false,
-            quickActions = listOf(
-                VirtualAppQuickAction("morphe_open", "Patch Manager", "faserf-app://integrations"),
-            ),
-        ),
-    )
+    val pluginApps: List<VirtualAppManifest> = buildPluginVirtualApps()
 
     val allSubApps: List<VirtualAppManifest> = allApps + pluginApps
 
@@ -440,8 +418,12 @@ object VirtualAppRegistry {
         val enabled = enabledSlugs.map { it.trim().lowercase() }.toSet()
         return allApps.filter { app ->
             val slug = app.pluginSlug.trim().lowercase()
-            slug in installed &&
-                slug in enabled &&
+            val candidateSlugs = if (app.id == CORE_TRANSIT) {
+                setOf(slug, "bahnvorhersage")
+            } else {
+                setOf(slug)
+            }
+            candidateSlugs.any { it in installed && it in enabled } &&
                 (isTv == null || app.supportsFormFactor(isTv))
         }
     }

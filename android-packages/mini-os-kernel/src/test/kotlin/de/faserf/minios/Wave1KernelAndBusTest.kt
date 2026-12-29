@@ -12,9 +12,11 @@ import java.net.InetAddress
 
 class Wave1KernelAndBusTest {
     @Test
-    fun officialCatalogHas69UniqueSlugs() {
-        assertEquals(69, OfficialPluginCatalog.ALL.size)
-        assertEquals(69, OfficialPluginCatalog.ALL_SLUGS.size)
+    fun officialCatalogHas70UniqueSlugs() {
+        assertEquals(70, OfficialPluginCatalog.ALL.size)
+        assertEquals(70, OfficialPluginCatalog.ALL_SLUGS.size)
+        assertEquals("transit", OfficialPluginCatalog.BY_SLUG.getValue(OfficialPluginCatalog.SLUG_DBF_TRANSIT).virtualAppId)
+        assertEquals("transit", OfficialPluginCatalog.BY_SLUG.getValue(OfficialPluginCatalog.SLUG_BAHNVORHERSAGE).virtualAppId)
         val appStore = OfficialPluginCatalog.BY_SLUG.getValue(OfficialPluginCatalog.SLUG_APP_STORE)
         assertTrue(appStore.coreProtected)
         assertTrue(OfficialPluginCatalog.toManifest(appStore).resolvedFacets().isNotEmpty())

@@ -115,8 +115,8 @@ object TransitLocationResolver {
     }
 
     /**
-     * Parses DBF `/_auto`, `/stations`, or generic nearby station JSON payloads.
-     * Supports root arrays or objects containing `stations`, `results`, or `items`.
+     * Parses DBF `POST /_geolocation` (`candidates` in km), `/_auto`, `/stations`, or generic nearby station JSON payloads.
+     * Supports root arrays or objects containing `candidates`, `stations`, `results`, or `items`.
      */
     fun parseNearbyStationsJson(
         json: String,
@@ -126,13 +126,18 @@ object TransitLocationResolver {
     ): List<NearbyTransitStation> {
         if (json.isBlank()) return emptyList()
         val safeDefault = defaultWalkMinutes.coerceIn(MIN_WALK_MINUTES, MAX_WALK_MINUTES)
+        val isDbfCandidates: Boolean
         val array = try {
             val trimmed = json.trim()
             if (trimmed.startsWith("[")) {
+                isDbfCandidates = false
                 JSONArray(trimmed)
             } else {
                 val root = JSONObject(trimmed)
-                root.optJSONArray("stations")
+                val candidates = root.optJSONArray("candidates")
+                isDbfCandidates = candidates != null
+                candidates
+                    ?: root.optJSONArray("stations")
                     ?: root.optJSONArray("results")
                     ?: root.optJSONArray("items")
                     ?: JSONArray()
@@ -141,7 +146,7 @@ object TransitLocationResolver {
             return emptyList()
         }
 
-        val stations = mutableListOf<NearbyTransitStation>()
+        val byKey = LinkedHashMap<String, NearbyTransitStation>()
         for (i in 0 until array.length()) {
             val obj = array.optJSONObject(i) ?: continue
             val name = obj.optFirstString("name", "title")
@@ -151,25 +156,34 @@ object TransitLocationResolver {
             val lon = obj.optFirstDouble("lon", "longitude")
             val rawDistance = obj.optFirstDouble("distance", "distance_m")
             val distanceMeters = when {
-                rawDistance != null && rawDistance > 0.0 -> rawDistance.roundToInt()
+                rawDistance != null && rawDistance > 0.0 -> {
+                    val looksLikeKm = isDbfCandidates || (obj.has("distance") && !obj.has("distance_m") && rawDistance < 50.0 && rawDistance % 1.0 != 0.0)
+                    if (looksLikeKm) (rawDistance * 1000.0).roundToInt() else rawDistance.roundToInt()
+                }
                 userLat != null && userLon != null && lat != null && lon != null ->
                     haversineMeters(userLat, userLon, lat, lon)
                 rawDistance != null -> rawDistance.roundToInt().coerceAtLeast(0)
                 else -> 0
             }
             val walkMinutes = if (distanceMeters > 0) estimateWalkMinutes(distanceMeters) else safeDefault
-            stations.add(
-                NearbyTransitStation(
-                    name = name,
-                    evaId = evaId,
-                    latitude = lat ?: 0.0,
-                    longitude = lon ?: 0.0,
-                    distanceMeters = distanceMeters,
-                    walkMinutes = walkMinutes,
-                ),
+            val candidate = NearbyTransitStation(
+                name = name,
+                evaId = evaId,
+                latitude = lat ?: 0.0,
+                longitude = lon ?: 0.0,
+                distanceMeters = distanceMeters,
+                walkMinutes = walkMinutes,
             )
+            val dedupKey = obj.optFirstString("eva").ifBlank { name.lowercase(Locale.ROOT) }
+            val existing = byKey[dedupKey]
+            val hafasRaw = obj.opt("hafas")
+            val isHafas = (hafasRaw is Number && hafasRaw.toInt() != 0) ||
+                (hafasRaw is String && hafasRaw.isNotBlank() && hafasRaw != "0")
+            if (existing == null || (!isHafas && existing.evaId.all(Char::isDigit) && evaId.any(Char::isLetter))) {
+                byKey[dedupKey] = candidate
+            }
         }
-        return stations.sortedBy { it.distanceMeters }
+        return byKey.values.sortedBy { it.distanceMeters }
     }
 
     /** Computes leave-now reachability advice for a [departure] given [walkMinutes]. */

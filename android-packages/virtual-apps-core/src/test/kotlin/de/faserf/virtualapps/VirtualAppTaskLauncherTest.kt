@@ -26,11 +26,11 @@ class VirtualAppTaskLauncherTest {
     }
 
     @Test
-    fun `core alias apps returns exactly the 14 core virtual apps with unique subdomain slugs`() {
+    fun `core alias apps returns exactly the 15 core virtual apps with unique subdomain slugs`() {
         val coreAliases = VirtualAppRegistry.coreAliasApps()
-        assertEquals(14, coreAliases.size)
+        assertEquals(15, coreAliases.size)
         val slugs = VirtualAppRegistry.allApps.map { it.pwaSubdomainSlug }
-        assertEquals(24, slugs.toSet().size)
+        assertEquals(25, slugs.toSet().size)
         assertNotNull(VirtualAppRegistry.findBySubdomainSlug("music"))
         assertNotNull(VirtualAppRegistry.findBySubdomainSlug("webapps"))
         assertEquals("pwa_host", VirtualAppRegistry.findBySubdomainSlug("webapps")?.id)
@@ -41,7 +41,7 @@ class VirtualAppTaskLauncherTest {
     @Test
     fun `live updates and bubbles flags match canonical sub-app spec`() {
         val liveIds = VirtualAppRegistry.allApps.filter { it.supportsLiveUpdates }.map { it.id }.toSet()
-        assertEquals(setOf("media", "music", "updates", "coding_fleet", "monitor"), liveIds)
+        assertEquals(setOf("media", "music", "updates", "coding_fleet", "monitor", "transit"), liveIds)
         val bubbleIds = VirtualAppRegistry.allApps.filter { it.supportsBubbles }.map { it.id }.toSet()
         assertEquals(setOf("messaging_hub", "chats", "hermes"), bubbleIds)
     }

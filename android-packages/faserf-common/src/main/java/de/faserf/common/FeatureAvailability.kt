@@ -72,7 +72,7 @@ object FeatureAvailabilityResolver {
         val hasTailscale = cfg.tailscaleApiUrl.isNotBlank()
         val hasVirtualAndroid = cfg.virtualAndroidEnabled && cfg.virtualAndroidUrl.isNotBlank()
         val hasMorphe = cfg.morphePortalUrl.isNotBlank()
-        val hasDbf = cfg.dbfBaseUrl.isNotBlank()
+        val hasDbf = cfg.dbfBaseUrl.isNotBlank() || cfg.bahnvorhersageBaseUrl.isNotBlank()
 
         val items = listOf(
             // TV top-bar tabs

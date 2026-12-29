@@ -148,19 +148,21 @@ object TransitDepartureFormatter {
                 TransitDeparture(
                     train = train,
                     destination = destination,
-                    platform = obj.str("platform"),
+                    platform = obj.str("platform_name", "platform"),
                     scheduledPlatform = obj.str("scheduledPlatform", "originalPlatform"),
                     scheduledDeparture = obj.str("scheduledDeparture"),
                     scheduledArrival = obj.str("scheduledArrival"),
-                    delayDepartureMinutes = obj.optIntNullable("delayDeparture") ?: 0,
+                    delayDepartureMinutes = obj.optIntNullable("delayDeparture", "delay") ?: 0,
                     delayArrivalMinutes = obj.optIntNullable("delayArrival") ?: 0,
                     minutesUntilDeparture = obj.optIntNullable("minutesUntilDeparture", "countdown"),
                     isCancelled = obj.optInt("isCancelled", 0) == 1 ||
                         obj.optBoolean("isCancelled", false) ||
+                        obj.optInt("is_cancelled", 0) == 1 ||
+                        obj.optBoolean("is_cancelled", false) ||
                         obj.optInt("cancelled", 0) == 1 ||
                         obj.optBoolean("cancelled", false),
                     via = obj.parseStringList("via", "route"),
-                    messages = obj.parseMessages(),
+                    messages = obj.parseMessages() + obj.parseStringList("hints"),
                     occupancy = obj.str("occupancy"),
                 ),
             )
