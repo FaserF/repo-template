@@ -310,7 +310,7 @@ class BuildQueueManager:
             ):
                 host_rt = f"{HOST_GITHUB_DIR}/repo-template"
                 cmd.extend([
-                    "-v", f"{host_rt}:/repo-template:ro",
+                    "-v", f"{host_rt}:/repo-template",
                     "-e", "REPO_TEMPLATE_PACKAGES_DIR=/repo-template/android-packages",
                     "-e", "REPO_TEMPLATE_DESKTOP_PACKAGES_DIR=/repo-template/desktop-packages",
                 ])
