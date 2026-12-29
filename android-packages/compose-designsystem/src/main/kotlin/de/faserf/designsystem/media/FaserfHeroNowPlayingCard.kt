@@ -3,6 +3,7 @@ package de.faserf.designsystem.media
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewResponder
+import androidx.compose.foundation.relocation.bringIntoViewResponder
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -27,6 +30,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,12 +43,15 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -52,6 +60,7 @@ import androidx.compose.ui.unit.sp
  * - Android TV **Split Hero Stage** (left card matching HeroCarouselRow height)
  * - Compact **Continue Watching** lead card (`compact = true`) when Hero Carousel is hidden
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun FaserfHeroNowPlayingCard(
     envelope: NowPlayingEnvelope,
@@ -73,15 +82,39 @@ fun FaserfHeroNowPlayingCard(
     livePositionMs: Long = envelope.positionMs,
     openFocusModifier: Modifier = Modifier,
     playFocusModifier: Modifier = Modifier,
+    rightEscapeFocusRequester: FocusRequester? = null,
+    onCardFocusChanged: ((Boolean) -> Unit)? = null,
+    onVerticalZoneChanged: ((canMoveUpInside: Boolean, canMoveDownInside: Boolean) -> Unit)? = null,
 ) {
     if (!envelope.isActive) return
     val shape = RoundedCornerShape(if (compact) 18.dp else 22.dp)
     var isCardFocused by remember { mutableStateOf(false) }
+    var topRowFocused by remember { mutableStateOf(false) }
+    var bottomRowFocused by remember { mutableStateOf(false) }
+    var cardSize by remember { mutableStateOf(IntSize.Zero) }
     val focusScale by animateFloatAsState(
         targetValue = if (isCardFocused && !compact) 1.012f else 1.0f,
         animationSpec = tween(180),
         label = "heroMediaCardScale",
     )
+    LaunchedEffect(topRowFocused, bottomRowFocused) {
+        onVerticalZoneChanged?.invoke(bottomRowFocused, topRowFocused)
+    }
+    DisposableEffect(Unit) {
+        onDispose { onVerticalZoneChanged?.invoke(false, false) }
+    }
+    val cardBringIntoViewResponder = remember {
+        object : BringIntoViewResponder {
+            override fun calculateRectForParent(localRect: Rect): Rect =
+                if (cardSize.width > 0 && cardSize.height > 0) {
+                    Rect(0f, 0f, cardSize.width.toFloat(), cardSize.height.toFloat())
+                } else {
+                    localRect
+                }
+
+            override suspend fun bringChildIntoView(localRect: () -> Rect?) {}
+        }
+    }
     val isLive = envelope.controlKind == MediaControlKind.LIVE_TV
     val isWide = envelope.controlKind.isWidescreenArtwork()
     val sourceLbl = envelope.appLabel.ifBlank { envelope.sourceLabel.ifBlank { "Media" } }
@@ -103,10 +136,13 @@ fun FaserfHeroNowPlayingCard(
     val rightActionFocus = remember { FocusRequester() }
     val showHandoff = onOpenHandoff != null && envelope.canHandoff && !compact
     val showDismiss = onDismiss != null && envelope.canDismiss
+    val escapeRight = rightEscapeFocusRequester ?: FocusRequester.Default
 
     Box(
         modifier = modifier
             .height(cardHeight)
+            .onSizeChanged { cardSize = it }
+            .bringIntoViewResponder(cardBringIntoViewResponder)
             .let { m -> if (focusScale > 1.001f) m.graphicsLayer { scaleX = focusScale; scaleY = focusScale } else m }
             .clip(shape)
             .background(
@@ -119,7 +155,13 @@ fun FaserfHeroNowPlayingCard(
                 color = if (isCardFocused) Color.White.copy(alpha = 0.94f) else accentColor.copy(alpha = 0.26f),
                 shape = shape,
             )
-            .onFocusChanged { isCardFocused = it.hasFocus },
+            .onFocusChanged { fs ->
+                val focused = fs.hasFocus
+                if (focused != isCardFocused) {
+                    isCardFocused = focused
+                    onCardFocusChanged?.invoke(focused)
+                }
+            },
     ) {
         if (backdropSlot != null) {
             Box(Modifier.fillMaxSize()) { backdropSlot() }
@@ -191,7 +233,11 @@ fun FaserfHeroNowPlayingCard(
                         maxLines = 1,
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.onFocusChanged { topRowFocused = it.hasFocus },
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     HeroCardIconBtn(
                         icon = Icons.AutoMirrored.Rounded.OpenInNew,
                         desc = "Open $sourceLbl",
@@ -202,7 +248,11 @@ fun FaserfHeroNowPlayingCard(
                             .focusRequester(openBtnFocus)
                             .focusProperties {
                                 down = playBtnFocus
-                                if (showHandoff) right = handoffBtnFocus else if (showDismiss) right = dismissBtnFocus
+                                right = when {
+                                    showHandoff -> handoffBtnFocus
+                                    showDismiss -> dismissBtnFocus
+                                    else -> escapeRight
+                                }
                             },
                         onClick = onOpenPlayer,
                     )
@@ -218,7 +268,7 @@ fun FaserfHeroNowPlayingCard(
                                 .focusProperties {
                                     down = playBtnFocus
                                     left = openBtnFocus
-                                    if (showDismiss) right = dismissBtnFocus
+                                    right = if (showDismiss) dismissBtnFocus else escapeRight
                                 },
                             onClick = { onOpenHandoff.invoke() },
                         )
@@ -235,6 +285,7 @@ fun FaserfHeroNowPlayingCard(
                                 .focusProperties {
                                     down = playBtnFocus
                                     left = if (showHandoff) handoffBtnFocus else openBtnFocus
+                                    right = escapeRight
                                 },
                             onClick = { onDismiss.invoke() },
                         )
@@ -350,6 +401,8 @@ fun FaserfHeroNowPlayingCard(
                     onSeekDelta = onSeekDelta,
                     onCycleSpeed = onCycleSpeed,
                     onSwitchAudioVideo = onSwitchAudioVideo,
+                    rightEscapeFocusRequester = rightEscapeFocusRequester,
+                    onTransportFocusChanged = { bottomRowFocused = it },
                 )
             }
         }
