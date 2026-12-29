@@ -21,3 +21,4 @@ python3 "${PLUGIN_ROOT}/scripts/suite_cli.py" offload fleet status
 - **RAM & battery guards:** Avoid nodes with `ram_free_mb < 512` or `on_battery` with `battery_pct < 25`.
 - **Self-deadlock guard:** Never dispatch synchronously into an actively running session ID unless `--allow-busy-fork` is explicitly requested.
 - **Context compaction:** Compact idle sessions reaching `>= modules.fleet.auto_compact_pct` (default `75%`) via `fleet compact --session <id>`.
+- **LAN / Mobile Device Discovery Fallback:** When a Companion/Cevlon device shows offline (`ws_connected: false`), query the OpenWrt router over Tailnet via `suite_ssh_exec(host="openwrt", command="cat /tmp/dhcp.leases; ip neigh")` (do not stop if `openwrt-dhcp_leases_list` UAPI returns 404) to obtain its active LAN IP and probe Companion (`:8765`) or Wireless ADB (`:5555`) via the Tailnet subnet route or remote `adb`.

@@ -33,6 +33,7 @@ All rules apply while `faserf-agy-suite` is enabled (configurable via `/suite-se
 - Route external integrations through MCPHub (`$smart`) configured in `faserf-agy-suite` (zero hardcoded tokens in global `mcp_config.json`).
 - Use `suite_cli.py ssh` (or `suite_ssh_exec` MCP / `@ssh`) for fast unified SSH access; respect `require_approval` gates on personal workstations.
 - **Self-Host Awareness:** Honor `[SELF-HOST TOPOLOGY]` and `is_self` flags — when running inside Docker on a fleet node, never SSH or route over Tailnet to that same host; execute locally or via the mounted `/var/run/docker.sock` and host bind-mounts.
+- **LAN / Mobile Device Discovery Fallback:** When a Cevlon/Companion device shows offline (`ws_connected: false`), query the OpenWrt router over Tailnet via `suite_ssh_exec(host="openwrt", command="cat /tmp/dhcp.leases; ip neigh")` (do not rely solely on `openwrt-dhcp_leases_list` if UAPI returns 404) to discover its active LAN IP and reach Companion (`:8765`) or Wireless ADB (`:5555`) over the Tailnet subnet route or remote `adb`.
 
 ## 4. Engineering, Privacy & Toolchain Standards (Late 2026)
 
