@@ -1,35 +1,40 @@
 {
-    "layout": {
-        "type": "grid",
-        "rows": 2,
-        "columns": 2,
-        "items": [
-            {
-                "type": "button",
-                "label": "Home",
-                "action": "home"
-            },
-            {
-                "type": "button",
-                "label": "Settings",
-                "action": "settings"
-            },
-            {
-                "type": "button",
-                "label": "Cevlon Hub",
-                "action": "cevlon_hub"
-            },
-            {
-                "type": "button",
-                "label": "Jellyfin",
-                "action": "jellyfin"
-            }
-        ]
-    },
-    "palette": {
-        "background": "#0F172A",
-        "text": "#F8FAFC",
-        "accent": "#38BDF8",
-        "focus": "#0EA5E9"
-    }
+  "layout": {
+    "type": "grid",
+    "rows": 2,
+    "columns": 2,
+    "items": [
+      {
+        "type": "button",
+        "label": "Home",
+        "action": "home"
+      },
+      {
+        "type": "button",
+        "label": "Cevlon TV",
+        "action": "launch_cevlon_tv"
+      },
+      {
+        "type": "button",
+        "label": "Music",
+        "action": "cevlon_music"
+      },
+      {
+        "type": "button",
+        "label": "Settings",
+        "action": "settings"
+      }
+    ]
+  },
+  "palette": {
+    "background": "#0A0E17",
+    "surface": "#141B27",
+    "surface_raised": "#1F2937",
+    "text": "#F3F6FB",
+    "secondary": "#9FB0C7",
+    "accent": "#7CB7FF",
+    "focus": "#38BDF8",
+    "focus_background": "#F5F7FB",
+    "focus_foreground": "#0B101A"
+  }
 }

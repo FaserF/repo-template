@@ -1,0 +1,38 @@
+{
+  "name": "Cevlon TV Tonal Glass",
+  "schema_version": 1,
+  "palette": {
+    "background": "#0A0E17",
+    "surface": "#141B27",
+    "surface_raised": "#1F2937",
+    "foreground": "#F3F6FB",
+    "secondary": "#9FB0C7",
+    "focus_background": "#F5F7FB",
+    "focus_foreground": "#0B101A",
+    "accent": "#7CB7FF",
+    "focus": "#38BDF8",
+    "scrim_top": "#B0020617",
+    "scrim_mid": "#28020617",
+    "scrim_bottom": "#FA020617",
+    "scrim_side": "#CC020617",
+    "success": "#22C55E",
+    "warning": "#F59E0B",
+    "danger": "#EF4444"
+  },
+  "layout": {
+    "design_width": 1280,
+    "design_height": 720,
+    "top_bar_height": 64,
+    "safe_margin_x": 48,
+    "safe_margin_y": 28,
+    "card_radius": 14,
+    "card_gap": 20,
+    "focus_border_px": 3
+  },
+  "tabs": [
+    { "id": "home", "label": "Home" },
+    { "id": "media", "label": "Media" },
+    { "id": "music", "label": "Music" },
+    { "id": "settings", "label": "Settings" }
+  ]
+}

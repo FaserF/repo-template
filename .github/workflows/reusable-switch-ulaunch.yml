@@ -49,14 +49,14 @@ jobs:
           ref: ${{ inputs.template_ref }}
           path: repo-template
 
-      - name: Run Centralized Switch uLaunch Overlay Checks
+      - name: Run Centralized Switch Tests (Tokens, Scripts & Host C++17 Core)
         env:
           TARGET_REPO: ${{ github.workspace }}/target
         run: |
           python3 -m pip install --quiet pytest
-          pytest -q repo-template/switch-ulaunch/tests/test_switch_ulaunch.py
+          pytest -v repo-template/switch-ulaunch/tests/test_switch_ulaunch.py
 
-      - name: Build uLaunch Replacement Pack & Standalone NRO/NSP
+      - name: Build uLaunch Pack, Standalone NRO/NSP, Sysmodules & HUD Overlay
         env:
           RAW_VERSION: ${{ inputs.app_version }}
           SWITCH_PROD_KEYS: ${{ secrets.SWITCH_PROD_KEYS }}

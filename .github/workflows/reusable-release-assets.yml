@@ -23,12 +23,20 @@ on:
         description: "Optional Linux TV OS image artifact name"
         type: string
         default: ""
+      switch_artifact:
+        description: "Optional Nintendo Switch uLaunch/Standalone artifact name"
+        type: string
+        default: ""
       extra_artifact:
         description: "Optional extra artifact name"
         type: string
         default: ""
       include_linux_on_stable_only:
         description: "Skip Linux debs/image downloads for pre-release tags containing '-'"
+        type: boolean
+        default: true
+      include_switch_on_stable_only:
+        description: "Skip Switch artifact downloads for pre-release tags containing '-'"
         type: boolean
         default: true
       adb_deploy_json:
@@ -110,6 +118,13 @@ jobs:
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: ${{ inputs.linux_image_artifact }}
+          path: release-assets
+
+      - name: Download Switch Artifact
+        if: inputs.switch_artifact != '' && (inputs.include_switch_on_stable_only != true || !contains(inputs.release_tag, '-'))
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ${{ inputs.switch_artifact }}
           path: release-assets
 
       - name: Download Extra Artifact

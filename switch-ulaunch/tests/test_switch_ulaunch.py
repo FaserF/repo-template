@@ -1,63 +1,122 @@
-"""Tests for Cevlon TV uLaunch overlay."""
+"""Tests for centralized Cevlon Switch uLaunch, sysmodules, design tokens & C++17 core."""
 
 import json
 import os
+import shutil
 import subprocess
+import sys
 from pathlib import Path
 
-REPO_TEMPLATE = str(Path(__file__).resolve().parents[2])
-SWITCH_ULAUNCH = os.path.join(REPO_TEMPLATE, "switch-ulaunch")
-UPSTREAM_JSON = os.path.join(SWITCH_ULAUNCH, "upstream.json")
-THEME_DIR = os.path.join(SWITCH_ULAUNCH, "theme", "cevlon-tv")
-OVERLAY_DIR = os.path.join(SWITCH_ULAUNCH, "overlay")
-SCRIPTS_DIR = os.path.join(SWITCH_ULAUNCH, "scripts")
+import pytest
+
+REPO_TEMPLATE = Path(__file__).resolve().parents[2]
+SWITCH_ULAUNCH = REPO_TEMPLATE / "switch-ulaunch"
+UPSTREAM_JSON = SWITCH_ULAUNCH / "upstream.json"
+THEME_DIR = SWITCH_ULAUNCH / "theme" / "cevlon-tv"
+SCRIPTS_DIR = SWITCH_ULAUNCH / "scripts"
+TOKENS_JSON = SWITCH_ULAUNCH / "tokens" / "tv-tonal-glass.json"
+COMMON_DIR = SWITCH_ULAUNCH / "common"
 
 
 def test_upstream_json():
-    """Verify upstream.json has required fields."""
-    with open(UPSTREAM_JSON) as f:
-        data = json.load(f)
-    assert "branch" in data, "upstream.json missing 'branch'"
-    assert "commit_sha" in data, "upstream.json missing 'commit_sha'"
-    assert "license" in data, "upstream.json missing 'license'"
-    assert data["branch"] == "unew", f"Expected branch 'unew', got '{data['branch']}'"
-    assert data["license"] == "GPL-2.0", f"Expected license 'GPL-2.0', got '{data['license']}'"
+    """Verify upstream.json pins XorTroll/uLaunch metadata."""
+    data = json.loads(UPSTREAM_JSON.read_text(encoding="utf-8"))
+    assert data["branch"] == "unew"
+    assert data["license"] == "GPL-2.0"
+    assert "commit_sha" in data and len(data["commit_sha"]) == 40
 
 
-def test_theme_manifest_valid():
-    """Verify theme Manifest.json is valid JSON."""
-    manifest_path = os.path.join(THEME_DIR, "Manifest.json")
-    with open(manifest_path) as f:
-        data = json.load(f)
-    assert "name" in data, "Manifest.json missing 'name'"
-    assert "format_version" in data, "Manifest.json missing 'format_version'"
+def test_theme_manifest_and_ui_tonal_glass():
+    """Verify generated uLaunch v3 theme matches TV_TONAL_GLASS tokens."""
+    manifest = json.loads((THEME_DIR / "Manifest.json").read_text(encoding="utf-8"))
+    assert manifest["format_version"] == 3
+    assert "name" in manifest
+
+    ui = json.loads((THEME_DIR / "ui" / "UI.json").read_text(encoding="utf-8"))
+    assert ui["palette"]["background"] == "#0A0E17"
+    assert ui["palette"]["surface"] == "#141B27"
+    assert "layout" in ui and len(ui["layout"]["items"]) == 4
 
 
-def test_ui_json_valid():
-    """Verify theme UI.json is valid JSON."""
-    ui_path = os.path.join(THEME_DIR, "ui", "UI.json")
-    with open(ui_path) as f:
-        data = json.load(f)
-    assert "layout" in data, "UI.json missing 'layout'"
-    assert "palette" in data, "UI.json missing 'palette'"
+def test_sync_design_tokens_generates_header(tmp_path: Path):
+    """Verify sync_design_tokens.py emits valid C++17 header and UI.json."""
+    out_hdr = tmp_path / "cevlon_theme_tokens.hpp"
+    out_theme = tmp_path / "theme"
+    res = subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPTS_DIR / "sync_design_tokens.py"),
+            "--tokens",
+            str(TOKENS_JSON),
+            "--out-header",
+            str(out_hdr),
+            "--out-theme-dir",
+            str(out_theme),
+            "--version",
+            "2.0.0",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode == 0, res.stderr
+    hdr = out_hdr.read_text(encoding="utf-8")
+    assert "kBackground{10, 14, 23, 255}" in hdr
+    assert "kDesignWidth = 1280" in hdr
+    manifest = json.loads((out_theme / "Manifest.json").read_text(encoding="utf-8"))
+    assert manifest["release"] == "2.0.0"
 
 
-def test_script_bash_n():
-    """Verify all scripts pass bash -n syntax check."""
+def test_scripts_syntax_and_dry_run():
+    """Verify shell scripts pass bash -n and --dry-run."""
     scripts = [
-        os.path.join(SCRIPTS_DIR, "apply_overlay.sh"),
-        os.path.join(SWITCH_ULAUNCH, "overlay", "standalone", "scripts", "build_nsp.sh"),
+        SCRIPTS_DIR / "apply_overlay.sh",
+        SWITCH_ULAUNCH / "overlay" / "standalone" / "scripts" / "build_nsp.sh",
     ]
     for script in scripts:
-        result = subprocess.run(["bash", "-n", script], capture_output=True, text=True)
-        assert result.returncode == 0, f"bash -n failed for {script}: {result.stderr}"
+        res = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True)
+        assert res.returncode == 0, f"bash -n failed for {script}: {res.stderr}"
+        dry = subprocess.run(["bash", str(script), "--dry-run"], capture_output=True, text=True)
+        assert dry.returncode == 0, f"{script} --dry-run failed: {dry.stderr}"
 
 
-def test_build_nsp_dry_run():
-    """Verify build_nsp.sh --dry-run exits 0."""
-    script = os.path.join(SWITCH_ULAUNCH, "overlay", "standalone", "scripts", "build_nsp.sh")
-    result = subprocess.run(["bash", script, "--dry-run"], capture_output=True, text=True)
-    assert result.returncode == 0, f"build_nsp.sh --dry-run failed: {result.stderr}"
+def test_switch_component_manifests():
+    """Verify Atmosphere sysmodule JSON manifests use distinct Cevlon Title IDs."""
+    mqtt_meta = json.loads((SWITCH_ULAUNCH / "sysmodule" / "cevlon-mqtt.json").read_text(encoding="utf-8"))
+    audio_meta = json.loads((SWITCH_ULAUNCH / "audio-sysmodule" / "cevlon-audio.json").read_text(encoding="utf-8"))
+    assert mqtt_meta["title_id"] == "0x00FF000043455601"
+    assert audio_meta["title_id"] == "0x00FF000043455602"
+    assert mqtt_meta["title_id"] != audio_meta["title_id"]
+
+
+def test_host_cpp17_core(tmp_path: Path):
+    """Compile and run host C++17 tests for MQTT wire codec, config & uLaunch ctl."""
+    compiler = shutil.which("g++") or shutil.which("clang++")
+    if compiler is None:
+        pytest.skip("No host C++ compiler (g++/clang++) available in this environment")
+    bin_path = tmp_path / "host_cpp_tests"
+    compile_res = subprocess.run(
+        [
+            compiler,
+            "-std=c++17",
+            "-Wall",
+            "-Wextra",
+            "-I",
+            str(COMMON_DIR / "include"),
+            str(SWITCH_ULAUNCH / "tests" / "host_cpp_tests.cpp"),
+            str(COMMON_DIR / "src" / "cevlon_config.cpp"),
+            str(COMMON_DIR / "src" / "cevlon_mqtt_proto.cpp"),
+            str(COMMON_DIR / "src" / "cevlon_ulaunch_ctl.cpp"),
+            "-o",
+            str(bin_path),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert compile_res.returncode == 0, compile_res.stderr
+    run_res = subprocess.run([str(bin_path)], capture_output=True, text=True)
+    assert run_res.returncode == 0, run_res.stderr
+    assert "ALL HOST C++17 TESTS PASSED" in run_res.stdout
 
 
 def test_attribution_notices():
@@ -65,14 +124,12 @@ def test_attribution_notices():
     candidates = []
     if os.environ.get("TARGET_REPO"):
         candidates.append(Path(os.environ["TARGET_REPO"]) / "THIRD_PARTY_NOTICES.md")
-    candidates.append(Path(REPO_TEMPLATE).parent / "target" / "THIRD_PARTY_NOTICES.md")
+    candidates.append(REPO_TEMPLATE.parent / "target" / "THIRD_PARTY_NOTICES.md")
     notices_path = next((p for p in candidates if p.is_file()), None)
     if notices_path is not None:
         content = notices_path.read_text(encoding="utf-8")
-        assert "XorTroll/uLaunch (GPL-2.0)" in content, (
-            "Missing XorTroll/uLaunch (GPL-2.0) credit in THIRD_PARTY_NOTICES.md"
-        )
+        assert "XorTroll/uLaunch (GPL-2.0)" in content
     else:
-        data = json.loads(Path(UPSTREAM_JSON).read_text(encoding="utf-8"))
+        data = json.loads(UPSTREAM_JSON.read_text(encoding="utf-8"))
         assert data.get("attribution") == "XorTroll/uLaunch"
         assert data.get("license") == "GPL-2.0"
