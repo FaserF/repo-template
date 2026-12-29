@@ -15,6 +15,7 @@ logger = logging.getLogger(__name__)
 _REQUIRED_GRAPH_ROLES: tuple[str, ...] = (
     "DeviceManagementApps.ReadWrite.All",
     "DeviceManagementConfiguration.ReadWrite.All",
+    "DeviceManagementScripts.ReadWrite.All",
 )
 
 _SCRIPT_ENDPOINTS: dict[str, str] = {

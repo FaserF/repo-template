@@ -116,65 +116,71 @@ class GraphIntuneClient(IntuneScriptsMixin, EntraIdMixin, GraphBaseClient):
         create_resp.raise_for_status()
         app_id = str(create_resp.json()["id"])
 
-        cv_resp = self._session.post(
-            f"{base}/mobileApps/{app_id}/contentVersions", headers=headers, json={}, timeout=self._timeout
-        )
-        cv_resp.raise_for_status()
-        cv_id = str(cv_resp.json()["id"])
+        cv_base = f"{base}/mobileApps/{app_id}/microsoft.graph.win32LobApp/contentVersions"
+        try:
+            cv_resp = self._session.post(cv_base, headers=headers, json={}, timeout=self._timeout)
+            cv_resp.raise_for_status()
+            cv_id = str(cv_resp.json()["id"])
 
-        with tempfile.TemporaryDirectory(prefix="iw-upload-") as tmpdir:
-            inner_blob_path = Path(tmpdir) / "IntunePackage.intunewin"
-            with zipfile.ZipFile(pkg_path, mode="r") as outer_zip:
-                with outer_zip.open(_INNER_INTUNEWIN_ENTRY, mode="r") as src, inner_blob_path.open("wb") as dst:
-                    while chunk := src.read(1024 * 1024):
-                        dst.write(chunk)
-            encrypted_size = inner_blob_path.stat().st_size
+            with tempfile.TemporaryDirectory(prefix="iw-upload-") as tmpdir:
+                inner_blob_path = Path(tmpdir) / "IntunePackage.intunewin"
+                with zipfile.ZipFile(pkg_path, mode="r") as outer_zip:
+                    with outer_zip.open(_INNER_INTUNEWIN_ENTRY, mode="r") as src, inner_blob_path.open("wb") as dst:
+                        while chunk := src.read(1024 * 1024):
+                            dst.write(chunk)
+                encrypted_size = inner_blob_path.stat().st_size
 
-            file_payload = {
-                "@odata.type": "#microsoft.graph.mobileAppContentFile",
-                "name": "IntunePackage.intunewin",
-                "size": pkg.unencrypted_content_size,
-                "sizeEncrypted": encrypted_size,
-                "manifest": None,
-                "isDependency": False,
-            }
-            file_resp = self._session.post(
-                f"{base}/mobileApps/{app_id}/contentVersions/{cv_id}/files",
+                file_payload = {
+                    "@odata.type": "#microsoft.graph.mobileAppContentFile",
+                    "name": "IntunePackage.intunewin",
+                    "size": pkg.unencrypted_content_size,
+                    "sizeEncrypted": encrypted_size,
+                    "manifest": None,
+                    "isDependency": False,
+                }
+                file_resp = self._session.post(
+                    f"{cv_base}/{cv_id}/files",
+                    headers=headers,
+                    json=file_payload,
+                    timeout=self._timeout,
+                )
+                file_resp.raise_for_status()
+                file_data = file_resp.json()
+                file_id = str(file_data["id"])
+                file_url = f"{cv_base}/{cv_id}/files/{file_id}"
+
+                ready_data = self._poll_content_file_state(
+                    token, file_url, "azureStorageUriRequestSuccess",
+                    initial_data=file_data, timeout_s=poll_timeout_s, poll_interval_s=poll_interval_s,
+                )
+                upload_url = str(ready_data.get("azureStorageUri") or ready_data.get("uploadUrl") or "")
+                if not upload_url:
+                    raise RuntimeError("Graph did not return azureStorageUri for Win32 content upload")
+                self._upload_blob_chunked(upload_url, inner_blob_path, chunk_size=chunk_size)
+
+            commit_resp = self._session.post(
+                f"{file_url}/commit",
                 headers=headers,
-                json=file_payload,
+                json={"fileEncryptionInfo": pkg.to_graph_encryption_info()},
                 timeout=self._timeout,
             )
-            file_resp.raise_for_status()
-            file_data = file_resp.json()
-            file_id = str(file_data["id"])
-            file_url = f"{base}/mobileApps/{app_id}/contentVersions/{cv_id}/files/{file_id}"
-
-            ready_data = self._poll_content_file_state(
-                token, file_url, "azureStorageUriRequestSuccess",
-                initial_data=file_data, timeout_s=poll_timeout_s, poll_interval_s=poll_interval_s,
+            commit_resp.raise_for_status()
+            self._poll_content_file_state(
+                token, file_url, "commitFileSuccess",
+                timeout_s=poll_timeout_s, poll_interval_s=poll_interval_s,
             )
-            upload_url = str(ready_data.get("azureStorageUri") or ready_data.get("uploadUrl") or "")
-            if not upload_url:
-                raise RuntimeError("Graph did not return azureStorageUri for Win32 content upload")
-            self._upload_blob_chunked(upload_url, inner_blob_path, chunk_size=chunk_size)
-
-        commit_resp = self._session.post(
-            f"{file_url}/commit",
-            headers=headers,
-            json={"fileEncryptionInfo": pkg.to_graph_encryption_info()},
-            timeout=self._timeout,
-        )
-        commit_resp.raise_for_status()
-        self._poll_content_file_state(
-            token, file_url, "commitFileSuccess",
-            timeout_s=poll_timeout_s, poll_interval_s=poll_interval_s,
-        )
-        self._session.patch(
-            f"{base}/mobileApps/{app_id}",
-            headers=headers,
-            json={"@odata.type": "#microsoft.graph.win32LobApp", "committedContentVersion": cv_id},
-            timeout=self._timeout,
-        ).raise_for_status()
+            self._session.patch(
+                f"{base}/mobileApps/{app_id}",
+                headers=headers,
+                json={"@odata.type": "#microsoft.graph.win32LobApp", "committedContentVersion": cv_id},
+                timeout=self._timeout,
+            ).raise_for_status()
+        except Exception:
+            try:
+                self._session.delete(f"{base}/mobileApps/{app_id}", headers=headers, timeout=self._timeout)
+            except Exception as cleanup_exc:
+                logger.debug("Failed to roll back incomplete Win32 app %s: %s", app_id, cleanup_exc)
+            raise
         return app_id
 
     def upload_lob_msi(
@@ -214,55 +220,63 @@ class GraphIntuneClient(IntuneScriptsMixin, EntraIdMixin, GraphBaseClient):
         create_resp.raise_for_status()
         app_id = str(create_resp.json()["id"])
 
-        cv_resp = self._session.post(
-            f"{base}/mobileApps/{app_id}/contentVersions",
-            headers=headers,
-            json={"@odata.type": "#microsoft.graph.mobileAppContent"},
-            timeout=self._timeout,
-        )
-        cv_resp.raise_for_status()
-        cv_id = str(cv_resp.json()["id"])
+        cv_base = f"{base}/mobileApps/{app_id}/microsoft.graph.windowsMobileMSI/contentVersions"
+        try:
+            cv_resp = self._session.post(
+                cv_base,
+                headers=headers,
+                json={"@odata.type": "#microsoft.graph.mobileAppContent"},
+                timeout=self._timeout,
+            )
+            cv_resp.raise_for_status()
+            cv_id = str(cv_resp.json()["id"])
 
-        file_resp = self._session.post(
-            f"{base}/mobileApps/{app_id}/contentVersions/{cv_id}/files",
-            headers=headers,
-            json={
-                "@odata.type": "#microsoft.graph.mobileAppContentFile",
-                "name": path.name,
-                "size": file_size,
-                "sizeEncrypted": file_size,
-                "manifest": None,
-                "isDependency": False,
-            },
-            timeout=self._timeout,
-        )
-        file_resp.raise_for_status()
-        file_data = file_resp.json()
-        file_id = str(file_data["id"])
-        file_url = f"{base}/mobileApps/{app_id}/contentVersions/{cv_id}/files/{file_id}"
+            file_resp = self._session.post(
+                f"{cv_base}/{cv_id}/files",
+                headers=headers,
+                json={
+                    "@odata.type": "#microsoft.graph.mobileAppContentFile",
+                    "name": path.name,
+                    "size": file_size,
+                    "sizeEncrypted": file_size,
+                    "manifest": None,
+                    "isDependency": False,
+                },
+                timeout=self._timeout,
+            )
+            file_resp.raise_for_status()
+            file_data = file_resp.json()
+            file_id = str(file_data["id"])
+            file_url = f"{cv_base}/{cv_id}/files/{file_id}"
 
-        ready_data = self._poll_content_file_state(
-            token, file_url, "azureStorageUriRequestSuccess",
-            initial_data=file_data, timeout_s=poll_timeout_s, poll_interval_s=poll_interval_s,
-        )
-        upload_url = str(ready_data.get("azureStorageUri") or ready_data.get("uploadUrl") or "")
-        if not upload_url:
-            raise RuntimeError("Graph did not return azureStorageUri for MSI content upload")
-        self._upload_blob_chunked(upload_url, path, chunk_size=chunk_size)
+            ready_data = self._poll_content_file_state(
+                token, file_url, "azureStorageUriRequestSuccess",
+                initial_data=file_data, timeout_s=poll_timeout_s, poll_interval_s=poll_interval_s,
+            )
+            upload_url = str(ready_data.get("azureStorageUri") or ready_data.get("uploadUrl") or "")
+            if not upload_url:
+                raise RuntimeError("Graph did not return azureStorageUri for MSI content upload")
+            self._upload_blob_chunked(upload_url, path, chunk_size=chunk_size)
 
-        self._session.post(
-            f"{file_url}/commit", headers=headers, json={}, timeout=self._timeout
-        ).raise_for_status()
-        self._poll_content_file_state(
-            token, file_url, "commitFileSuccess",
-            timeout_s=poll_timeout_s, poll_interval_s=poll_interval_s,
-        )
-        self._session.patch(
-            f"{base}/mobileApps/{app_id}",
-            headers=headers,
-            json={"@odata.type": "#microsoft.graph.windowsMobileMSI", "committedContentVersion": cv_id},
-            timeout=self._timeout,
-        ).raise_for_status()
+            self._session.post(
+                f"{file_url}/commit", headers=headers, json={}, timeout=self._timeout
+            ).raise_for_status()
+            self._poll_content_file_state(
+                token, file_url, "commitFileSuccess",
+                timeout_s=poll_timeout_s, poll_interval_s=poll_interval_s,
+            )
+            self._session.patch(
+                f"{base}/mobileApps/{app_id}",
+                headers=headers,
+                json={"@odata.type": "#microsoft.graph.windowsMobileMSI", "committedContentVersion": cv_id},
+                timeout=self._timeout,
+            ).raise_for_status()
+        except Exception:
+            try:
+                self._session.delete(f"{base}/mobileApps/{app_id}", headers=headers, timeout=self._timeout)
+            except Exception as cleanup_exc:
+                logger.debug("Failed to roll back incomplete MSI app %s: %s", app_id, cleanup_exc)
+            raise
         return app_id
 
     def list_apps(self, token: str, filter_query: str | None = None) -> list[dict[str, Any]]:

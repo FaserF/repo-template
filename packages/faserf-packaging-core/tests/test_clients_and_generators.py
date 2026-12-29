@@ -166,6 +166,8 @@ def test_graph_intune_client_chunked_upload_and_crud(tmp_path: Path) -> None:
     patch_calls = [kw["json"] for m, u, kw in session.calls if m == "PATCH" and u.endswith("/mobileApps/app-1")]
     assert patch_calls[0]["committedContentVersion"] == "cv-1"
     assert not any(m == "POST" and u.endswith("/contentVersions/cv-1/commit") for m, u, _ in session.calls)
+    assert any(m == "POST" and "/microsoft.graph.win32LobApp/contentVersions" in u for m, u, _ in session.calls)
+    assert any(m == "POST" and "/microsoft.graph.windowsMobileMSI/contentVersions" in u for m, u, _ in session.calls) is False
     put_urls = [u for m, u, _ in session.calls if m == "PUT"]
     assert any("comp=block" in u for u in put_urls)
     assert any("comp=blocklist" in u for u in put_urls)
