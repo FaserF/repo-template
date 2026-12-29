@@ -134,7 +134,8 @@ def test_attribution_notices():
     notices_path = next((p for p in candidates if p.is_file()), None)
     if notices_path is not None:
         content = notices_path.read_text(encoding="utf-8")
-        assert "XorTroll/uLaunch (GPL-2.0)" in content
+        assert "XorTroll/uLaunch" in content and "GPL-2.0" in content
+        assert "libtesla" in content
     else:
         data = json.loads(UPSTREAM_JSON.read_text(encoding="utf-8"))
         assert data.get("attribution") == "XorTroll/uLaunch"
