@@ -5,10 +5,17 @@ from __future__ import annotations
 import logging
 import struct
 from pathlib import Path
-
-import olefile
+from typing import TYPE_CHECKING
 
 from faserf_packaging.models import MsiMetadata
+
+try:
+    import olefile  # type: ignore[import-untyped]
+except ImportError:
+    olefile = None
+
+if TYPE_CHECKING:
+    from olefile import OleFileIO
 
 logger = logging.getLogger(__name__)
 
@@ -148,6 +155,8 @@ class MsiAnalyzer:
             return False
         if path.suffix.lower() == ".msi":
             return True
+        if olefile is None:
+            return False
         try:
             return olefile.isOleFile(str(path))
         except Exception:
@@ -156,6 +165,9 @@ class MsiAnalyzer:
     def analyze(self, file_path: Path) -> MsiMetadata:
         path = Path(file_path)
         meta = MsiMetadata(file_path=str(path), source="none", confidence=0.0)
+        if olefile is None:
+            logger.warning("olefile is not installed; skipping MSI CFB parsing for %s", path)
+            return meta
 
         try:
             with olefile.OleFileIO(str(path)) as ole:
@@ -181,7 +193,7 @@ class MsiAnalyzer:
         return meta
 
     @staticmethod
-    def _find_stream(ole: olefile.OleFileIO, logical_name: str) -> bytes | None:
+    def _find_stream(ole: OleFileIO, logical_name: str) -> bytes | None:
         candidates = (
             encode_msi_stream_name(logical_name, is_table=True),
             logical_name,
@@ -193,7 +205,7 @@ class MsiAnalyzer:
                     return stream.read()
         return None
 
-    def _read_properties_from_cfb(self, ole: olefile.OleFileIO) -> dict[str, str]:
+    def _read_properties_from_cfb(self, ole: OleFileIO) -> dict[str, str]:
         pool_bytes = self._find_stream(ole, "_StringPool")
         data_bytes = self._find_stream(ole, "_StringData")
         prop_bytes = self._find_stream(ole, "Property")
@@ -203,7 +215,7 @@ class MsiAnalyzer:
         return decode_property_table(prop_bytes, strings, index_width=index_width)
 
     @staticmethod
-    def _apply_ole_summary_fallback(ole: olefile.OleFileIO, meta: MsiMetadata) -> None:
+    def _apply_ole_summary_fallback(ole: OleFileIO, meta: MsiMetadata) -> None:
         summary = ole.get_metadata()
         if not summary:
             return
