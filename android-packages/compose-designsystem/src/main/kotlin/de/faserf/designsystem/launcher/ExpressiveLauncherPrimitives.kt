@@ -180,6 +180,7 @@ fun ExpressiveAppIconTile(
                 text = label,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 3.dp),
                 style = TextStyle(
                     color = Color.White,
                     fontSize = metrics.labelSp.sp,
@@ -325,8 +326,8 @@ fun ExpressiveGlassDock(
         modifier = modifier,
         tier = tier,
         shape = RoundedCornerShape(FaserfGlass.RadiusPill),
-        fill = if (tier == FaserfGlassTier.OLED_ZERO_BLUR) Color(0xFF05070B) else FaserfGlass.FillStrong,
-        borderColor = FaserfGlass.HairlineStrong,
+        fill = if (tier == FaserfGlassTier.OLED_ZERO_BLUR) Color(0xFF05070B) else Color.Unspecified,
+        borderColor = Color.Unspecified,
     ) {
         Row(
             modifier = Modifier

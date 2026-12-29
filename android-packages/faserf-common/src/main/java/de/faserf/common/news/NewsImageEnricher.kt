@@ -9,6 +9,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.Request
+import de.faserf.common.text.SmartCharsetDecoder
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.ConcurrentHashMap
 
@@ -104,7 +105,7 @@ object NewsImageEnricher {
                 if (read <= 0) break
                 total += read
             }
-            if (total <= 0) "" else extractMetaImageUrl(String(buf, 0, total, StandardCharsets.UTF_8))
+            if (total <= 0) "" else extractMetaImageUrl(SmartCharsetDecoder.decodeBytes(buf.copyOf(total), resp.header("Content-Type")))
         }
     } catch (e: CancellationException) {
         throw e

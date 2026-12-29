@@ -8,6 +8,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -213,3 +215,34 @@ fun ProvideFaserfTvPivotScroll(
         content = content,
     )
 }
+
+/**
+ * Unified TV D-Pad + touch clickable modifier that guarantees `.focusable()`,
+ * DPAD_CENTER / ENTER / NUMPAD_ENTER activation, and a crisp [faserfFocus] ring.
+ */
+fun Modifier.faserfTvClickable(
+    enabled: Boolean = true,
+    shape: Shape = RoundedCornerShape(14.dp),
+    accent: Color = FaserfTvTokens.FocusFill,
+    focusedScale: Float = FaserfTvTokens.FocusScale,
+    onFocusChange: ((Boolean) -> Unit)? = null,
+    onClick: () -> Unit,
+): Modifier = this
+    .faserfFocus(
+        shape = shape,
+        accent = accent,
+        focusedScale = focusedScale,
+        onFocusChange = onFocusChange,
+    )
+    .onPreviewKeyEvent { ev ->
+        if (enabled && ev.type == KeyEventType.KeyDown &&
+            (ev.key == Key.DirectionCenter || ev.key == Key.Enter || ev.key == Key.NumPadEnter)
+        ) {
+            onClick()
+            true
+        } else {
+            false
+        }
+    }
+    .focusable(enabled = enabled)
+    .clickable(enabled = enabled, onClick = onClick)

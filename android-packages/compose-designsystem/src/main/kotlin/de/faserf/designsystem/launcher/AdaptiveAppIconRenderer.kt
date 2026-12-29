@@ -152,11 +152,19 @@ private object Api26AdaptiveIconOps {
             null
         }
         if (monochrome != null) {
-            canvas.drawColor(if (bgTint != 0) bgTint else Color.rgb(0x1E, 0x29, 0x3B))
+            val monoBmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+            val monoCanvas = Canvas(monoBmp)
             monochrome.setBounds(boundsLeft, boundsTop, boundsRight, boundsBottom)
             if (fgTint != 0) monochrome.setTint(fgTint)
-            monochrome.draw(canvas)
-            return
+            monochrome.draw(monoCanvas)
+            val hasPixels = hasVisibleAlphaPixels(monoBmp)
+            if (hasPixels) {
+                canvas.drawColor(if (bgTint != 0) bgTint else Color.rgb(0x1E, 0x29, 0x3B))
+                canvas.drawBitmap(monoBmp, 0f, 0f, null)
+                monoBmp.recycle()
+                return
+            }
+            monoBmp.recycle()
         }
 
         if (themed) {
@@ -189,6 +197,22 @@ private object Api26AdaptiveIconOps {
             fg.setBounds(boundsLeft, boundsTop, boundsRight, boundsBottom)
             fg.draw(canvas)
         }
+    }
+
+    private fun hasVisibleAlphaPixels(bitmap: Bitmap): Boolean {
+        val w = bitmap.width
+        val h = bitmap.height
+        val step = (minOf(w, h) / 10).coerceAtLeast(1)
+        var visible = 0
+        for (y in step until h step step) {
+            for (x in step until w step step) {
+                if (Color.alpha(bitmap.getPixel(x, y)) >= 24) {
+                    visible++
+                    if (visible >= 3) return true
+                }
+            }
+        }
+        return false
     }
 }
 

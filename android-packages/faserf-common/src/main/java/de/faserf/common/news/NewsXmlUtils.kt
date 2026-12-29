@@ -88,20 +88,45 @@ internal object NewsXmlUtils {
         return 0L
     }
 
+    private val NAMED_ENTITIES: Map<String, String> = mapOf(
+        "&amp;" to "&", "&lt;" to "<", "&gt;" to ">", "&quot;" to "\"", "&apos;" to "'", "&#39;" to "'",
+        "&nbsp;" to " ", "&shy;" to "", "&ndash;" to "–", "&mdash;" to "—", "&hellip;" to "…",
+        "&auml;" to "ä", "&ouml;" to "ö", "&uuml;" to "ü", "&Auml;" to "Ä", "&Ouml;" to "Ö", "&Uuml;" to "Ü",
+        "&szlig;" to "ß", "&euro;" to "€", "&eacute;" to "é", "&egrave;" to "è", "&ecirc;" to "ê", "&Eacute;" to "É",
+        "&ocirc;" to "ô", "&agrave;" to "à", "&ccedil;" to "ç", "&ntilde;" to "ñ",
+        "&laquo;" to "«", "&raquo;" to "»", "&bdquo;" to "„", "&ldquo;" to "“", "&rdquo;" to "”",
+        "&lsquo;" to "‘", "&rsquo;" to "’", "&copy;" to "©", "&reg;" to "®", "&times;" to "×", "&deg;" to "°",
+    )
+
+    private val XML_RESERVED_ENTITIES = setOf("&amp;", "&lt;", "&gt;", "&quot;", "&apos;")
+
+    /**
+     * Replaces HTML-only named entities (e.g. `&euro;`, `&ndash;`, `&uuml;`, `&szlig;`) before XML DOM parsing
+     * so `DocumentBuilder.parse` never aborts with "entity was referenced, but not declared".
+     */
+    fun replaceHtmlOnlyNamedEntitiesForXml(xml: String): String {
+        var out = xml
+        NAMED_ENTITIES.forEach { (entity, value) ->
+            if (entity !in XML_RESERVED_ENTITIES && entity in out) {
+                out = out.replace(entity, value)
+            }
+        }
+        return out
+    }
+
     fun decodeEntities(input: String): String {
         var out = input
-            .replace("&amp;", "&")
-            .replace("&lt;", "<")
-            .replace("&gt;", ">")
-            .replace("&quot;", "\"")
-            .replace("&apos;", "'")
-            .replace("&#39;", "'")
-            .replace("&nbsp;", " ")
-            .replace("&ndash;", "–")
-            .replace("&mdash;", "—")
-            .replace("&hellip;", "…")
-        out = Regex("&#(\\d+);").replace(out) { m -> m.groupValues[1].toIntOrNull()?.toChar()?.toString() ?: m.value }
-        out = Regex("&#x([0-9a-fA-F]+);").replace(out) { m -> m.groupValues[1].toIntOrNull(16)?.toChar()?.toString() ?: m.value }
+        NAMED_ENTITIES.forEach { (entity, value) ->
+            if (entity in out) out = out.replace(entity, value)
+        }
+        out = Regex("&#(\\d+);").replace(out) { m ->
+            val cp = m.groupValues[1].toIntOrNull()
+            if (cp != null && Character.isValidCodePoint(cp)) String(Character.toChars(cp)) else m.value
+        }
+        out = Regex("&#x([0-9a-fA-F]+);").replace(out) { m ->
+            val cp = m.groupValues[1].toIntOrNull(16)
+            if (cp != null && Character.isValidCodePoint(cp)) String(Character.toChars(cp)) else m.value
+        }
         return out
     }
 

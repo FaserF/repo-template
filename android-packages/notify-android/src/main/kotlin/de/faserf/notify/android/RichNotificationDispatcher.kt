@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.core.app.NotificationCompat
@@ -284,22 +285,23 @@ object RichNotificationDispatcher {
         Android18StyleBuilder.applyBubble(builder, context, req, req.contentIntent)
         Android18StyleBuilder.applyTvExtender(builder, Android18StyleBuilder.isTelevision(context), req.suppressStockTv)
         req.actions.take(3).forEachIndexed { idx, act ->
-            val intent = Intent(req.actionBroadcastAction).apply {
-                val pkg = req.actionReceiverPackage?.takeIf(String::isNotBlank) ?: context.packageName
-                setPackage(pkg)
-                putExtra(RichNotificationRequest.EXTRA_ACTION_ID, act.id)
-                putExtra(RichNotificationRequest.EXTRA_ACTION_PAYLOAD, act.payload)
-                putExtra(RichNotificationRequest.EXTRA_NOTIFICATION_ID, req.notificationId)
-                req.tag?.let { putExtra(RichNotificationRequest.EXTRA_NOTIFICATION_TAG, it) }
-            }
+            val requestCode = safeActionRequestCode(req.notificationId, req.tag, act.id, idx)
+            val directActivityIntent = resolveDirectActivityIntent(context, act, req)
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                 if (act.isInlineReply && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE
-            val pi = PendingIntent.getBroadcast(
-                context,
-                safeActionRequestCode(req.notificationId, req.tag, act.id, idx),
-                intent,
-                flags,
-            )
+            val pi = if (directActivityIntent != null) {
+                PendingIntent.getActivity(context, requestCode, directActivityIntent, flags)
+            } else {
+                val intent = Intent(req.actionBroadcastAction).apply {
+                    val pkg = req.actionReceiverPackage?.takeIf(String::isNotBlank) ?: context.packageName
+                    setPackage(pkg)
+                    putExtra(RichNotificationRequest.EXTRA_ACTION_ID, act.id)
+                    putExtra(RichNotificationRequest.EXTRA_ACTION_PAYLOAD, act.payload)
+                    putExtra(RichNotificationRequest.EXTRA_NOTIFICATION_ID, req.notificationId)
+                    req.tag?.let { putExtra(RichNotificationRequest.EXTRA_NOTIFICATION_TAG, it) }
+                }
+                PendingIntent.getBroadcast(context, requestCode, intent, flags)
+            }
             val ab = NotificationCompat.Action.Builder(0, act.label, pi)
                 .setSemanticAction(Android18StyleBuilder.resolveSemanticAction(act.semanticAction))
             if (act.isInlineReply) {
@@ -310,6 +312,40 @@ object RichNotificationDispatcher {
         if (!req.tag.isNullOrBlank()) nm.notify(req.tag, req.notificationId, builder.build()) else nm.notify(req.notificationId, builder.build())
         if (!req.groupKey.isNullOrBlank()) {
             Android18StyleBuilder.postGroupSummary(context, channelId, req.groupKey, summaryTitle, req.title, req.timeoutMs)
+        }
+    }
+
+    /**
+     * Resolves navigable notification action buttons straight to Activity intents so
+     * Android 12+ notification trampoline restrictions never silently block taps.
+     */
+    internal fun resolveDirectActivityIntent(
+        context: Context,
+        act: RichNotificationAction,
+        req: RichNotificationRequest,
+    ): Intent? {
+        if (act.isInlineReply) return null
+        val uriString = when {
+            act.id == "auto:open_routines" -> "faserf-app://routines"
+            act.payload.startsWith("faserf://", true) ||
+                act.payload.startsWith("faserf-app://", true) ||
+                act.payload.startsWith("cevlon://", true) ||
+                act.payload.startsWith("smarthome-launcher://", true) ||
+                act.payload.startsWith("homeassistant://", true) ||
+                act.payload.startsWith("http://", true) ||
+                act.payload.startsWith("https://", true) -> act.payload.trim()
+            else -> return null
+        }
+        val uri = runCatching { Uri.parse(uriString) }.getOrNull() ?: return null
+        val isHttp = uriString.startsWith("http://", true) || uriString.startsWith("https://", true)
+        return Intent(Intent.ACTION_VIEW, uri).apply {
+            if (!isHttp) {
+                setPackage(req.actionReceiverPackage?.takeIf(String::isNotBlank) ?: context.packageName)
+            }
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            putExtra(RichNotificationRequest.EXTRA_ACTION_ID, act.id)
+            putExtra(RichNotificationRequest.EXTRA_NOTIFICATION_ID, req.notificationId)
+            req.tag?.let { putExtra(RichNotificationRequest.EXTRA_NOTIFICATION_TAG, it) }
         }
     }
 

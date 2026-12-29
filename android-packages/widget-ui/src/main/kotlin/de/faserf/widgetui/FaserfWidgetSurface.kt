@@ -100,6 +100,7 @@ fun FaserfWidgetSurface(
     isTvFocusable: Boolean = false,
     ambientTint: Color? = null,
     contentPadding: PaddingValues? = null,
+    verticalArrangement: Arrangement.Vertical? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.(ResolvedWidgetVisualConfig, Color) -> Unit,
 ) {
@@ -170,9 +171,9 @@ fun FaserfWidgetSurface(
     val specularRim = if (visual.surfaceStyle == WidgetSurfaceStyle.LIQUID_GLASS && borderWidth > 0.dp) {
         Brush.verticalGradient(
             listOf(
-                Color.White.copy(alpha = if (isDark) 0.30f else 0.65f),
-                borderColor,
-                borderColor.copy(alpha = 0.5f),
+                Color.White.copy(alpha = if (isDark) 0.24f else 0.65f),
+                if (isDark) Color.White.copy(alpha = 0.10f) else borderColor,
+                if (isDark) Color.White.copy(alpha = 0.06f) else borderColor.copy(alpha = 0.50f),
             ),
         )
     } else null
@@ -196,12 +197,21 @@ fun FaserfWidgetSurface(
         else -> Modifier
     }
 
-    val glowAlpha = when (visual.surfaceStyle) {
-        WidgetSurfaceStyle.CLEAR -> if (ambientTint != null) 0.16f else 0f
-        WidgetSurfaceStyle.LIQUID_GLASS -> if (isDark) 0.14f else 0.08f
-        WidgetSurfaceStyle.TONAL -> 0.11f
-        else -> if (ambientTint != null) 0.10f else 0.05f
+    val topSheenBrush = if (visual.surfaceStyle == WidgetSurfaceStyle.LIQUID_GLASS && isDark) {
+        Brush.verticalGradient(
+            0f to Color.White.copy(alpha = 0.07f),
+            0.28f to Color.Transparent,
+        )
+    } else if (visual.surfaceStyle == WidgetSurfaceStyle.CLEAR && ambientTint != null) {
+        Brush.verticalGradient(
+            0f to washTint.copy(alpha = 0.10f),
+            0.40f to Color.Transparent,
+        )
+    } else {
+        null
     }
+    val resolvedArrangement = verticalArrangement
+        ?: Arrangement.spacedBy(if (visual.density == WidgetDensity.COMPACT) 4.dp else 6.dp)
 
     Surface(
         modifier = modifier
@@ -220,16 +230,10 @@ fun FaserfWidgetSurface(
             modifier = Modifier
                 .background(bgBrush)
                 .let { mod ->
-                    if (glowAlpha > 0f) {
-                        mod.background(
-                            Brush.radialGradient(
-                                listOf(washTint.copy(alpha = glowAlpha), Color.Transparent),
-                            ),
-                        )
-                    } else mod
+                    if (topSheenBrush != null) mod.background(topSheenBrush) else mod
                 }
                 .padding(padding),
-            verticalArrangement = Arrangement.spacedBy(if (visual.density == WidgetDensity.COMPACT) 4.dp else 6.dp),
+            verticalArrangement = resolvedArrangement,
         ) {
             content(visual, resolvedAccent)
         }

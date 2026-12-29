@@ -4,10 +4,13 @@ package de.faserf.settingsui
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -46,6 +49,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -171,8 +177,20 @@ private fun Pixel11ProSettingsContent(
         mutableStateOf(initial)
     }
     var searchQuery by remember { mutableStateOf("") }
+    var searchBarVisible by remember { mutableStateOf(true) }
     var activeChoice by remember { mutableStateOf<SettingsEntry.SingleChoice?>(null) }
     var poppedByGesture by remember { mutableStateOf(false) }
+    val searchScrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (searchQuery.isEmpty()) {
+                    if (available.y < -10f && searchBarVisible) searchBarVisible = false
+                    else if (available.y > 6f && !searchBarVisible) searchBarVisible = true
+                } else if (!searchBarVisible) searchBarVisible = true
+                return Offset.Zero
+            }
+        }
+    }
 
     val orderedSections = remember(schema) { schema.orderedForPhone() }
     val resolvedFrame = remember(schema, navStack) { navStack.resolveCurrent(schema) }
@@ -272,74 +290,53 @@ private fun Pixel11ProSettingsContent(
     Scaffold(
         modifier = modifier
             .fillMaxSize()
+            .nestedScroll(searchScrollConnection)
             .then(if (!navStack.isAtRoot) Modifier.nestedScroll(subBarBehavior.nestedScrollConnection) else Modifier),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         topBar = {
-            if (navStack.isAtRoot) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
-                ) {
-                    if (searchQuery.isEmpty()) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                        ) {
-                            if (onExitRoot != null) {
-                                IconButton(onClick = onExitRoot, modifier = Modifier.size(36.dp)) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                        contentDescription = "Back",
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                    )
+            Column(modifier = Modifier.fillMaxWidth()) {
+                if (navStack.isAtRoot) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+                    ) {
+                        if (searchQuery.isEmpty()) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                                if (onExitRoot != null) {
+                                    IconButton(onClick = onExitRoot, modifier = Modifier.size(36.dp)) {
+                                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = MaterialTheme.colorScheme.onSurface)
+                                    }
+                                    Spacer(Modifier.width(4.dp))
                                 }
-                                Spacer(Modifier.width(4.dp))
+                                Text(rootTitle, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            Text(
-                                text = rootTitle,
-                                fontSize = 32.sp,
-                                lineHeight = 38.sp,
-                                fontWeight = FontWeight.Normal,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
                         }
                     }
-                    PixelSearchPill(
-                        query = searchQuery,
-                        onQueryChange = { searchQuery = it },
-                        accountHeader = schema.accountHeader,
-                        isDark = isDark,
-                        modifier = Modifier.fillMaxWidth(),
+                } else {
+                    LargeTopAppBar(
+                        title = { Text(resolvedFrame?.title ?: rootTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Normal) },
+                        navigationIcon = {
+                            IconButton(onClick = { poppedByGesture = false; navStack = navStack.pop().first }) {
+                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                            }
+                        },
+                        scrollBehavior = subBarBehavior,
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ),
                     )
                 }
-            } else {
-                LargeTopAppBar(
-                    title = {
-                        Text(
-                            text = resolvedFrame?.title ?: rootTitle,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            fontWeight = FontWeight.Normal,
-                        )
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = {
-                            poppedByGesture = false
-                            navStack = navStack.pop().first
-                        }) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                        }
-                    },
-                    scrollBehavior = subBarBehavior,
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ),
-                )
+                AnimatedVisibility(
+                    visible = searchQuery.isNotEmpty() || searchBarVisible,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut(),
+                ) {
+                    PixelSearchPill(
+                        query = searchQuery, onQueryChange = { searchQuery = it },
+                        accountHeader = schema.accountHeader, isDark = isDark,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                    )
+                }
             }
         },
     ) { innerPadding ->

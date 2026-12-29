@@ -10,6 +10,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
+import de.faserf.common.text.SmartCharsetDecoder
 import java.nio.charset.StandardCharsets
 
 /**
@@ -90,7 +91,7 @@ object ArticleReaderExtractor {
             val finalUrl = resp.request.url.toString()
             if (!resp.isSuccessful) return Triple(finalUrl, "", resp.code)
             val bytes = resp.body?.bytes() ?: return Triple(finalUrl, "", resp.code)
-            val html = String(bytes.copyOf(minOf(bytes.size, MAX_HTML_BYTES)), StandardCharsets.UTF_8)
+            val html = SmartCharsetDecoder.decodeBytes(bytes.copyOf(minOf(bytes.size, MAX_HTML_BYTES)), resp.header("Content-Type"))
             if (hopsLeft > 0) {
                 val metaRefresh = Regex(
                     """(?is)<meta[^>]+http-equiv=["']refresh["'][^>]+content=["'][^"']*url=([^"'>\s]+)""",

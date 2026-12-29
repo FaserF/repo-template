@@ -16,6 +16,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.w3c.dom.Element
 import java.io.ByteArrayInputStream
+import de.faserf.common.text.SmartCharsetDecoder
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
@@ -167,7 +168,9 @@ object GoogleNewsRssEngine {
         maxItems: Int = 15,
         nowMs: Long = System.currentTimeMillis(),
     ): List<NewsArticle> {
-        val trimmed = xml.trim()
+        val trimmed = NewsXmlUtils.replaceHtmlOnlyNamedEntitiesForXml(
+            SmartCharsetDecoder.normalizeXmlEncodingProlog(xml.trim()),
+        )
         if (trimmed.isEmpty()) return emptyList()
         return runCatching {
             val factory = DocumentBuilderFactory.newInstance().apply {
@@ -262,7 +265,7 @@ object GoogleNewsRssEngine {
             if (!resp.isSuccessful) return emptyList()
             val bytes = resp.body?.bytes() ?: return emptyList()
             if (bytes.size > MAX_XML_BYTES) return emptyList()
-            parseXml(String(bytes, StandardCharsets.UTF_8), topicId, fallbackSource, maxItems, nowMs)
+            parseXml(SmartCharsetDecoder.decodeBytes(bytes, resp.header("Content-Type")), topicId, fallbackSource, maxItems, nowMs)
         }
     } catch (e: CancellationException) {
         throw e

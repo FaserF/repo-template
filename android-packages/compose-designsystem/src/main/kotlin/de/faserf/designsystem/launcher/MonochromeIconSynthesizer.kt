@@ -55,15 +55,29 @@ object MonochromeIconSynthesizer {
         val isTransparentForeground = borderColors.size < (perimeterSampleCount(w, h) * 0.45f)
         if (isTransparentForeground) {
             var opaqueCount = 0
+            var lumMin = 1f
+            var lumMax = 0f
+            val opaqueColors = ArrayList<Int>(128)
+            val sampleStep = (total / 256).coerceAtLeast(1)
             for (i in pixels.indices) {
-                val a = chAlpha(pixels[i]) / 255f
+                val px = pixels[i]
+                val a = chAlpha(px) / 255f
                 mask[i] = a
-                if (a > 0.2f) opaqueCount++
+                if (a > 0.2f) {
+                    opaqueCount++
+                    if (i % sampleStep == 0) {
+                        opaqueColors.add(px)
+                        val l = luminance(px)
+                        if (l < lumMin) lumMin = l
+                        if (l > lumMax) lumMax = l
+                    }
+                }
             }
             val coverage = opaqueCount.toFloat() / total
-            // If transparent foreground still fills >75% of the canvas (e.g. padded full-plate logo),
-            // switch to luminance/chroma separation inside opaque pixels.
-            if (coverage <= 0.75f && coverage >= 0.03f) {
+            val hasInternalContrast = (lumMax - lumMin) >= 0.35f && opaqueColors.size >= 8
+            // Only use raw alpha silhouette when the opaque region is a genuine flat glyph
+            // (not a full colored badge/circle containing a contrasting inner symbol like WhatsApp).
+            if (coverage <= 0.72f && coverage >= 0.03f && !hasInternalContrast) {
                 return mask
             }
         }

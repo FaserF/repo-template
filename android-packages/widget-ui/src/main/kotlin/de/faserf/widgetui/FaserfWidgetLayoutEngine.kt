@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -100,35 +102,38 @@ fun FaserfUnifiedWidgetHeader(
         !compact && ageLabel.isNotBlank() -> ageLabel
         else -> ""
     }
+    val hasSemanticDot = showFreshness && (freshness == WidgetFreshnessState.CACHED_STALE || freshness == WidgetFreshnessState.CACHED_FRESH)
     val dotColor = when (freshness) {
         WidgetFreshnessState.CACHED_STALE -> Color(0xFFF59E0B)
         WidgetFreshnessState.CACHED_FRESH -> Color(0xFF38BDF8)
         else -> badgeColor
     }
+    val iconContainerBg = cs.primaryContainer.copy(alpha = 0.72f)
+    val iconTint = cs.onPrimaryContainer
 
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(if (compact) 22.dp else 26.dp)
+                .size(if (compact) 20.dp else 26.dp)
                 .clip(CircleShape)
-                .background(accent.copy(alpha = 0.20f)),
+                .background(iconContainerBg),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(if (compact) 13.dp else 15.dp),
+                tint = iconTint,
+                modifier = Modifier.size(if (compact) 12.dp else 15.dp),
             )
         }
         Text(
             text = cleanTitle,
             style = MaterialTheme.typography.titleSmall.copy(
-                fontSize = if (compact) 12.5.sp else 13.5.sp,
+                fontSize = if (compact) 12.sp else 13.5.sp,
                 fontWeight = FontWeight.SemiBold,
             ),
             color = cs.onSurface,
@@ -138,10 +143,12 @@ fun FaserfUnifiedWidgetHeader(
             modifier = Modifier.weight(1f),
         )
         if (effectiveBadge.isNotBlank()) {
-            val pillColor = if (freshness == WidgetFreshnessState.CACHED_STALE && badge.isNullOrBlank()) Color(0xFFF59E0B) else badgeColor
+            val isStaleBadge = freshness == WidgetFreshnessState.CACHED_STALE && badge.isNullOrBlank()
+            val pillBg = if (isStaleBadge) Color(0xFFF59E0B).copy(alpha = 0.18f) else cs.secondaryContainer.copy(alpha = 0.78f)
+            val pillFg = if (isStaleBadge) Color(0xFFF59E0B) else cs.onSecondaryContainer
             Text(
                 text = effectiveBadge,
-                color = pillColor,
+                color = pillFg,
                 fontSize = 9.5.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.3.sp,
@@ -149,32 +156,32 @@ fun FaserfUnifiedWidgetHeader(
                 softWrap = false,
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .background(pillColor.copy(alpha = 0.16f))
+                    .background(pillBg)
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             )
-        } else if (showFreshness && (freshness == WidgetFreshnessState.CACHED_STALE || freshness == WidgetFreshnessState.CACHED_FRESH || !badge.isNullOrBlank())) {
+        } else if (hasSemanticDot) {
             Box(
                 modifier = Modifier
-                    .size(7.dp)
+                    .size(6.dp)
                     .clip(CircleShape)
                     .background(dotColor),
             )
         }
         when {
             isRefreshing -> CircularProgressIndicator(
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(14.dp),
                 strokeWidth = 2.dp,
-                color = accent,
+                color = cs.primary,
             )
             onRefresh != null -> IconButton(
                 onClick = onRefresh,
-                modifier = Modifier.size(if (compact) 24.dp else 28.dp),
+                modifier = Modifier.size(if (compact) 22.dp else 28.dp),
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Refresh,
                     contentDescription = "Refresh",
                     tint = cs.onSurfaceVariant,
-                    modifier = Modifier.size(15.dp),
+                    modifier = Modifier.size(if (compact) 13.dp else 15.dp),
                 )
             }
             showChevron -> Icon(
@@ -218,13 +225,13 @@ fun FaserfWidgetStatusBody(
         if (!actionLabel.isNullOrBlank() && onAction != null) {
             Text(
                 text = actionLabel,
-                color = accent,
+                color = cs.onSecondaryContainer,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .background(accent.copy(alpha = 0.16f))
+                    .background(cs.secondaryContainer.copy(alpha = 0.85f))
                     .clickable(onClick = onAction)
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             )
@@ -249,10 +256,10 @@ fun FaserfQuietAmbientStrip(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(
-            modifier = Modifier.size(26.dp).clip(CircleShape).background(accent.copy(alpha = 0.18f)),
+            modifier = Modifier.size(26.dp).clip(CircleShape).background(cs.primaryContainer.copy(alpha = 0.72f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, null, tint = accent, modifier = Modifier.size(14.dp))
+            Icon(icon, null, tint = cs.onPrimaryContainer, modifier = Modifier.size(14.dp))
         }
         Row(
             modifier = Modifier.weight(1f),
@@ -309,23 +316,29 @@ fun FaserfWidgetMetricRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FaserfWidgetActionBar(
     actions: List<WidgetActionSpec>,
     accent: Color,
     onAction: (WidgetActionSpec) -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val cs = MaterialTheme.colorScheme
     if (actions.isEmpty()) return
-    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        actions.take(3).forEach { act ->
-            val bg = if (act.isPrimary) accent.copy(alpha = 0.22f) else cs.surfaceContainerHighest.copy(alpha = 0.6f)
-            val fg = if (act.isPrimary) accent else cs.onSurface
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        actions.take(if (compact) 2 else 3).forEach { act ->
+            val bg = if (act.isPrimary) cs.primaryContainer.copy(alpha = 0.88f) else cs.surfaceContainerHighest.copy(alpha = 0.68f)
+            val fg = if (act.isPrimary) cs.onPrimaryContainer else cs.onSurface
             Text(
                 text = act.label,
                 color = fg,
-                fontSize = 10.5.sp,
+                fontSize = if (compact) 10.sp else 10.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -333,7 +346,7 @@ fun FaserfWidgetActionBar(
                     .clip(RoundedCornerShape(999.dp))
                     .background(bg)
                     .clickable { onAction(act) }
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                    .padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 4.dp else 5.dp),
             )
         }
     }
