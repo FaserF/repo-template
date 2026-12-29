@@ -22,13 +22,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import de.faserf.designsystem.audio.WaveformSkipSegment
 import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.designsystem.tv.LocalFaserfTvGraphicsTier
 import kotlin.math.PI
@@ -59,10 +67,22 @@ fun resolveMiniPlayerSwipe(
     }
 }
 
+/** Pure bounded seek helper for TV D-Pad left/right scrubbing. */
+fun computeDpadSeekTarget(positionMs: Long, durationMs: Long, deltaMs: Long): Long =
+    (positionMs + deltaMs).coerceIn(0L, durationMs.coerceAtLeast(0L))
+
+private fun sponsorSegmentColor(segment: WaveformSkipSegment): Color = when (segment.label.lowercase()) {
+    "sponsor", "music_offtopic" -> Color(0xFFF59E0B)
+    "intro", "outro" -> Color(0xFF38BDF8)
+    "selfpromo", "interaction" -> Color(0xFFA855F7)
+    else -> segment.color.takeIf { it != Color.Unspecified } ?: Color(0xFF22C55E)
+}
+
 /**
  * M3 Expressive wavy progress scrubber inspired by PixelMusic / Android 16 Media controls.
- * Animates a smooth sine wave along the played track while playing, and flattens gracefully
- * when paused (or on low-power TV hardware without blur support).
+ * Animates a smooth sine wave along the played track while playing, flattens gracefully
+ * when paused (or on low-power TV hardware without blur support), renders color-coded
+ * SponsorBlock skip overlays + chapter ticks, and supports TV D-Pad Left/Right seeking.
  */
 @Composable
 fun ExpressiveWavyScrubber(
@@ -74,6 +94,9 @@ fun ExpressiveWavyScrubber(
     accentColor: Color = MaterialTheme.colorScheme.primary,
     trackColor: Color = Color.White.copy(alpha = 0.24f),
     isTv: Boolean = false,
+    skipSegments: List<WaveformSkipSegment> = emptyList(),
+    chaptersMs: List<Long> = emptyList(),
+    dpadSeekStepMs: Long = 10_000L,
 ) {
     val tier = LocalFaserfTvGraphicsTier.current
     val safeDur = durationMs.coerceAtLeast(1L)
@@ -100,7 +123,27 @@ fun ExpressiveWavyScrubber(
         modifier = modifier
             .fillMaxWidth()
             .height(28.dp)
-            .let { if (isTv) it.faserfFocus(RoundedCornerShape(8.dp), accent = Color.White) else it }
+            .let {
+                if (isTv) {
+                    it
+                        .faserfFocus(RoundedCornerShape(8.dp), accent = Color.White)
+                        .onPreviewKeyEvent { ev ->
+                            if (ev.type != KeyEventType.KeyDown || durationMs <= 0L) return@onPreviewKeyEvent false
+                            val mult = if (ev.nativeKeyEvent.repeatCount >= 4) 3L else 1L
+                            when (ev.key) {
+                                Key.DirectionLeft -> {
+                                    onSeekMs(computeDpadSeekTarget(positionMs, durationMs, -dpadSeekStepMs * mult))
+                                    true
+                                }
+                                Key.DirectionRight -> {
+                                    onSeekMs(computeDpadSeekTarget(positionMs, durationMs, dpadSeekStepMs * mult))
+                                    true
+                                }
+                                else -> false
+                            }
+                        }
+                } else it
+            }
             .pointerInput(safeDur) {
                 detectTapGestures { offset ->
                     val frac = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
@@ -137,6 +180,41 @@ fun ExpressiveWavyScrubber(
                 strokeWidth = strokePx * 0.78f,
                 cap = StrokeCap.Round,
             )
+        }
+
+        // Color-coded SponsorBlock skip segment overlays
+        if (durationMs > 0L && skipSegments.isNotEmpty()) {
+            val segHeight = strokePx * 1.65f
+            val corner = CornerRadius(segHeight / 2f, segHeight / 2f)
+            skipSegments.forEach { seg ->
+                val startFrac = (seg.startMs.toFloat() / safeDur.toFloat()).coerceIn(0f, 1f)
+                val endFrac = (seg.endMs.toFloat() / safeDur.toFloat()).coerceIn(startFrac, 1f)
+                val x0 = size.width * startFrac
+                val w = (size.width * (endFrac - startFrac)).coerceAtLeast(3.dp.toPx())
+                drawRoundRect(
+                    color = sponsorSegmentColor(seg).copy(alpha = 0.85f),
+                    topLeft = Offset(x0, midY - segHeight / 2f),
+                    size = Size(w.coerceAtMost(size.width - x0), segHeight),
+                    cornerRadius = corner,
+                )
+            }
+        }
+
+        // Chapter tick markers
+        if (durationMs > 0L && chaptersMs.isNotEmpty()) {
+            val tickW = 2.dp.toPx()
+            val tickH = 8.dp.toPx()
+            chaptersMs.forEach { chapterMs ->
+                val frac = (chapterMs.toFloat() / safeDur.toFloat()).coerceIn(0f, 1f)
+                val x = (size.width * frac).coerceIn(0f, size.width - tickW)
+                drawLine(
+                    color = Color.White.copy(alpha = 0.72f),
+                    start = Offset(x, midY - tickH / 2f),
+                    end = Offset(x, midY + tickH / 2f),
+                    strokeWidth = tickW,
+                    cap = StrokeCap.Round,
+                )
+            }
         }
 
         // Played wavy segment
