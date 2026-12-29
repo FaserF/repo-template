@@ -12,31 +12,31 @@ object EveningPresetSelector {
     )
     val CATCH_UP_NEW = EveningPreset(
         id = "catch_up_new",
-        label = "New Episodes (30d)",
+        label = "New Episodes",
         mediaTypes = setOf("series"),
     )
     val QUICK_ANIME = EveningPreset(
         id = "quick_anime",
-        label = "20m Anime",
+        label = "Anime",
         mediaTypes = setOf("series"),
         animeOnly = true,
         maxEpisodeRuntimeMin = 30,
     )
     val BINGE_SERIES = EveningPreset(
         id = "binge_series",
-        label = "Binge Series",
+        label = "Series",
         mediaTypes = setOf("series"),
         minEpisodeCount = 8,
     )
     val MOVIE_NIGHT = EveningPreset(
         id = "movie_night",
-        label = "Movie Night",
+        label = "Movies",
         mediaTypes = setOf("movie"),
         minBayesianRating = 7.0,
     )
     val HIDDEN_GEMS = EveningPreset(
         id = "hidden_gems",
-        label = "Hidden Gems",
+        label = "Top Rated",
         mediaTypes = setOf("movie", "series"),
         minBayesianRating = 7.2,
     )
@@ -52,8 +52,11 @@ object EveningPresetSelector {
 
     private val PRESETS_BY_ID: Map<String, EveningPreset> = PRESETS.associateBy { it.id }
 
-    fun findPreset(presetId: String?): EveningPreset =
-        PRESETS_BY_ID[presetId?.trim()?.lowercase()] ?: ALL
+    fun findPreset(presetId: String?): EveningPreset {
+        val key = presetId?.trim()?.lowercase()
+        if (key == "anime") return QUICK_ANIME
+        return PRESETS_BY_ID[key] ?: ALL
+    }
 
     fun matches(candidate: RecommendationCandidate, preset: EveningPreset): Boolean {
         val isSeries = RecommendationGenreHelpers.isSeriesMediaType(candidate.mediaType)
