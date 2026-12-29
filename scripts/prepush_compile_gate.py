@@ -37,8 +37,21 @@ _SYSTEM_DIST_PACKAGES = frozenset(
 )
 
 
+_GIT_HOOK_ENV_VARS = (
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_PREFIX",
+)
+
+
 def _clean_subprocess_env() -> dict[str, str]:
     env = dict(os.environ)
+    for key in _GIT_HOOK_ENV_VARS:
+        env.pop(key, None)
     if sys.prefix != sys.base_prefix and "PYTHONPATH" in env:
         kept = [
             p
