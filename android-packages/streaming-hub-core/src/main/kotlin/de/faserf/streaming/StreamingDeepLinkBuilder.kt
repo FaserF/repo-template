@@ -14,6 +14,7 @@ data class StreamingLaunchTarget(
     val fallbackUri: String,
     val preferredPackages: List<String>,
     val storeUri: String? = null,
+    val searchQuery: String = "",
 )
 
 /**
@@ -21,6 +22,23 @@ data class StreamingLaunchTarget(
  * across Android TV, Android Phone, and Windows Desktop.
  */
 object StreamingDeepLinkBuilder {
+
+    fun isDirectServiceDeepLink(uri: String?, service: StreamingService): Boolean {
+        val lower = uri?.trim()?.lowercase().orEmpty()
+        if (lower.isEmpty() || "themoviedb.org" in lower || "/search" in lower) return false
+        return when (service) {
+            StreamingService.NETFLIX ->
+                lower.startsWith("nflx://") || "netflix.com/watch/" in lower || "netflix.com/title/" in lower
+            StreamingService.DISNEY_PLUS ->
+                lower.startsWith("disneyplus://") || "disneyplus.com/video/" in lower ||
+                    "disneyplus.com/movies/" in lower || "disneyplus.com/series/" in lower ||
+                    "disneyplus.com/browse/entity-" in lower
+            StreamingService.PRIME_VIDEO ->
+                lower.startsWith("aiv://") || "primevideo.com/detail/" in lower ||
+                    "app.primevideo.com/detail" in lower || "amazon.com/gp/video/detail/" in lower ||
+                    "amazon.de/gp/video/detail/" in lower
+        }
+    }
 
     fun buildForTitle(
         title: StreamingTitle,
@@ -35,7 +53,11 @@ object StreamingDeepLinkBuilder {
             StreamingPlatform.WINDOWS_DESKTOP -> explicitWeb ?: normalizeHttpsOrFallback(explicitDeepLink, defaultSearch)
             StreamingPlatform.ANDROID_TV,
             StreamingPlatform.ANDROID_PHONE,
-            -> explicitDeepLink ?: fallbackUri
+            -> when {
+                isDirectServiceDeepLink(explicitDeepLink, service) -> explicitDeepLink!!
+                isDirectServiceDeepLink(explicitWeb, service) -> explicitWeb!!
+                else -> fallbackUri
+            }
         }
         val pkgs = service.packagesFor(platform)
         return StreamingLaunchTarget(
@@ -45,6 +67,7 @@ object StreamingDeepLinkBuilder {
             fallbackUri = fallbackUri,
             preferredPackages = pkgs,
             storeUri = pkgs.firstOrNull()?.let { "market://details?id=$it" },
+            searchQuery = title.title.trim(),
         )
     }
 
@@ -86,7 +109,8 @@ object StreamingDeepLinkBuilder {
         val encoded = URLEncoder.encode(clean, StandardCharsets.UTF_8.name())
         return when (service) {
             StreamingService.NETFLIX -> "https://www.netflix.com/search?q=$encoded"
-            StreamingService.DISNEY_PLUS -> "https://www.disneyplus.com/search?q=$encoded"
+            // Disney+ web /search?q= returns HTTP 404; route to home instead.
+            StreamingService.DISNEY_PLUS -> service.webHomeUrl
             StreamingService.PRIME_VIDEO -> "https://www.primevideo.com/search/ref=atv_nb_sr?phrase=$encoded"
         }
     }

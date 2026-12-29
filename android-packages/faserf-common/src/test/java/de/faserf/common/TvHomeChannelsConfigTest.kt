@@ -124,4 +124,59 @@ class TvHomeChannelsConfigTest {
         val defaults = TvHomeChannelsCodec.resetDefaults(emptyList())
         assertEquals(4, defaults.count { it.visible })
     }
+
+    @Test
+    fun thirdPartyPreviewChannelsDefaultHiddenWhileOwnStayVisible() {
+        val previews = listOf(
+            Triple(1L, "YouTube", "com.google.android.youtube.tv"),
+            Triple(2L, "Own Channel", "app.flick.tv"),
+            Triple(3L, "Own By Provider", "com.other.pkg"),
+        )
+        val resolved = TvHomeChannelsCodec.resolveEffectiveChannels(
+            savedJson = "",
+            legacyRowOrder = TvHomeChannelsCodec.DEFAULT_LEGACY_ROW_ORDER.split(','),
+            legacyHiddenRows = emptySet(),
+            previewChannels = previews,
+            internalProviderIdsByChannelId = mapOf(3L to "faserf_music"),
+            ownPackageName = "app.flick.tv",
+        )
+        assertFalse(resolved.first { it.id == "preview:1" }.visible)
+        assertTrue(resolved.first { it.id == "preview:2" }.visible)
+        assertTrue(resolved.first { it.id == "preview:3" }.visible)
+    }
+
+    @Test
+    fun disableThirdPartyPreviewChannelsPreservesBuiltinsOwnAndPluginShelves() {
+        val input = listOf(
+            TvHomeChannelConfig("your_apps", TvChannelKind.BUILTIN, visible = true),
+            TvHomeChannelConfig("preview:1", TvChannelKind.PREVIEW_CHANNEL, visible = true, previewPackageName = "com.netflix.ninja"),
+            TvHomeChannelConfig("preview:2", TvChannelKind.PREVIEW_CHANNEL, visible = true, previewPackageName = "app.flick.tv"),
+            TvHomeChannelConfig("custom:c1", TvChannelKind.CUSTOM_APPS, visible = true),
+            TvHomeChannelConfig("plugin:streaming-hub:trending_all", TvChannelKind.PLUGIN_SHELF, visible = true, pluginShelfId = "streaming-hub:trending_all"),
+        )
+        val cleaned = TvHomeChannelsCodec.disableThirdPartyPreviewChannels(input, "app.flick.tv")
+        assertTrue(cleaned.first { it.id == "your_apps" }.visible)
+        assertFalse(cleaned.first { it.id == "preview:1" }.visible)
+        assertTrue(cleaned.first { it.id == "preview:2" }.visible)
+        assertTrue(cleaned.first { it.id == "custom:c1" }.visible)
+        assertTrue(cleaned.first { it.id == "plugin:streaming-hub:trending_all" }.visible)
+    }
+
+    @Test
+    fun pluginShelfChannelsRegisterBeforeTvInputsAndRoundTrip() {
+        val resolved = TvHomeChannelsCodec.resolveEffectiveChannels(
+            savedJson = "",
+            legacyRowOrder = listOf("your_apps", "tv_inputs"),
+            legacyHiddenRows = emptySet(),
+            pluginShelves = listOf("streaming-hub:trending_all" to "Trending Across Services"),
+        )
+        val pluginIdx = resolved.indexOfFirst { it.id == "plugin:streaming-hub:trending_all" }
+        val inputsIdx = resolved.indexOfFirst { it.id == "tv_inputs" }
+        assertTrue(pluginIdx >= 0 && pluginIdx < inputsIdx)
+        val decoded = TvHomeChannelsCodec.decode(TvHomeChannelsCodec.encode(resolved))
+        val shelf = decoded.first { it.id == "plugin:streaming-hub:trending_all" }
+        assertEquals(TvChannelKind.PLUGIN_SHELF, shelf.kind)
+        assertEquals("streaming-hub:trending_all", shelf.pluginShelfId)
+        assertEquals("Trending Across Services", shelf.customTitle)
+    }
 }

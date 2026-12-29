@@ -9,6 +9,7 @@ enum class TvChannelKind(val wire: String) {
     BUILTIN("builtin"),
     PREVIEW_CHANNEL("preview"),
     CUSTOM_APPS("custom_apps"),
+    PLUGIN_SHELF("plugin_shelf"),
     ;
 
     companion object {
@@ -79,6 +80,7 @@ data class TvHomeChannelConfig(
     val previewChannelId: Long? = null,
     val previewPackageName: String = "",
     val previewInternalProviderId: String = "",
+    val pluginShelfId: String = "",
     val aspectRatio: TvChannelAspectRatio = TvChannelAspectRatio.AUTO,
     val showSourceBadge: Boolean = true,
     val showItemTitle: Boolean = true,
@@ -130,6 +132,23 @@ object TvHomeChannelsCodec {
 
     fun previewId(channelId: Long): String = "preview:$channelId"
 
+    fun pluginShelfId(rawShelfId: String): String = "plugin:$rawShelfId"
+
+    fun isOwnPreviewPackage(packageName: String, internalProviderId: String, ownPackageName: String): Boolean =
+        internalProviderId in OWN_PREVIEW_TO_BUILTIN_ROW ||
+            (ownPackageName.isNotBlank() && packageName.equals(ownPackageName, ignoreCase = true))
+
+    fun isOwnPreviewChannel(ch: TvHomeChannelConfig, ownPackageName: String): Boolean =
+        ch.kind == TvChannelKind.PREVIEW_CHANNEL &&
+            isOwnPreviewPackage(ch.previewPackageName, ch.previewInternalProviderId, ownPackageName)
+
+    fun disableThirdPartyPreviewChannels(list: List<TvHomeChannelConfig>, ownPackageName: String): List<TvHomeChannelConfig> =
+        list.map { ch ->
+            if (ch.kind == TvChannelKind.PREVIEW_CHANNEL && ch.visible && !isOwnPreviewChannel(ch, ownPackageName)) {
+                ch.copy(visible = false)
+            } else ch
+        }
+
     fun builtinDefaultTitle(id: String): String = when (id) {
         "hero_carousel" -> "For You · Featured"
         "your_apps" -> "Your Apps"
@@ -177,6 +196,7 @@ object TvHomeChannelsCodec {
                             } else null,
                             previewPackageName = o.optString("previewPackageName").trim(),
                             previewInternalProviderId = o.optString("previewInternalProviderId").trim(),
+                            pluginShelfId = o.optString("pluginShelfId").trim(),
                             aspectRatio = TvChannelAspectRatio.fromWire(o.optString("aspectRatio")),
                             showSourceBadge = o.optBoolean("showSourceBadge", true),
                             showItemTitle = o.optBoolean("showItemTitle", true),
@@ -208,6 +228,7 @@ object TvHomeChannelsCodec {
                     ch.previewChannelId?.let { put("previewChannelId", it) }
                     if (ch.previewPackageName.isNotBlank()) put("previewPackageName", ch.previewPackageName)
                     if (ch.previewInternalProviderId.isNotBlank()) put("previewInternalProviderId", ch.previewInternalProviderId)
+                    if (ch.pluginShelfId.isNotBlank()) put("pluginShelfId", ch.pluginShelfId)
                     if (ch.aspectRatio != TvChannelAspectRatio.AUTO) put("aspectRatio", ch.aspectRatio.wire)
                     if (!ch.showSourceBadge) put("showSourceBadge", false)
                     if (!ch.showItemTitle) put("showItemTitle", false)
@@ -230,24 +251,41 @@ object TvHomeChannelsCodec {
         legacyHiddenRows: Set<String>,
         previewChannels: List<Triple<Long, String, String>> = emptyList(),
         internalProviderIdsByChannelId: Map<Long, String> = emptyMap(),
+        ownPackageName: String = "",
+        pluginShelves: List<Pair<String, String>> = emptyList(),
+        disableThirdPartyPreviewsByDefault: Boolean = true,
     ): List<TvHomeChannelConfig> {
         val saved = decode(savedJson)
         val channelsHiddenLegacy = "channels" in legacyHiddenRows
         val previewById = previewChannels.associateBy { it.first }
+        val pluginTitleById = pluginShelves.toMap()
 
         val base = if (saved.isNotEmpty()) {
             saved.map { ch ->
-                if (ch.kind == TvChannelKind.PREVIEW_CHANNEL && ch.previewChannelId != null) {
-                    val meta = previewById[ch.previewChannelId]
-                    val provId = internalProviderIdsByChannelId[ch.previewChannelId].orEmpty()
-                    ch.copy(
-                        previewPackageName = ch.previewPackageName.ifBlank { meta?.third.orEmpty() },
-                        previewInternalProviderId = ch.previewInternalProviderId.ifBlank { provId },
-                    )
-                } else ch
+                when {
+                    ch.kind == TvChannelKind.PREVIEW_CHANNEL && ch.previewChannelId != null -> {
+                        val meta = previewById[ch.previewChannelId]
+                        val provId = internalProviderIdsByChannelId[ch.previewChannelId].orEmpty()
+                        ch.copy(
+                            previewPackageName = ch.previewPackageName.ifBlank { meta?.third.orEmpty() },
+                            previewInternalProviderId = ch.previewInternalProviderId.ifBlank { provId },
+                        )
+                    }
+                    ch.kind == TvChannelKind.PLUGIN_SHELF -> {
+                        val rawId = ch.pluginShelfId.ifBlank { ch.id.removePrefix("plugin:") }
+                        ch.copy(
+                            pluginShelfId = rawId,
+                            customTitle = ch.customTitle.ifBlank { pluginTitleById[rawId].orEmpty() },
+                        )
+                    }
+                    else -> ch
+                }
             }.toMutableList()
         } else {
-            migrateLegacy(legacyRowOrder, legacyHiddenRows, previewChannels, internalProviderIdsByChannelId).toMutableList()
+            migrateLegacy(
+                legacyRowOrder, legacyHiddenRows, previewChannels, internalProviderIdsByChannelId,
+                ownPackageName, disableThirdPartyPreviewsByDefault,
+            ).toMutableList()
         }
 
         val existingIds = base.mapTo(HashSet()) { it.id }
@@ -283,11 +321,13 @@ object TvHomeChannelsCodec {
             }
         }
 
-        // Append any newly discovered Android TV preview channels.
+        // Append any newly discovered Android TV preview channels (third-party hidden by default).
         for ((chId, name, pkg) in previewChannels) {
             val pid = previewId(chId)
             if (pid !in existingIds) {
                 val provId = internalProviderIdsByChannelId[chId].orEmpty()
+                val defaultVisible = !channelsHiddenLegacy &&
+                    (!disableThirdPartyPreviewsByDefault || ownPackageName.isBlank() || isOwnPreviewPackage(pkg, provId, ownPackageName))
                 val insertAt = base.indexOfFirst { it.id == "tv_inputs" }.takeIf { it >= 0 } ?: base.size
                 base.add(
                     insertAt,
@@ -296,7 +336,7 @@ object TvHomeChannelsCodec {
                         kind = TvChannelKind.PREVIEW_CHANNEL,
                         customTitle = name,
                         showTitle = true,
-                        visible = !channelsHiddenLegacy,
+                        visible = defaultVisible,
                         previewChannelId = chId,
                         previewPackageName = pkg,
                         previewInternalProviderId = provId,
@@ -304,6 +344,26 @@ object TvHomeChannelsCodec {
                     ),
                 )
                 existingIds.add(pid)
+            }
+        }
+
+        // Register first-class plugin shelves before tv_inputs.
+        for ((rawShelfId, title) in pluginShelves) {
+            val id = pluginShelfId(rawShelfId)
+            if (id !in existingIds) {
+                val insertAt = base.indexOfFirst { it.id == "tv_inputs" }.takeIf { it >= 0 } ?: base.size
+                base.add(
+                    insertAt,
+                    TvHomeChannelConfig(
+                        id = id,
+                        kind = TvChannelKind.PLUGIN_SHELF,
+                        customTitle = title,
+                        showTitle = true,
+                        visible = true,
+                        pluginShelfId = rawShelfId,
+                    ),
+                )
+                existingIds.add(id)
             }
         }
 
@@ -315,6 +375,8 @@ object TvHomeChannelsCodec {
         legacyHiddenRows: Set<String>,
         previewChannels: List<Triple<Long, String, String>>,
         internalProviderIdsByChannelId: Map<Long, String> = emptyMap(),
+        ownPackageName: String = "",
+        disableThirdPartyPreviewsByDefault: Boolean = true,
     ): List<TvHomeChannelConfig> {
         val result = mutableListOf<TvHomeChannelConfig>()
         val seen = HashSet<String>()
@@ -326,13 +388,15 @@ object TvHomeChannelsCodec {
                     val pid = previewId(chId)
                     if (seen.add(pid)) {
                         val provId = internalProviderIdsByChannelId[chId].orEmpty()
+                        val defaultVisible = "channels" !in legacyHiddenRows &&
+                            (!disableThirdPartyPreviewsByDefault || ownPackageName.isBlank() || isOwnPreviewPackage(pkg, provId, ownPackageName))
                         result.add(
                             TvHomeChannelConfig(
                                 id = pid,
                                 kind = TvChannelKind.PREVIEW_CHANNEL,
                                 customTitle = name,
                                 showTitle = true,
-                                visible = "channels" !in legacyHiddenRows,
+                                visible = defaultVisible,
                                 previewChannelId = chId,
                                 previewPackageName = pkg,
                                 previewInternalProviderId = provId,
@@ -405,12 +469,18 @@ object TvHomeChannelsCodec {
     fun deleteCustomChannel(list: List<TvHomeChannelConfig>, channelId: String): List<TvHomeChannelConfig> =
         list.filterNot { it.id == channelId && it.kind == TvChannelKind.CUSTOM_APPS }
 
-    fun resetDefaults(previewChannels: List<Triple<Long, String, String>> = emptyList()): List<TvHomeChannelConfig> =
+    fun resetDefaults(
+        previewChannels: List<Triple<Long, String, String>> = emptyList(),
+        ownPackageName: String = "",
+        pluginShelves: List<Pair<String, String>> = emptyList(),
+    ): List<TvHomeChannelConfig> =
         resolveEffectiveChannels(
             savedJson = "",
             legacyRowOrder = DEFAULT_LEGACY_ROW_ORDER.split(','),
             legacyHiddenRows = emptySet(),
             previewChannels = previewChannels,
+            ownPackageName = ownPackageName,
+            pluginShelves = pluginShelves,
         )
 
     /** Syncs legacy `homeRowOrder` / `hiddenHomeRows` strings alongside `tvHomeChannelsJson`. */
