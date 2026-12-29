@@ -1,0 +1,84 @@
+name: Fleet AI Scanner
+
+on:
+  schedule:
+    - cron: "37 */4 * * *"
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: "Optional single repo name or owner/repo filter"
+        type: string
+        default: ""
+      max_dispatch:
+        description: "Maximum ai-solver.yml dispatches per run"
+        type: string
+        default: "5"
+      dry_run:
+        description: "Report candidates without dispatching workflows"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: read
+  actions: write
+
+concurrency:
+  group: fleet-ai-scanner
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: Fleet AI Solver Scanner
+    timeout-minutes: 20
+    runs-on: ${{ ((github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest' }}
+    steps:
+      - name: Check Bot App Credentials
+        env:
+          BOT_APP_ID: ${{ secrets.BOT_APP_ID }}
+          BOT_PRIVATE_KEY: ${{ secrets.BOT_PRIVATE_KEY }}
+        run: |
+          if [ -z "$BOT_APP_ID" ] || [ -z "$BOT_PRIVATE_KEY" ]; then
+            echo "::error::BOT_APP_ID and BOT_PRIVATE_KEY are required for fleet AI scanner."
+            exit 1
+          fi
+
+      - name: Generate Multi-Repo Bot Token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
+        with:
+          client-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python 3.15
+        id: py315
+        continue-on-error: true
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.15"
+      - name: Set up Python 3.14 (fallback)
+        if: steps.py315.outcome != 'success'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.14"
+
+      - name: Install PyYAML
+        run: python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml
+
+      - name: Run Fleet AI Scanner
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          INPUT_REPO: ${{ github.event.inputs.repo }}
+          INPUT_MAX_DISPATCH: ${{ github.event.inputs.max_dispatch }}
+          INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: |
+          ARGS=(--manifest fleet.yml --owner "${{ github.repository_owner }}" --max-dispatch "${INPUT_MAX_DISPATCH:-5}")
+          [ -n "$INPUT_REPO" ] && ARGS+=(--repo "$INPUT_REPO")
+          [ "$INPUT_DRY_RUN" = "true" ] && ARGS+=(--dry-run)
+          python3 scripts/fleet_ai_scanner.py "${ARGS[@]}"
