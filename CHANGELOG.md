@@ -1,5 +1,11 @@
 # Changelog
 
+## 12.6.3 (2026-12-29)
+
+### 🐛 Bug Fixes
+
+- **cast-core,preflight:** Make cast receivers Android-safe and block desktop JDK imports ([f9991582](https://github.com/FaserF/repo-template/commit/f9991582))
+
 ## 12.6.2 (2026-12-29)
 
 ### ✨ New Features

@@ -10,7 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-__version__ = "12.6.2"
+__version__ = "12.6.3"
 
 MAX_AUTO_COMMITS_PER_PR = 2
 AUTO_COMMIT_TAGS = ("[ai-fix]", "[openhands-fix]")

@@ -9,7 +9,7 @@ import subprocess
 import sys
 from collections.abc import Callable
 
-__version__ = "12.6.2"
+__version__ = "12.6.3"
 
 RELEASE_STAMP_PATTERNS: tuple[str, ...] = (
     "custom_components/*/manifest.json",
