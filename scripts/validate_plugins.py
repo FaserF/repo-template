@@ -11,8 +11,12 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
-from plugin_defaults import ISO_DATE_RE, SLUG_RE, apply_manifest_defaults
-from plugin_quality_score import (
+_SELF_DIR = str(Path(__file__).resolve().parent)
+if _SELF_DIR not in sys.path:
+    sys.path.insert(0, _SELF_DIR)
+
+from plugin_defaults import ISO_DATE_RE, SLUG_RE, apply_manifest_defaults  # noqa: E402
+from plugin_quality_score import (  # noqa: E402
     QUALITY_TIER_ORDER,
     compute_plugin_quality,
     detect_dependency_cycles,
@@ -54,7 +58,7 @@ VALID_PLATFORM_CAPABILITIES = frozenset({"native", "remote_relay", "unsupported"
 VALID_FACETS = frozenset({
     "home_shelves", "virtual_app", "audio_provider",
     "media_provider", "connector_interface", "search_provider",
-    "notification_assistant", "notification_source", "update_source",
+    "notification_assistant", "notification_source", "update_source", "inline_preview",
 })
 
 
