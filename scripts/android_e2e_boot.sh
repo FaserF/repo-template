@@ -173,6 +173,12 @@ rm -f /tmp/android_ver.txt
 if [ -n "$TARGET" ] && command -v adb >/dev/null 2>&1 && probe_adb "$TARGET"; then
   BACKEND="external-adb"
   echo "Connected to external Virtual Android target: $TARGET"
+elif [ "$DEVICE_PROFILE" = "tv" ]; then
+  if try_kvm_emulator; then
+    echo "Booted KVM Android TV Emulator backend (${DEVICE_PROFILE}): $TARGET"
+  else
+    echo "::warning::KVM Android TV emulator unavailable for DEVICE_PROFILE=tv; refusing silent fallback to phone Redroid."
+  fi
 elif try_redroid; then
   echo "Booted Redroid container backend: $TARGET"
 elif try_kvm_emulator; then
@@ -184,7 +190,11 @@ if [ -z "$TARGET" ] || [ ! -s /tmp/android_ver.txt ]; then
   emit_output "backend" "none"
   emit_output "started_container" "$STARTED_CONTAINER"
   emit_output "started_emulator" "$STARTED_EMULATOR"
-  MSG="Android E2E backend unavailable (external ADB unreachable, Redroid unavailable, KVM emulator fallback failed or disabled)."
+  if [ "$DEVICE_PROFILE" = "tv" ]; then
+    MSG="Android TV E2E backend unavailable (external ADB unreachable and KVM android-tv emulator failed or disabled; phone Redroid is not substituted for TV)."
+  else
+    MSG="Android E2E backend unavailable (external ADB unreachable, Redroid unavailable, KVM emulator fallback failed or disabled)."
+  fi
   echo "::warning::$MSG"
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     {
