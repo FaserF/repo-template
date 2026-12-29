@@ -336,7 +336,10 @@ def build_checks(
         )
     i18n_s = _resolve_script(repo_root, "check_i18n.py")
     if _check_enabled(checks_cfg, "i18n", i18n_hit) and i18n_hit and i18n_s:
-        _add("i18n", [sys.executable, str(i18n_s), "--repo-root", str(repo_root)])
+        icmd = [sys.executable, str(i18n_s), "--repo-root", str(repo_root)]
+        if not run_all and changed:
+            icmd.extend(["--paths", *changed])
+        _add("i18n", icmd)
     ux_s = _resolve_script(repo_root, "test_ux_compliance.mjs")
     if (
         _check_enabled(checks_cfg, "ux_compliance", bool(fe_files))

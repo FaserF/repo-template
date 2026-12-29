@@ -246,20 +246,58 @@ def validate_suite(
     return issues
 
 
+def _suite_matches_paths(
+    suite: LocaleSuite, repo_root: Path, norm_paths: list[str]
+) -> bool:
+    """Return True when a locale suite intersects any changed repo-relative path."""
+    root_resolved = repo_root.resolve()
+    try:
+        suite_rel = suite.root.resolve().relative_to(root_resolved).as_posix()
+    except ValueError:
+        suite_rel = ""
+    if suite_rel and suite_rel != ".":
+        if any(
+            p == suite_rel
+            or p.startswith(suite_rel + "/")
+            or suite_rel.startswith(p + "/")
+            for p in norm_paths
+        ):
+            return True
+    for fpath in suite.file_map.values():
+        try:
+            frel = fpath.resolve().relative_to(root_resolved).as_posix()
+        except ValueError:
+            continue
+        if frel in norm_paths:
+            return True
+        fdir = Path(frel).parent.as_posix()
+        if fdir and fdir != "." and any(p.startswith(fdir + "/") for p in norm_paths):
+            return True
+    return False
+
+
 def check_repo(
     repo_root: Path,
     config_path: Path | None = None,
     strict: bool = False,
     scan_code_override: bool = False,
+    only_paths: list[str] | None = None,
 ) -> tuple[list[LocaleSuite], list[Issue]]:
     cfg = _load_config(repo_root, config_path)
     suites = discover_suites(repo_root, cfg)
     suites.extend(discover_flutter_suites(repo_root, list(cfg.get("ignore_paths", []))))
+    if only_paths:
+        norm_paths = [p.replace("\\", "/").strip("/") for p in only_paths if p.strip()]
+        if norm_paths:
+            suites = [s for s in suites if _suite_matches_paths(s, repo_root, norm_paths)]
+            if not suites:
+                return [], []
     issues: list[Issue] = []
     for suite in suites:
         issues.extend(validate_suite(suite, repo_root, cfg, strict=strict))
-    issues.extend(scan_desktop_tr_keys(repo_root, suites))
-    issues.extend(scan_dart_l10n_keys(repo_root, suites))
+    if not only_paths:
+        issues.extend(scan_desktop_tr_keys(repo_root, suites))
+        issues.extend(scan_dart_l10n_keys(repo_root, suites))
     if scan_code_override or cfg.get("hardcoded_ui_scan", False):
         issues.extend(scan_compose_hardcoded(repo_root, cfg))
     return suites, issues
@@ -333,6 +371,12 @@ def main() -> int:
         action="store_true",
         help="Enable Compose hardcoded UI string scan",
     )
+    parser.add_argument(
+        "--paths",
+        nargs="*",
+        default=None,
+        help="Optional repo-relative changed paths to scope suites",
+    )
     parser.add_argument("--json", action="store_true", help="Emit JSON output")
     parser.add_argument(
         "--self-test", action="store_true", help="Run built-in smoke test"
@@ -345,7 +389,11 @@ def main() -> int:
     root = Path(args.repo_root).resolve()
     cfg_path = Path(args.config).resolve() if args.config else None
     suites, issues = check_repo(
-        root, cfg_path, strict=args.strict, scan_code_override=args.scan_code
+        root,
+        cfg_path,
+        strict=args.strict,
+        scan_code_override=args.scan_code,
+        only_paths=args.paths,
     )
     _print_issues(issues, args.json, len(suites))
     return 1 if any(i.severity == "error" for i in issues) else 0
