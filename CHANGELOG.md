@@ -1,14 +1,82 @@
 # Changelog
 
-## 12.6.0 (2026-12-28)
+## 12.6.0 (2026-12-29)
 
 ### ✨ New Features
 
-- **widget-ui:** New centralized Compose AAR (`de.faserf:widget-ui`) with `FaserfWidgetSurface` (Liquid Glass, Frosted, Tonal, Solid, Clear), `FaserfResponsiveWidgetScope`, zero-duplicate-icon `FaserfUnifiedWidgetHeader`/`FaserfWidgetStatusBody`, `FaserfQuietAmbientStrip`, `FaserfWidgetStackHost` (Smart Rotate), `FaserfWidgetStudioSheet`, and `FaserfGlobalWidgetThemeSheet`.
-- **widget-glance:** New centralized Android 18 Glance 1.2.0 AAR (`de.faserf:widget-glance`) with `FaserfGlanceBreakpoints.RESPONSIVE`, `FaserfGlanceCard`/`Header`/`StatusBody`, `Android18GlanceCompat` (API 37/38 RemoteViews bitmap budget guard, reflection-safe `publishLiveWidgetPreview`, cgroup v2 low-RAM WorkManager sync, and `GlanceWidgetConfigStore`).
-- **faserf-common:** Add `WidgetStyleModels` (`WidgetTileConfigCodec`), `WidgetStructuredCache` (atomic UTF-8 disk cache), `WidgetSnapshotId.CUSTOM_METRIC`, `DirectPublisherRssCatalog` (direct DE/EN feeds with zero Google News wrappers), and `NewsImageEnricher` (`og:image`/`twitter:image`).
-- **compose-designsystem:** Add Android 18-style `MonochromeIconSynthesizer` (pure ARGB foreground extraction for icons lacking `<monochrome>`) and `DynamicCalendarIconRenderer`.
+- Centralize unified plugins/updates hub, 3-tier plugin settings SPI, and TV inline preview contracts ([dbce2c43](https://github.com/FaserF/repo-template/commit/dbce2c43))
+- **cast,desktop:** Add native virtual-app cast router, YouTube TV code pairing, Win32/MPRIS bridges ([edd5e204](https://github.com/FaserF/repo-template/commit/edd5e204))
+- **switch:** Build signed nx-hbloader forwarder NSP via hacBrewPack ([47c1e94e](https://github.com/FaserF/repo-template/commit/47c1e94e))
+- **plugins:** Allow inline_preview facet and self-register scripts dir in validate_plugins.py ([e687e0cc](https://github.com/FaserF/repo-template/commit/e687e0cc))
+- **switch:** Centralize Switch TV app, sysmodules, HUD overlay, tokens & credits ([36ed07e4](https://github.com/FaserF/repo-template/commit/36ed07e4))
+- **media:** Port PixelMusic smart playlists, daily mix, duplicate finder, surround downmix, backup & wavy scrubber ([2c359e6a](https://github.com/FaserF/repo-template/commit/2c359e6a))
+- **media:** Port Rhythm DSP, SignalPath, Camelot AutoMix, WordByWord lyrics & expressive UI ([57ef51f0](https://github.com/FaserF/repo-template/commit/57ef51f0))
+- **media-ui:** Adaptive layouts, LIVE_TV kind, and explicit TV D-Pad focus graph ([9863c454](https://github.com/FaserF/repo-template/commit/9863c454))
+- **motion:** Add cross-platform QoL micro-animation primitives and motion mode ([e770befa](https://github.com/FaserF/repo-template/commit/e770befa))
+- **build-runners:** Add reusable Android/Jellyfin builder images, FIFO queue daemon & suite guardrails ([42a22b1f](https://github.com/FaserF/repo-template/commit/42a22b1f))
+- **transit-core:** Add unified DBF + Bahn-Vorhersage AAR, Google Maps deep-links, and transit virtual app ([7b8b5a1c](https://github.com/FaserF/repo-template/commit/7b8b5a1c))
+- **faserf-common:** Add cellular sleep, wake burst, AES-256-GCM MQTT crypto & cevlon/ prefix ([70e5b79d](https://github.com/FaserF/repo-template/commit/70e5b79d))
+- **tv-ui,cast,shizuku,linux-tvos:** Add Google TV parity, zero-touch QR, Cast-Only Ambient, receivers & ShizukuProvider ([957538c7](https://github.com/FaserF/repo-template/commit/957538c7))
+- **android:** Centralize Focus/DND engine, continuity state, OS driver & settings UI ([afe35bcc](https://github.com/FaserF/repo-template/commit/afe35bcc))
+- **recommendations:** Upgrade cross-language Spec v2.1 parity across C#, Python, Kotlin, and TS ([17868595](https://github.com/FaserF/repo-template/commit/17868595))
+- **recommendation-core:** Simplify evening preset labels and support anime alias ([d6175345](https://github.com/FaserF/repo-template/commit/d6175345))
+- **designsystem,tv-remote:** Add adaptive media control profiles, multi-device pill, and vitals now_playing parsing ([e21be677](https://github.com/FaserF/repo-template/commit/e21be677))
+- **fleet:** Add central fleet PR autopilot and AI scanner workflows ([8c173796](https://github.com/FaserF/repo-template/commit/8c173796))
+- **notifications:** Upstream token styling, keyboard hold-to-dismiss, and native WebPush helpers ([57763e05](https://github.com/FaserF/repo-template/commit/57763e05))
+- **android:** Add widget-ui & widget-glance AARs, auto-monochrome icons, direct RSS (12.6.0) ([d6964391](https://github.com/FaserF/repo-template/commit/d6964391))
+- **media,cinema:** Add.strm/DirectStreamUrl/userId fallback, Revera 4-stage waterfall, InnerTubeAudioClient, and LrclibLyricsClient ([ea5f8984](https://github.com/FaserF/repo-template/commit/ea5f8984))
+- **plugins:** Add deterministic quality scorer and system_component lifecycle validation ([d46b0d15](https://github.com/FaserF/repo-template/commit/d46b0d15))
+- **addon-sdk:** Promote FastAPI app factory, Ingress middleware, SupervisorClient, WebSocketBus, and YouTube adapter ([2724b4da](https://github.com/FaserF/repo-template/commit/2724b4da))
+- **centralization:** Add android-gradle action, desktop reusable workflow, plugin defaults, 16KB check, presets contract ([6da73771](https://github.com/FaserF/repo-template/commit/6da73771))
 
+### 🐛 Bug Fixes
+
+- **update-core:** Pass installed_version as keyword arg to UpdateChecker.check ([4a70a6dd](https://github.com/FaserF/repo-template/commit/4a70a6dd))
+- **gates:** Sync faserf-agy-suite gate mirrors after merging origin/main ([5022aa0d](https://github.com/FaserF/repo-template/commit/5022aa0d))
+- **build-runners:** Mount sibling repo-template for android composite builds ([976c57bc](https://github.com/FaserF/repo-template/commit/976c57bc))
+- **packaging-core:** Guard optional olefile import in MsiAnalyzer ([d9a9a94e](https://github.com/FaserF/repo-template/commit/d9a9a94e))
+- **switch:** Define PACKED for libtesla on GCC 15/libnx and use ListItem headers ([e0fef685](https://github.com/FaserF/repo-template/commit/e0fef685))
+- **switch:** Use TOPDIR for CONFIG_JSON inside sysmodule sub-make ([11719115](https://github.com/FaserF/repo-template/commit/11719115))
+- **switch:** Use libnx lblGetBacklightSwitchStatus and spsm PutSleepState dispatch ([42f50121](https://github.com/FaserF/repo-template/commit/42f50121))
+- **switch:** Link static portlibs via aarch64-none-elf-pkg-config with --start-group ([d6363237](https://github.com/FaserF/repo-template/commit/d6363237))
+- **switch:** Match bold markdown credit format in test_attribution_notices ([a2754378](https://github.com/FaserF/repo-template/commit/a2754378))
+- **switch:** Real libtesla HUD, QR PNG decode, Horizon font, uLaunch 1.2.7, auth audio & Hub parser fixes ([0df62bdf](https://github.com/FaserF/repo-template/commit/0df62bdf))
+- **smart-music:** Salvage complete track objects from truncated OmniRoute JSON ([cb800973](https://github.com/FaserF/repo-template/commit/cb800973))
+- **android-e2e:** Default TV KVM emulator to API 36 (android-34 has no x86_64 image) ([9418b8df](https://github.com/FaserF/repo-template/commit/9418b8df))
+- **designsystem:** Derive media card placeholder icon from controlKind ([82325259](https://github.com/FaserF/repo-template/commit/82325259))
+- **hooks:** Strip system dist-packages from PYTHONPATH in venv prepush gate ([c1c4a156](https://github.com/FaserF/repo-template/commit/c1c4a156))
+- **android-e2e:** Prefer KVM android-tv emulator over phone Redroid for tv profile ([81caa1f0](https://github.com/FaserF/repo-template/commit/81caa1f0))
+- **hooks:** Disable homeassistant pytest plugin on non-HA repos in prepush gate ([31930a22](https://github.com/FaserF/repo-template/commit/31930a22))
+- **packaging-core:** Auto-resolve @odata.type in GraphIntuneClient.update_app ([63760c7a](https://github.com/FaserF/repo-template/commit/63760c7a))
+- **packaging-core:** Always commit Azure BlockList & include @odata.type on fileEncryptionInfo ([f9ffb1ae](https://github.com/FaserF/repo-template/commit/f9ffb1ae))
+- **packaging-core:** Use OData cast segment for Intune contentVersions & rollback failed app creates ([3d4ac91f](https://github.com/FaserF/repo-template/commit/3d4ac91f))
+- **packaging-core:** Fix Graph Intune Win32/MSI upload polling, AI aliases, redirect cap & shell escaping ([d9c4f851](https://github.com/FaserF/repo-template/commit/d9c4f851))
+- **recommendation-core:** Parse StreamHub PascalCase EveningFeed and WeeklyDigest payloads ([34b8727d](https://github.com/FaserF/repo-template/commit/34b8727d))
+- **preflight:** Skip full-repo compose hardcoded scan when check_i18n is scoped via --paths ([5380b46f](https://github.com/FaserF/repo-template/commit/5380b46f), [ebde7bf1](https://github.com/FaserF/repo-template/commit/ebde7bf1))
+- **preflight:** Scope pre-push i18n check to changed suites ([4c0212bc](https://github.com/FaserF/repo-template/commit/4c0212bc), [93f77b27](https://github.com/FaserF/repo-template/commit/93f77b27))
+- **pwa-core:** Align coding_fleet and team_agora webRoute with virtual-subapps.v1 contract ([a3bf1873](https://github.com/FaserF/repo-template/commit/a3bf1873))
+- **update:** Tighten version comparison, changelog filtering, backoff, and Jellyfin release URLs ([84c27be4](https://github.com/FaserF/repo-template/commit/84c27be4))
+- **designsystem:** Align hero now-playing card glass, scrim, and focus styling with TV carousel ([29d31ff0](https://github.com/FaserF/repo-template/commit/29d31ff0))
+- **android:** Preserve Shizuku API via consumer ProGuard and expand auto-grant commands ([b8c0be56](https://github.com/FaserF/repo-template/commit/b8c0be56))
+- **preflight:** Honor noqa: privacy inline suppression in check_private_data.py ([635f259b](https://github.com/FaserF/repo-template/commit/635f259b), [ec90828b](https://github.com/FaserF/repo-template/commit/ec90828b))
+
+### 🎨 UI / Translations
+
+- **i18n:** Merge split strings*.xml files in _discover_xml_suites ([fa33821b](https://github.com/FaserF/repo-template/commit/fa33821b))
+
+### 📚 Documentation
+
+- **suite:** Document OpenWrt Tailnet LAN discovery fallback for offline mobile devices ([3f25edfa](https://github.com/FaserF/repo-template/commit/3f25edfa))
+
+### ♻️ Code Improvements
+
+- **media-core:** Rename waterfall constant to HYBRID_AUDIO_WATERFALL_ORDER for branding hygiene ([8a06de50](https://github.com/FaserF/repo-template/commit/8a06de50))
+
+### 🔧 Maintenance
+
+- **version:** Downgrade manual bump before automated release ([5d529274](https://github.com/FaserF/repo-template/commit/5d529274))
+- **media-ui:** Remove redundant else and unnecessary safe calls in compose-designsystem ([6fec5e10](https://github.com/FaserF/repo-template/commit/6fec5e10))
+- **suite:** Sync gate scripts with scripts/ SSoT ([df1077eb](https://github.com/FaserF/repo-template/commit/df1077eb))
 ## 12.5.6 (2026-12-28)
 
 ### ✨ New Features

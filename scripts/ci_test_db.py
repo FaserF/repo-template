@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse, urlunparse
 
-__version__ = "12.5.6"
+__version__ = "12.6.0"
 
 DEFAULT_IMAGE = "pgvector/pgvector:1.0.0-pg19-bookworm"
 DEFAULT_DB = "ci"
