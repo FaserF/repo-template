@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "faserf-packaging-core"
-version = "12.6.3"
+version = "12.6.4"
 description = "Pure-Python packaging, installer analysis, IntuneWin encryption, Microsoft Graph, Winget, script generation, and security scanning library"
 readme = "README.md"
 license = "MIT"

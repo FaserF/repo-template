@@ -1,5 +1,12 @@
 # Changelog
 
+## 12.6.4 (2026-12-29)
+
+### 🐛 Bug Fixes
+
+- **preflight:** Allow single space inside YAML braces in yamllint ([7c5efe9f](https://github.com/FaserF/repo-template/commit/7c5efe9f))
+- **workflows,preflight:** Prefix reusable concurrency groups to prevent cross-job cancellation ([6f87f789](https://github.com/FaserF/repo-template/commit/6f87f789))
+
 ## 12.6.3 (2026-12-29)
 
 ### ✨ New Features

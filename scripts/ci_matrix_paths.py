@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-__version__ = "12.6.3"
+__version__ = "12.6.4"
 
 FRONTEND_CANDIDATES = (
     ".",
