@@ -45,7 +45,7 @@ object DirectPaletteSampler {
         if (elapsedMs <= startMs) return initialBoost
         val rampMs = rampDurationMinutes.coerceAtLeast(1) * 60_000L
         val progress = ((elapsedMs - startMs).toFloat() / rampMs.toFloat()).coerceIn(0f, 1f)
-        val floor = (minBrightnessPercent.coerceIn(5, 100) / 100f)
+        val floor = IdleDimPolicy.effectiveMinFactor(minBrightnessPercent)
         return initialBoost + (floor - initialBoost) * progress
     }
 

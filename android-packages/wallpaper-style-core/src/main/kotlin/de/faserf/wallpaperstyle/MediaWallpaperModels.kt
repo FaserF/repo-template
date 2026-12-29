@@ -87,7 +87,7 @@ data class ScreensaverDimmingConfig(
     val minBrightnessPercent: Int = 30,
 ) {
     val normalizedMinBrightness: Float
-        get() = (minBrightnessPercent.coerceIn(10, 80) / 100f)
+        get() = ((minBrightnessPercent.coerceIn(5, 100) - 15).coerceIn(5, 100) / 100f)
 
     val normalizedStartMs: Long
         get() = startAfterMinutes.coerceIn(0, 120) * 60_000L

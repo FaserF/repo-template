@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -97,6 +98,54 @@ internal object EcosystemConfigBootstrap {
         )
     }.getOrDefault(EcosystemFastBootstrap())
 
+    /**
+     * Reads strictly non-secret UI/layout/boot fields into a [FaserfRuntimeConfig] without
+     * touching Keystore or `EncryptedSharedPreferences`. Secrets stay blank until secure load completes.
+     */
+    fun readFastConfig(context: Context): FaserfRuntimeConfig {
+        val sp = runCatching {
+            context.applicationContext.getSharedPreferences(FAST_PREFS_NAME, Context.MODE_PRIVATE)
+        }.getOrNull() ?: return FaserfRuntimeConfig()
+        val defaults = FaserfRuntimeConfig()
+        return defaults.copy(
+            setupCompleted = sp.getBoolean("setup_completed", defaults.setupCompleted),
+            agyPluginEnabled = sp.getBoolean("agy_plugin_enabled", defaults.agyPluginEnabled),
+            alwaysOnFleetBridge = sp.getBoolean("always_on_fleet_bridge", defaults.alwaysOnFleetBridge),
+            formFactorOverride = sp.getString("device_role", defaults.formFactorOverride).orEmpty().ifBlank { "auto" },
+            appLanguage = FaserfLocaleManager.normalizeMode(sp.getString("app_language", defaults.appLanguage)),
+            oledBlackoutEnabled = sp.getBoolean("oled_blackout_enabled", defaults.oledBlackoutEnabled),
+            dynamicColorEnabled = sp.getBoolean("dynamic_color_enabled", defaults.dynamicColorEnabled),
+            autoHideBottomBarEnabled = sp.getBoolean("auto_hide_bottom_bar_enabled", defaults.autoHideBottomBarEnabled),
+            spatialDepthMode = de.faserf.tokens.SpatialDepthMode.fromWire(sp.getString("spatial_depth_mode", defaults.spatialDepthMode)).wireValue,
+            motionMode = de.faserf.tokens.FaserfMotionMode.fromWire(sp.getString("motion_mode", defaults.motionMode)).wireValue,
+            homeRowOrder = sp.getString("home_row_order", defaults.homeRowOrder).orEmpty().ifBlank { TvHomeChannelsCodec.DEFAULT_LEGACY_ROW_ORDER },
+            hiddenHomeRows = sp.getString("hidden_home_rows", defaults.hiddenHomeRows).orEmpty(),
+            tvHomeChannelsJson = sp.getString("tv_home_channels_json", defaults.tvHomeChannelsJson).orEmpty(),
+            homeTopSpacerDp = sp.getInt("home_top_spacer_dp", defaults.homeTopSpacerDp).coerceIn(48, 340),
+            appsOnlyMode = sp.getBoolean("apps_only_mode", defaults.appsOnlyMode),
+            tvMediaTabEnabled = sp.getBoolean("tv_media_tab_enabled", defaults.tvMediaTabEnabled),
+            tvHomeTabEnabled = sp.getBoolean("tv_home_tab_enabled", defaults.tvHomeTabEnabled),
+            tvHermesTabEnabled = sp.getBoolean("tv_hermes_tab_enabled", defaults.tvHermesTabEnabled),
+            tvWidgetsTabEnabled = sp.getBoolean("tv_widgets_tab_enabled", defaults.tvWidgetsTabEnabled),
+            mediaHubNativeEnabled = sp.getBoolean("media_hub_native_enabled", defaults.mediaHubNativeEnabled),
+            mediaHubTabEnabled = sp.getBoolean("media_hub_tab_enabled", defaults.mediaHubTabEnabled),
+            mediaHubIconEnabled = sp.getBoolean("media_hub_icon_enabled", defaults.mediaHubIconEnabled),
+            hermesIconEnabled = sp.getBoolean("hermes_icon_enabled", defaults.hermesIconEnabled),
+            phoneHotseatPackages = sp.getString("phone_hotseat_packages", defaults.phoneHotseatPackages).orEmpty(),
+            phoneHomePackages = sp.getString("phone_home_packages", defaults.phoneHomePackages).orEmpty(),
+            phoneThemedIcons = sp.getBoolean("phone_themed_icons", defaults.phoneThemedIcons),
+            hideUnavailableFeatures = sp.getBoolean("hide_unavailable_features", defaults.hideUnavailableFeatures),
+            activePreset = LauncherPreset.fromId(sp.getString("active_preset", defaults.activePreset)).id,
+            launcherTileHidden = sp.getBoolean("launcher_tile_hidden", defaults.launcherTileHidden),
+            idleFadeSeconds = sp.getInt("idle_fade_seconds", defaults.idleFadeSeconds).coerceIn(0, 300),
+            cinemaIconEnabled = sp.getBoolean("cinema_icon_enabled", defaults.cinemaIconEnabled),
+            videoIconEnabled = sp.getBoolean("video_icon_enabled", defaults.videoIconEnabled),
+            shortsIconEnabled = sp.getBoolean("shorts_icon_enabled", defaults.shortsIconEnabled),
+            tvStandaloneVirtualAppsEnabled = sp.getBoolean("tv_standalone_virtual_apps_enabled", defaults.tvStandaloneVirtualAppsEnabled),
+            hideManagedMediaIcons = sp.getBoolean("hide_managed_media_icons", defaults.hideManagedMediaIcons),
+        )
+    }
+
     fun persistFast(context: Context, cfg: FaserfRuntimeConfig) {
         val appCtx = context.applicationContext
         runCatching {
@@ -106,8 +155,44 @@ internal object EcosystemConfigBootstrap {
                 .putBoolean("agy_plugin_enabled", cfg.agyPluginEnabled)
                 .putBoolean("always_on_fleet_bridge", cfg.alwaysOnFleetBridge)
                 .putString("device_role", cfg.formFactorOverride.ifBlank { "auto" })
+                .putString("app_language", FaserfLocaleManager.normalizeMode(cfg.appLanguage))
+                .putBoolean("oled_blackout_enabled", cfg.oledBlackoutEnabled)
+                .putBoolean("dynamic_color_enabled", cfg.dynamicColorEnabled)
+                .putBoolean("auto_hide_bottom_bar_enabled", cfg.autoHideBottomBarEnabled)
+                .putString("spatial_depth_mode", de.faserf.tokens.SpatialDepthMode.fromWire(cfg.spatialDepthMode).wireValue)
+                .putString("motion_mode", de.faserf.tokens.FaserfMotionMode.fromWire(cfg.motionMode).wireValue)
+                .putString("home_row_order", cfg.homeRowOrder)
+                .putString("hidden_home_rows", cfg.hiddenHomeRows)
+                .putString("tv_home_channels_json", cfg.tvHomeChannelsJson)
+                .putInt("home_top_spacer_dp", cfg.homeTopSpacerDp.coerceIn(48, 340))
+                .putBoolean("apps_only_mode", cfg.appsOnlyMode)
+                .putBoolean("tv_media_tab_enabled", cfg.tvMediaTabEnabled)
+                .putBoolean("tv_home_tab_enabled", cfg.tvHomeTabEnabled)
+                .putBoolean("tv_hermes_tab_enabled", cfg.tvHermesTabEnabled)
+                .putBoolean("tv_widgets_tab_enabled", cfg.tvWidgetsTabEnabled)
+                .putBoolean("media_hub_native_enabled", cfg.mediaHubNativeEnabled)
+                .putBoolean("media_hub_tab_enabled", cfg.mediaHubTabEnabled)
+                .putBoolean("media_hub_icon_enabled", cfg.mediaHubIconEnabled)
+                .putBoolean("hermes_icon_enabled", cfg.hermesIconEnabled)
+                .putString("phone_hotseat_packages", cfg.phoneHotseatPackages)
+                .putString("phone_home_packages", cfg.phoneHomePackages)
+                .putBoolean("phone_themed_icons", cfg.phoneThemedIcons)
+                .putBoolean("hide_unavailable_features", cfg.hideUnavailableFeatures)
+                .putString("active_preset", cfg.activePreset)
+                .putBoolean("launcher_tile_hidden", cfg.launcherTileHidden)
+                .putInt("idle_fade_seconds", cfg.idleFadeSeconds.coerceIn(0, 300))
+                .putBoolean("cinema_icon_enabled", cfg.cinemaIconEnabled)
+                .putBoolean("video_icon_enabled", cfg.videoIconEnabled)
+                .putBoolean("shorts_icon_enabled", cfg.shortsIconEnabled)
+                .putBoolean("tv_standalone_virtual_apps_enabled", cfg.tvStandaloneVirtualAppsEnabled)
+                .putBoolean("hide_managed_media_icons", cfg.hideManagedMediaIcons)
                 .apply()
         }
+    }
+
+    /** Executes [block] on the shared IO scope to avoid blocking the Main thread on Keystore IPC. */
+    fun launchIo(block: () -> Unit) {
+        ioScope.launch { block() }
     }
 
     /** Enqueues a delta-only write onto a single ordered `Dispatchers.IO` channel. */

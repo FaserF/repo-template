@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
 import android.provider.Settings
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,11 +14,48 @@ import org.json.JSONObject
 class EcosystemConfigStore(context: Context) {
     private val appContext = context.applicationContext
     private val updateLock = Any()
-    private val prefs: SharedPreferences = EcosystemConfigBootstrap.getOrCreateEncryptedPrefs(appContext)
-    private val _state = MutableStateFlow(load().also { EcosystemConfigBootstrap.persistFast(appContext, it) })
+    @Volatile private var prefs: SharedPreferences? = null
+    private val pendingUpdates = mutableListOf<(FaserfRuntimeConfig) -> FaserfRuntimeConfig>()
+    private val secureLoadedDeferred = CompletableDeferred<Unit>()
+    private val _isSecureLoaded = MutableStateFlow(false)
+    val isSecureLoaded: StateFlow<Boolean> = _isSecureLoaded.asStateFlow()
+    private val _state = MutableStateFlow(EcosystemConfigBootstrap.readFastConfig(appContext))
     val state: StateFlow<FaserfRuntimeConfig> = _state.asStateFlow()
 
     val current: FaserfRuntimeConfig get() = _state.value
+
+    init {
+        EcosystemConfigBootstrap.launchIo {
+            runCatching {
+                val encPrefs = EcosystemConfigBootstrap.getOrCreateEncryptedPrefs(appContext)
+                val baseLoaded = load(encPrefs)
+                val merged: FaserfRuntimeConfig
+                val queued: List<(FaserfRuntimeConfig) -> FaserfRuntimeConfig>
+                synchronized(updateLock) {
+                    prefs = encPrefs
+                    queued = pendingUpdates.toList()
+                    pendingUpdates.clear()
+                    var acc = baseLoaded
+                    for (t in queued) acc = t(acc)
+                    merged = acc
+                    _state.value = merged
+                }
+                EcosystemConfigBootstrap.persistFast(appContext, merged)
+                if (queued.isNotEmpty() && merged != baseLoaded) {
+                    EcosystemConfigBootstrap.writeDeltaAsync(encPrefs, baseLoaded, merged)
+                }
+            }.onFailure { err ->
+                FaserfLogger.w("EcosystemConfig", "Async secure config load failed: ${err.message}", err)
+            }.also {
+                _isSecureLoaded.value = true
+                secureLoadedDeferred.complete(Unit)
+            }
+        }
+    }
+
+    suspend fun awaitSecureLoaded() {
+        secureLoadedDeferred.await()
+    }
 
     companion object {
         fun get(context: Context): EcosystemConfigStore = EcosystemConfigBootstrap.getOrCreateStore(context)
@@ -39,7 +77,7 @@ class EcosystemConfigStore(context: Context) {
         return model.ifBlank { "Android Phone" }
     }
 
-    private fun resolveMigratedIdleFadeSeconds(): Int {
+    private fun resolveMigratedIdleFadeSeconds(prefs: SharedPreferences): Int {
         val raw = prefs.getInt("idle_fade_seconds", 60)
         if (!prefs.getBoolean("idle_fade_v2_migrated", false)) {
             val migrated = if (raw == 12) 60 else raw.coerceIn(0, 300)
@@ -52,7 +90,7 @@ class EcosystemConfigStore(context: Context) {
         return raw.coerceIn(0, 300)
     }
 
-    private fun load(): FaserfRuntimeConfig = FaserfRuntimeConfig(
+    private fun load(prefs: SharedPreferences): FaserfRuntimeConfig = FaserfRuntimeConfig(
         deviceId = prefs.getString("device_id", null)?.takeIf { it.isNotBlank() } ?: defaultDeviceId(),
         deviceName = prefs.getString("device_name", null)?.takeIf { it.isNotBlank() } ?: defaultDeviceName(),
         topicPrefix = prefs.getString("topic_prefix", "cevlon") ?: "cevlon",
@@ -91,7 +129,7 @@ class EcosystemConfigStore(context: Context) {
         hermesToken = prefs.getString("hermes_token", "") ?: "",
         hermesHubUrl = prefs.getString("hermes_hub_url", "") ?: "",
         hermesHubEnabled = prefs.getBoolean("hermes_hub_enabled", false),
-        idleFadeSeconds = resolveMigratedIdleFadeSeconds(),
+        idleFadeSeconds = resolveMigratedIdleFadeSeconds(prefs),
         jellyfinUrl = prefs.getString("jellyfin_url", "") ?: "",
         jellyfinApiKey = prefs.getString("jellyfin_api_key", "") ?: "",
         seerrUrl = prefs.getString("seerr_url", "") ?: "",
@@ -237,15 +275,22 @@ class EcosystemConfigStore(context: Context) {
     fun update(transform: (FaserfRuntimeConfig) -> FaserfRuntimeConfig) {
         val prev: FaserfRuntimeConfig
         val next: FaserfRuntimeConfig
+        val activePrefs: SharedPreferences?
         synchronized(updateLock) {
             prev = _state.value
             next = transform(prev)
             if (next == prev) return
             _state.value = next
+            activePrefs = prefs
+            if (activePrefs == null) {
+                pendingUpdates.add(transform)
+            }
         }
         FaserfLocaleManager.persistFastMode(appContext, next.appLanguage)
         EcosystemConfigBootstrap.persistFast(appContext, next)
-        EcosystemConfigBootstrap.writeDeltaAsync(prefs, prev, next)
+        if (activePrefs != null) {
+            EcosystemConfigBootstrap.writeDeltaAsync(activePrefs, prev, next)
+        }
     }
 
     fun applyJsonPatch(obj: JSONObject) = update { cur -> FaserfRuntimeConfig.applyJsonPatch(cur, obj) }

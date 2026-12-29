@@ -71,6 +71,20 @@ object SeerrWallpaperEngine {
 
     fun peekCached(): List<SeerrWallpaperItem> = cachedItems
 
+    fun attachCacheContext(context: android.content.Context) {
+        SeerrWallpaperDiskCache.storeFor(context)
+    }
+
+    suspend fun hydrateFromDisk(context: android.content.Context): List<SeerrWallpaperItem> {
+        val snap = SeerrWallpaperDiskCache.storeFor(context).read(allowStale = true)?.value.orEmpty()
+        if (snap.isNotEmpty() && cachedItems.isEmpty()) cachedItems = snap
+        return cachedItems
+    }
+
+    suspend fun persistToDisk(context: android.content.Context, items: List<SeerrWallpaperItem>) {
+        if (items.isNotEmpty()) SeerrWallpaperDiskCache.storeFor(context).write(items)
+    }
+
     /**
      * Pure deterministic pipeline filtering, scoring, and quota-selecting recommendation candidates
      * via `de.faserf:recommendation-core`.
@@ -263,6 +277,7 @@ object SeerrWallpaperEngine {
                 val merged = mergeRecommendationPool(combined, cachedJfItems, emptyList(), targetCount)
                 cachedItems = merged
                 lastFetchMs = now
+                SeerrWallpaperDiskCache.attached()?.writeBlocking(merged)
                 SeerrWallpaperDiagnostics.recordSuccess("streamhub+seerr+jellyfin", now)
                 FaserfLogger.i("SeerrWallpaper", "Loaded ${merged.size} StreamHub+Seerr+Jellyfin wallpaper picks for '$primaryUser'")
                 return@withContext merged
@@ -313,6 +328,7 @@ object SeerrWallpaperEngine {
         if (items.isNotEmpty()) {
             cachedItems = items
             lastFetchMs = now
+            SeerrWallpaperDiskCache.attached()?.writeBlocking(items)
             val src = if (seerrItems.isNotEmpty() && localCandidates.isNotEmpty()) "hybrid" else if (seerrItems.isNotEmpty()) "seerr" else "jellyfin"
             SeerrWallpaperDiagnostics.recordSuccess(src, now)
             FaserfLogger.i("SeerrWallpaper", "Loaded ${items.size} recommendation wallpapers for '$primaryUser' (mode=${profile.sourceMode.wireValue})")
@@ -411,7 +427,7 @@ object SeerrWallpaperEngine {
                 val req = Request.Builder().url(url).header("X-Api-Key", key).build()
                 http.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) return@use emptyList()
-                    parseSeerrResults(JSONObject(resp.body?.string().orEmpty()).optJSONArray("results"), user)
+                    parseSeerrResults(JSONObject(resp.body?.string().orEmpty()).optJSONArray("results"), user, TMDB_BACKDROP_BASE)
                 }
             }.onFailure { FaserfLogger.d("SeerrWallpaper", "Direct Seerr fetch failed ($url): ${it.message}") }
                 .getOrDefault(emptyList())
@@ -428,65 +444,10 @@ object SeerrWallpaperEngine {
             if (cfg.mediaHubToken.isNotBlank()) b.header("Authorization", "Bearer ${cfg.mediaHubToken}")
             http.newCall(b.build()).execute().use { resp ->
                 if (!resp.isSuccessful) return@use emptyList()
-                parseSeerrResults(JSONObject(resp.body?.string().orEmpty()).optJSONArray("results"), user)
+                parseSeerrResults(JSONObject(resp.body?.string().orEmpty()).optJSONArray("results"), user, TMDB_BACKDROP_BASE)
             }
         }.onFailure { FaserfLogger.d("SeerrWallpaper", "Media Hub Seerr fetch skipped: ${it.message}") }
             .getOrDefault(emptyList())
-    }
-
-    private fun parseSeerrResults(arr: JSONArray?, user: String): List<SeerrWallpaperItem> {
-        if (arr == null) return emptyList()
-        return buildList {
-            for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
-                val mediaType = o.optString("mediaType", o.optString("media_type", "movie"))
-                if (mediaType == "person") continue
-                val title = o.optString("title")
-                    .ifBlank { o.optString("name") }
-                    .ifBlank { o.optString("originalTitle") }
-                    .trim()
-                if (title.isBlank()) continue
-                val rawBackdrop = o.optString("backdropPath")
-                    .ifBlank { o.optString("backdrop_url") }
-                    .ifBlank { o.optString("posterPath") }
-                    .ifBlank { o.optString("poster_url") }
-                val backdropUrl = when {
-                    rawBackdrop.startsWith("http") -> rawBackdrop
-                    rawBackdrop.startsWith("/") -> "$TMDB_BACKDROP_BASE$rawBackdrop"
-                    else -> continue
-                }
-                val date = o.optString("releaseDate").ifBlank { o.optString("firstAirDate") }
-                val year = date.take(4).takeIf { it.length == 4 }.orEmpty()
-                val vote = o.optDouble("voteAverage", o.optDouble("rating", 0.0))
-                val rating = if (vote > 0.0) String.format(Locale.US, "%.1f", vote) else ""
-                val gIds = o.optJSONArray("genreIds") ?: JSONArray()
-                val genreIntIds = (0 until gIds.length()).map { gIds.optInt(it) }
-                val genres = RecommendationGenreHelpers.mapTmdbGenreIds(genreIntIds).take(2)
-                val tmdbId = o.optInt("id", 0).takeIf { it > 0 }
-                val mediaInfo = o.optJSONObject("mediaInfo")
-                val status = mediaInfo?.optInt("status", 0) ?: 0
-                val jfMediaId = mediaInfo?.optString("jellyfinMediaId").orEmpty()
-                    .ifBlank { mediaInfo?.optString("jellyfinMediaId4k").orEmpty() }
-                    .trim()
-                val isOwnedInJellyfin = status == 5 || status == 4 || jfMediaId.isNotBlank()
-                add(
-                    SeerrWallpaperItem(
-                        id = if (isOwnedInJellyfin && jfMediaId.isNotBlank()) "jf_$jfMediaId" else "${mediaType}_${tmdbId ?: i}",
-                        title = title,
-                        year = year,
-                        rating = rating,
-                        genres = genres,
-                        overview = o.optString("overview").trim(),
-                        backdropUrl = backdropUrl,
-                        recommendedFor = user,
-                        mediaType = mediaType,
-                        tmdbId = tmdbId,
-                        source = if (isOwnedInJellyfin) "jellyfin" else "seerr",
-                        jellyfinItemId = jfMediaId,
-                    ),
-                )
-            }
-        }.take(20)
     }
 
     fun clearCache() {
@@ -494,6 +455,7 @@ object SeerrWallpaperEngine {
         cachedItems = emptyList()
         lastFetchMs = 0L
         SeerrWallpaperDiagnostics.reset()
+        SeerrWallpaperDiskCache.attached()?.clear()
         JellyfinLibraryIndexLookup.clearCache()
     }
 }
