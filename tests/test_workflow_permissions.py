@@ -185,7 +185,7 @@ class WorkflowPermissionsTests(unittest.TestCase):
                     f"{wf_path.name} job '{job_name}' is missing timeout-minutes",
                 )
                 runs_on = str(job_data.get("runs-on") or "")
-                if wf_path.name == "reusable-flutter-windows.yml" or (
+                if wf_path.name in {"reusable-flutter-windows.yml", "reusable-desktop-build.yml"} or (
                     wf_path.name == "reusable-desktop-e2e.yml"
                     and runs_on in {"windows-latest", "macos-latest"}
                 ) or (

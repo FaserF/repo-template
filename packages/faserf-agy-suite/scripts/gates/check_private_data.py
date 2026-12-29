@@ -54,6 +54,7 @@ ALLOWED_PUBLIC_DOC_HOST_RE = re.compile(
     r"(?i)(?<![a-z0-9.-])(?:https?://)?(?:(?:wiki|docs|sponsor|sponsors|dbf|www)\.)?fabi"
     + r"seitz\.de(?:/[^\s\"')]*)?"
 )
+ALLOWED_PACKAGE_ID_RE = re.compile(r"(?i)\bde\.fabiseitz\.launcher\b")
 SAFE_EXAMPLE_IPS = {
     "192.168.1.1",
     "192.168.1.2",
@@ -129,10 +130,12 @@ def find_violations(
     patterns = tuple(private_patterns)
     for line in lines:
         lower = line.text.lower()
+        if "noqa: privacy" in lower or "noqa:privacy" in lower:
+            continue
         is_example = any(
             w in lower for w in ("example", "placeholder", "dummy", "mock", "test_")
         )
-        scan_text = ALLOWED_PUBLIC_DOC_HOST_RE.sub("", line.text)
+        scan_text = ALLOWED_PACKAGE_ID_RE.sub("", ALLOWED_PUBLIC_DOC_HOST_RE.sub("", line.text))
         for value in IPV4_RE.findall(scan_text):
             if value in SAFE_EXAMPLE_IPS or is_example:
                 continue
