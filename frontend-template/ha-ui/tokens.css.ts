@@ -82,7 +82,7 @@ export function setStoredFaserfTheme(theme: FaserfThemeId, host?: HTMLElement | 
 }
 
 /**
- * FaserF v12.6.1 HA-Native Lit Design Tokens.
+ * FaserF v12.6.2 HA-Native Lit Design Tokens.
  * Zero hardcoded hex fallbacks; consumes --faserf-* v5 tokens and lets HA
  * --primary-color override the accent only when [data-faserf-eco] is absent.
  */
