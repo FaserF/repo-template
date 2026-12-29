@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-__version__ = "12.6.4"
+__version__ = "12.6.5"
 
 try:
     import yaml
