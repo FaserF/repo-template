@@ -17,7 +17,7 @@ import zipfile
 from dataclasses import dataclass
 from typing import Any
 
-__version__ = "12.6.4"
+__version__ = "12.6.5"
 
 log = logging.getLogger("workflow_error_reporter")
 logging.basicConfig(

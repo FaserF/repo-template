@@ -1,5 +1,11 @@
 # Changelog
 
+## 12.6.5 (2026-12-29)
+
+### 🐛 Bug Fixes
+
+- **e2e:** Pin ANDROID_AVD_HOME for KVM TV emulator and sync 12.6.4 stamps ([fd27168d](https://github.com/FaserF/repo-template/commit/fd27168d))
+
 ## 12.6.4 (2026-12-29)
 
 ### 🐛 Bug Fixes

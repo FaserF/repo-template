@@ -12,7 +12,7 @@ if __package__ == "scripts":
 else:
     from changelog_lib import linkify_references  # type: ignore[import-not-found,no-redef]
 
-__version__ = "12.6.4"
+__version__ = "12.6.5"
 
 MAX_PER_SECTION = 15
 MAX_HASHES_PER_ITEM = 3
