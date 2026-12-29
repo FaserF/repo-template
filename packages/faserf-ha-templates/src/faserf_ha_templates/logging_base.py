@@ -87,6 +87,12 @@ class LogConfig:
     enable_frontend_log_forwarding: bool = True
 
 
+def format_exception_detail(exc: BaseException) -> str:
+    """Return ``ClassName: message`` when non-empty, else ``ClassName`` (never blank)."""
+    msg = str(exc).strip()
+    return f"{type(exc).__name__}: {msg}" if msg else type(exc).__name__
+
+
 def parse_log_level(raw: Any, default: str = "info") -> tuple[str, int]:
     """Normalize a log level string to ``(name, logging_int)``."""
     candidate = str(raw).strip().lower() if raw is not None else default

@@ -92,15 +92,18 @@ from .logging_fastapi import (
     redact_access_text,
 )
 from .logging_utils import (
+    NOISY_THIRD_PARTY_LOGGERS,
     AddonLogConfig,
     HaLogFormatter,
     RingBufferHandler,
     SecretRedactingFilter,
     create_aiohttp_log_middleware,
+    format_exception_detail,
     install_asyncio_exception_handler,
     load_addon_log_config,
     make_log_routes,
     setup_addon_logging,
+    silence_noisy_loggers,
 )
 from .mcp_server import build_fastapi_mcp_router, ensure_mcp_token
 from .mqtt_discovery import (
@@ -171,6 +174,7 @@ __all__ = [
     "INGRESS_ALLOWED_NETWORKS",
     "INGRESS_ALLOWED_PEERS",
     "MCP_PROTOCOL_VERSION",
+    "NOISY_THIRD_PARTY_LOGGERS",
     "SUPPORTED_A2A_METHODS",
     "A2ADispatcher",
     "A2AHandler",
@@ -241,6 +245,7 @@ __all__ = [
     "fetch_plugin_search",
     "fetch_plugin_sponsorblock",
     "fetch_plugin_stream_info",
+    "format_exception_detail",
     "format_webpush_payload",
     "get_supervisor_token",
     "install_asyncio_exception_handler",
@@ -267,6 +272,7 @@ __all__ = [
     "resolve_youtube_backend",
     "restore_state",
     "setup_addon_logging",
+    "silence_noisy_loggers",
     "sync_addon_github_get",
     "validate_authorize_url",
     "verify_token",

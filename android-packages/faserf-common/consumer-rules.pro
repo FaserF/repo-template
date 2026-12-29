@@ -17,3 +17,7 @@
 -keep @androidx.annotation.Keep class de.faserf.common.** { *; }
 -keepclassmembers class de.faserf.common.FaserfRuntimeConfig { *; }
 -keepclassmembers class de.faserf.common.TuningConfig { *; }
+# Prevent R8 from stripping notification rotation/feed & logger classes accessed across modules.
+-keep class de.faserf.notify.** { *; }
+-keep class de.faserf.common.notify.** { *; }
+-keep class de.faserf.common.FaserfLogger { *; }

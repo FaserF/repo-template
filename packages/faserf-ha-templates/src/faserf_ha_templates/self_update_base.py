@@ -181,6 +181,7 @@ class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
     """Native Home Assistant UpdateEntity that self-updates a custom integration."""
 
     _attr_has_entity_name = True
+    _attr_should_poll = False
     _attr_supported_features = (
         UpdateEntityFeature.INSTALL
         | UpdateEntityFeature.PROGRESS
@@ -312,12 +313,19 @@ class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
             if callable(getattr(self, "async_remove", None)):
                 await self.async_remove()
             return
-        await async_fetch_github_release(
-            async_get_clientsession(self.hass), self._owner_repo, self._cache,
-            installed_version=self._installed, channel=self._channel,  # type: ignore[arg-type]
-            ttl_seconds=DEFAULT_TTL_SECONDS, require_asset=True,
-            exact_asset=self._asset_name, hass=self.hass, entry=self._entry,
-        )
+        try:
+            await asyncio.wait_for(
+                async_fetch_github_release(
+                    async_get_clientsession(self.hass), self._owner_repo, self._cache,
+                    installed_version=self._installed, channel=self._channel,  # type: ignore[arg-type]
+                    ttl_seconds=DEFAULT_TTL_SECONDS, require_asset=True,
+                    exact_asset=self._asset_name, hass=self.hass, entry=self._entry,
+                ),
+                timeout=8.0,
+            )
+        except TimeoutError:
+            _LOGGER.debug("GitHub release check timed out after 8s for %s", self._owner_repo)
+            return
         res = self._cache.last_result
         if res is not None and res.status == "available" and res.target is not None:
             self._attr_latest_version = (

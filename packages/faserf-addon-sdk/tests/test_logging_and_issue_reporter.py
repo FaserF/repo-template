@@ -15,10 +15,13 @@ from faserf_addon_sdk import (
     RedactingAccessLogFilter,
     ReportEvent,
     RingBufferHandler,
+    format_exception_detail,
     log_anomaly,
     log_db_error,
     make_fastapi_log_router,
     redact_access_text,
+    setup_addon_logging,
+    silence_noisy_loggers,
 )
 
 
@@ -92,3 +95,34 @@ def test_broadcaster_and_fastapi_log_router_construct() -> None:
         assert "/api/logs/stream" in paths
     except ImportError:
         assert True
+
+
+def test_format_exception_detail_never_blank() -> None:
+    assert format_exception_detail(TimeoutError()) == "TimeoutError"
+    assert format_exception_detail(ValueError("bad input")) == "ValueError: bad input"
+
+
+def test_setup_addon_logging_dedupes_stream_handlers_and_silences_httpx(monkeypatch) -> None:
+    monkeypatch.delenv("LOG_LEVEL", raising=False)
+    root = logging.getLogger()
+    orig_handlers = list(root.handlers)
+    orig_level = root.level
+    orig_httpx = logging.getLogger("httpx").level
+    orig_httpcore = logging.getLogger("httpcore").level
+    try:
+        root.handlers.clear()
+        root.addHandler(logging.StreamHandler())
+        setup_addon_logging("test.dedupe", options_path="/nonexistent/options.json", install_hooks=False)
+        stream_handlers = [h for h in root.handlers if type(h) is logging.StreamHandler]
+        assert len(stream_handlers) == 1
+        assert getattr(stream_handlers[0], "_faserf_stream", False) is True
+        assert logging.getLogger("httpx").level == logging.WARNING
+        assert logging.getLogger("httpcore").level == logging.WARNING
+
+        silence_noisy_loggers(logging.DEBUG)
+        assert logging.getLogger("httpx").level == logging.DEBUG
+    finally:
+        root.handlers[:] = orig_handlers
+        root.setLevel(orig_level)
+        logging.getLogger("httpx").setLevel(orig_httpx)
+        logging.getLogger("httpcore").setLevel(orig_httpcore)
