@@ -21,12 +21,19 @@ CXXFLAGS    := $(CFLAGS) -std=gnu++17 -fno-exceptions
 ASFLAGS     := -g $(ARCH)
 LDFLAGS     = -specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
 
+PKG_CONFIG  := $(shell command -v aarch64-none-elf-pkg-config || echo pkg-config)
 ifeq ($(CEVLON_WITH_MPV),1)
 CXXFLAGS    += -DCEVLON_WITH_MPV=1
-MPV_LIBS    := -lmpv -lavformat -lavcodec -lavutil -lswresample -lswscale
+PKG_DEPS    := mpv SDL2_image SDL2_ttf sdl2 libcurl
+else
+PKG_DEPS    := SDL2_image SDL2_ttf sdl2 libcurl
 endif
 
-LIBS        := $(MPV_LIBS) -lSDL2_image -lSDL2_ttf -lSDL2 -lpng -ljpeg -lfreetype -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lz -lnx
+STATIC_LIBS := $(shell PKG_CONFIG_LIBDIR=$(PORTLIBS)/lib/pkgconfig $(PKG_CONFIG) --static --libs $(PKG_DEPS) 2>/dev/null)
+ifeq ($(strip $(STATIC_LIBS)),)
+STATIC_LIBS := -lSDL2_image -lSDL2_ttf -lSDL2 -lpng -ljpeg -lfreetype -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lz
+endif
+LIBS        := -Wl,--start-group $(STATIC_LIBS) -lEGL -lglapi -ldrm_nouveau -lharfbuzz -lbz2 -lwebp -lm -lnx -Wl,--end-group
 LIBDIRS     := $(PORTLIBS) $(LIBNX)
 
 export LD   := $(CXX)
