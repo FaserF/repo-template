@@ -48,13 +48,6 @@ from .backup_hooks import (
     restore_state,
     write_backup_file,
 )
-from .fastapi_app import create_addon_app
-from .fastapi_middleware import (
-    IngressPrefixMiddleware,
-    extract_ingress_prefix,
-    is_internal_ip,
-    require_internal_or_token_auth,
-)
 from .github_api import (
     async_addon_github_get,
     async_httpx_addon_github_get,
@@ -142,6 +135,21 @@ from .youtube_plugin_adapter import (
     fetch_plugin_stream_info,
     resolve_youtube_backend,
 )
+
+try:
+    from .fastapi_app import create_addon_app
+    from .fastapi_middleware import (
+        IngressPrefixMiddleware,
+        extract_ingress_prefix,
+        is_internal_ip,
+        require_internal_or_token_auth,
+    )
+except ImportError:
+    create_addon_app = None  # type: ignore[assignment]
+    IngressPrefixMiddleware = None  # type: ignore[assignment,misc]
+    extract_ingress_prefix = None  # type: ignore[assignment]
+    is_internal_ip = None  # type: ignore[assignment]
+    require_internal_or_token_auth = None  # type: ignore[assignment]
 
 try:
     from .update_routes import register_update_routes
