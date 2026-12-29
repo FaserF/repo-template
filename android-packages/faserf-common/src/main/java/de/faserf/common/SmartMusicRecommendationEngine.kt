@@ -161,7 +161,13 @@ object SmartMusicRecommendationEngine {
 
     fun parseOmniRouteJson(raw: String, fallbackMood: String = "", hourOfDay: Int = 12): SmartMusicDiscovery? = runCatching {
         val activeMood = fallbackMood.trim().ifBlank { moodForHour(hourOfDay) }
-        val payload = extractJsonPayload(unwrapOpenAiContent(raw)) ?: return null
+        val unwrapped = unwrapOpenAiContent(raw)
+        val payload = extractJsonPayload(unwrapped)
+        if (payload == null) {
+            val salvaged = salvageTruncatedItems(unwrapped, "omniroute", activeMood)
+            if (salvaged.isEmpty()) return null
+            return SmartMusicDiscovery(salvaged.first(), buildThreeShelvesFromItems(salvaged, activeMood), "omniroute")
+        }
         if (payload.startsWith("[")) {
             val items = parseItemsArray(JSONArray(payload), "omniroute", activeMood)
             if (items.isEmpty()) return null
@@ -179,7 +185,12 @@ object SmartMusicRecommendationEngine {
     }.getOrNull()
 
     fun parseOmniRoutePlaylistJson(raw: String, moodOrPrompt: String, limit: Int = 10): MusicRecShelf? = runCatching {
-        val payload = extractJsonPayload(unwrapOpenAiContent(raw)) ?: return null
+        val unwrapped = unwrapOpenAiContent(raw)
+        val payload = extractJsonPayload(unwrapped)
+        if (payload == null) {
+            val salvaged = salvageTruncatedItems(unwrapped, "omniroute", moodOrPrompt).take(limit)
+            return if (salvaged.isEmpty()) null else MusicRecShelf("ai_playlist_${slug(moodOrPrompt)}", "AI Mix · $moodOrPrompt", "OmniRoute AI", salvaged)
+        }
         if (payload.startsWith("[")) {
             val items = parseItemsArray(JSONArray(payload), "omniroute", moodOrPrompt).take(limit)
             return if (items.isEmpty()) null else MusicRecShelf("ai_playlist_${slug(moodOrPrompt)}", "AI Mix · $moodOrPrompt", "OmniRoute AI", items)
@@ -248,7 +259,7 @@ object SmartMusicRecommendationEngine {
             systemPrompt = systemPrompt,
             userPrompt = userPrompt,
             temperature = 0.7,
-            maxTokens = 2048,
+            maxTokens = 3072,
             sessionSource = "smart_music",
             stripThinkTags = true,
             cacheTtlSeconds = 6 * 3600L,
@@ -348,6 +359,50 @@ object SmartMusicRecommendationEngine {
     private fun unwrapOpenAiContent(raw: String): String = runCatching {
         LlmJsonExtractor.extractContentFromResponseJson(raw, stripThinking = true).ifBlank { raw }
     }.getOrDefault(raw)
+
+    private fun salvageTruncatedItems(text: String, defaultSource: String, fallbackMood: String): List<MusicRecItem> {
+        val cleaned = if (text.contains("<think>", ignoreCase = true) && !text.contains("</think>", ignoreCase = true)) {
+            THINK_UNCLOSED_REGEX.replace(text, "")
+        } else text
+        val out = mutableListOf<MusicRecItem>()
+        val seen = mutableSetOf<String>()
+        var i = 0
+        while (i < cleaned.length) {
+            if (cleaned[i] == '{') {
+                var depth = 0
+                var inStr = false
+                var esc = false
+                var j = i
+                while (j < cleaned.length) {
+                    val c = cleaned[j]
+                    if (esc) esc = false
+                    else if (c == '\\' && inStr) esc = true
+                    else if (c == '"') inStr = !inStr
+                    else if (!inStr) {
+                        if (c == '{') depth++
+                        else if (c == '}' && --depth == 0) break
+                    }
+                    j++
+                }
+                if (depth == 0 && j < cleaned.length) {
+                    val candidate = cleaned.substring(i, j + 1)
+                    if (candidate.contains("\"title\"") && candidate.contains("\"artist\"")) {
+                        runCatching { JSONObject(candidate) }.getOrNull()?.let { obj ->
+                            parseItem(obj, defaultSource, fallbackMood)?.let { item ->
+                                if (seen.add("${item.artist.lowercase(Locale.ROOT)}:${item.title.lowercase(Locale.ROOT)}")) {
+                                    out.add(item)
+                                }
+                            }
+                        }
+                        i = j + 1
+                        continue
+                    }
+                }
+            }
+            i++
+        }
+        return out
+    }
 
     private fun extractJsonPayload(text: String): String? {
         val candidate = if (text.contains("<think>", ignoreCase = true) && !text.contains("</think>", ignoreCase = true)) {
