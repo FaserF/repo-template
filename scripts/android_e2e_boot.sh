@@ -141,7 +141,7 @@ try_kvm_emulator() {
   echo "Launching headless Android Emulator (${avd_name})..."
   nohup "$sdk/emulator/emulator" -avd "$avd_name" \
     -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect \
-    -no-snapshot-save -memory 2048 -cores 2 \
+    -no-snapshot-save -memory "${EMULATOR_MEMORY_MB:-3072}" -cores "${EMULATOR_CORES:-4}" \
     > .e2e-out/emulator.log 2>&1 &
   echo $! > /tmp/faserf-emulator.pid
   STARTED_EMULATOR="true"
