@@ -1,5 +1,16 @@
 # Changelog
 
+## 12.6.2 (2026-12-29)
+
+### ✨ New Features
+
+- **website-demo:** Replace JS studio simulators with fail-fast real-SPA mounting ([4ae33b36](https://github.com/FaserF/repo-template/commit/4ae33b36))
+
+### 🔧 Maintenance
+
+- **website-demo:** Remove leftover studio.css ([1cc4374a](https://github.com/FaserF/repo-template/commit/1cc4374a))
+- **version:** Sync tokens, manifests, and 23 gate mirrors to 12.6.1 ([9ca564e6](https://github.com/FaserF/repo-template/commit/9ca564e6))
+
 ## 12.6.1 (2026-12-29)
 
 ### 🔄 CI / CD

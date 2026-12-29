@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "faserf-backup"
-version = "12.6.1"
+version = "12.6.2"
 description = "Centralized dual-replica backup mirror, keep-N retention, DR guard, and TelDrive CLI auth/bot bootstrapper"
 readme = "README.md"
 license = "MIT"

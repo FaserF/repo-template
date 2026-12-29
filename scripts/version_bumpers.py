@@ -8,7 +8,7 @@ import logging
 import re
 from pathlib import Path
 
-__version__ = "12.6.1"
+__version__ = "12.6.2"
 
 
 def find_manifest() -> str | None:
