@@ -14,6 +14,7 @@ dependencies {
     implementation(libs.androidx.browser)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.mlkit.genai.prompt)
     implementation(libs.org.json)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

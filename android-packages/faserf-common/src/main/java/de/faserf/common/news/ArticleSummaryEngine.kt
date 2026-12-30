@@ -18,6 +18,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 enum class SummarySource {
+    ON_DEVICE_NANO,
     OMNIROUTE_AI,
     HERMES_AI,
     EXTRACTIVE_LOCAL,
@@ -31,10 +32,11 @@ data class ArticleSummaryResult(
 )
 
 /**
- * 3-tier resilient article summarization engine:
- * 1. OmniRoute (`auto/fast`, cached 24h)
- * 2. Hermes Hub (`/v1/chat/completions`)
- * 3. Fast on-device extractive 3-bullet fallback (works offline & unconfigured)
+ * Privacy-first 4-tier resilient article summarization engine:
+ * 1. On-device Gemini Nano / AICore (when [onDeviceSummarizer] is provided and succeeds)
+ * 2. OmniRoute (`auto/fast`, cached 24h) — ONLY when `allowCloudFallback = true`
+ * 3. Hermes Hub (`/v1/chat/completions`) — ONLY when `allowCloudFallback = true`
+ * 4. Fast on-device extractive bullet fallback (works offline & unconfigured)
  */
 object ArticleSummaryEngine {
     private const val TAG = "ArticleSummary"
@@ -63,6 +65,9 @@ object ArticleSummaryEngine {
         paragraphs: List<String>,
         fallbackSummary: String,
         german: Boolean,
+        bulletCount: Int = 3,
+        onDeviceSummarizer: (suspend (prompt: String, contextLines: List<String>) -> String?)? = null,
+        allowCloudFallback: Boolean = false,
     ): ArticleSummaryResult = withContext(Dispatchers.IO) {
         val cleanTitle = title.trim()
         val bodyText = paragraphs.joinToString("\n\n").trim().ifBlank { fallbackSummary.trim() }
@@ -74,46 +79,70 @@ object ArticleSummaryEngine {
             )
         }
 
-        val prompt = buildPrompt(cleanTitle, bodyText.take(3_500), german)
+        val clampedBullets = bulletCount.coerceIn(1, 5)
+        val prompt = buildPrompt(cleanTitle, bodyText.take(3_500), german, clampedBullets)
 
-        // Tier 1: OmniRoute
-        val omniBase = cfg?.omniRouteUrl?.trim()?.trimEnd('/').orEmpty()
-        if (cfg != null && omniBase.startsWith("http") && cfg.omniRouteApiKey.isNotBlank()) {
+        // Tier 1: On-device Gemini Nano / AICore
+        if (onDeviceSummarizer != null) {
             try {
-                val model = cfg.omniRouteModel.trim().ifBlank { "auto/fast" }
-                val req = OmniRouteChatRequest(
-                    endpointUrl = omniBase,
-                    apiKey = cfg.omniRouteApiKey.trim(),
-                    role = OmniRouteCascadeRole.FAST,
-                    modelOverride = listOf(model),
-                    userPrompt = prompt,
-                    maxTokens = 240,
-                    sessionSource = "article_reader",
-                    stripThinkTags = true,
-                    cacheTtlSeconds = 86_400L,
-                )
-                val content = omniClient.complete(req).getOrNull()?.content?.trim().orEmpty()
-                if (content.isNotBlank()) {
-                    return@withContext ArticleSummaryResult(content, SummarySource.OMNIROUTE_AI)
+                val contextLines = buildList {
+                    if (cleanTitle.isNotBlank()) add(cleanTitle)
+                    val excerpt = bodyText.take(2_400)
+                    if (excerpt.isNotBlank()) add(excerpt)
+                }
+                val nanoText = onDeviceSummarizer(
+                    buildOnDevicePrompt(german, clampedBullets),
+                    contextLines,
+                )?.trim().orEmpty()
+                if (nanoText.isNotBlank()) {
+                    return@withContext ArticleSummaryResult(nanoText, SummarySource.ON_DEVICE_NANO)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (err: Exception) {
-                FaserfLogger.d(TAG, "OmniRoute summary failed: ${err.message}")
+                FaserfLogger.d(TAG, "On-device summary failed: ${err.message}")
             }
         }
 
-        // Tier 2: Hermes Hub
-        val hermesBase = cfg?.hermesUrl?.trim()?.trimEnd('/').orEmpty()
-        if (cfg != null && hermesBase.startsWith("http")) {
-            val hermesText = runHermesSummary(hermesBase, cfg.hermesToken.trim(), prompt)
-            if (!hermesText.isNullOrBlank()) {
-                return@withContext ArticleSummaryResult(hermesText, SummarySource.HERMES_AI)
+        // Tier 2 & 3: Opt-in cloud fallback (OmniRoute -> Hermes)
+        if (allowCloudFallback) {
+            val omniBase = cfg?.omniRouteUrl?.trim()?.trimEnd('/').orEmpty()
+            if (cfg != null && omniBase.startsWith("http") && cfg.omniRouteApiKey.isNotBlank()) {
+                try {
+                    val model = cfg.omniRouteModel.trim().ifBlank { "auto/fast" }
+                    val req = OmniRouteChatRequest(
+                        endpointUrl = omniBase,
+                        apiKey = cfg.omniRouteApiKey.trim(),
+                        role = OmniRouteCascadeRole.FAST,
+                        modelOverride = listOf(model),
+                        userPrompt = prompt,
+                        maxTokens = 240,
+                        sessionSource = "article_reader",
+                        stripThinkTags = true,
+                        cacheTtlSeconds = 86_400L,
+                    )
+                    val content = omniClient.complete(req).getOrNull()?.content?.trim().orEmpty()
+                    if (content.isNotBlank()) {
+                        return@withContext ArticleSummaryResult(content, SummarySource.OMNIROUTE_AI)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (err: Exception) {
+                    FaserfLogger.d(TAG, "OmniRoute summary failed: ${err.message}")
+                }
+            }
+
+            val hermesBase = cfg?.hermesUrl?.trim()?.trimEnd('/').orEmpty()
+            if (cfg != null && hermesBase.startsWith("http")) {
+                val hermesText = runHermesSummary(hermesBase, cfg.hermesToken.trim(), prompt)
+                if (!hermesText.isNullOrBlank()) {
+                    return@withContext ArticleSummaryResult(hermesText, SummarySource.HERMES_AI)
+                }
             }
         }
 
-        // Tier 3: On-device extractive fallback
-        val local = buildExtractiveBullets(cleanTitle, paragraphs, fallbackSummary, german)
+        // Tier 4: On-device extractive fallback
+        val local = buildExtractiveBullets(cleanTitle, paragraphs, fallbackSummary, german, clampedBullets)
         if (local.isNotBlank()) {
             return@withContext ArticleSummaryResult(local, SummarySource.EXTRACTIVE_LOCAL)
         }
@@ -134,6 +163,7 @@ object ArticleSummaryEngine {
         paragraphs: List<String>,
         fallbackSummary: String = "",
         german: Boolean = false,
+        bulletCount: Int = 3,
     ): String {
         val sourceText = paragraphs.joinToString(" ").trim().ifBlank { fallbackSummary.trim() }
         val titleKeywords = tokenize(title)
@@ -163,7 +193,7 @@ object ArticleSummaryEngine {
                 Triple(idx, sent, overlap * 1.8 + posBonus + lenBonus)
             }
             val top = scored.sortedByDescending { it.third }
-                .take(3)
+                .take(bulletCount.coerceIn(1, 5))
                 .sortedBy { it.first }
                 .map { "• ${it.second}" }
             if (top.isNotEmpty()) return top.joinToString("\n")
@@ -173,17 +203,23 @@ object ArticleSummaryEngine {
         return if (fallback.length >= 25) "• $fallback" else ""
     }
 
-    private fun buildPrompt(title: String, body: String, german: Boolean): String = if (german) {
+    private fun buildOnDevicePrompt(german: Boolean, bulletCount: Int): String = if (german) {
+        "Fasse den folgenden Nachrichtenartikel in exakt $bulletCount sehr kurzen, sachlichen Stichpunkten auf Deutsch zusammen (jede Zeile startet mit '• '):"
+    } else {
+        "Summarize the following news article in exactly $bulletCount concise factual bullet points (start each line with '• '):"
+    }
+
+    private fun buildPrompt(title: String, body: String, german: Boolean, bulletCount: Int): String = if (german) {
         if (body.length >= 40) {
-            "Fasse diesen Nachrichtenartikel in exakt 3 sehr kurzen, sachlichen Stichpunkten auf Deutsch zusammen:\n\nTitel: $title\n\n$body"
+            "Fasse diesen Nachrichtenartikel in exakt $bulletCount sehr kurzen, sachlichen Stichpunkten auf Deutsch zusammen:\n\nTitel: $title\n\n$body"
         } else {
-            "Gib eine kurze, sachliche 3-Punkt-Einordnung zu dieser Schlagzeile auf Deutsch:\n\nTitel: $title"
+            "Gib eine kurze, sachliche $bulletCount-Punkt-Einordnung zu dieser Schlagzeile auf Deutsch:\n\nTitel: $title"
         }
     } else {
         if (body.length >= 40) {
-            "Summarize this news article in exactly 3 concise factual bullet points:\n\nTitle: $title\n\n$body"
+            "Summarize this news article in exactly $bulletCount concise factual bullet points:\n\nTitle: $title\n\n$body"
         } else {
-            "Give a concise 3-bullet factual overview for this headline:\n\nTitle: $title"
+            "Give a concise $bulletCount-bullet factual overview for this headline:\n\nTitle: $title"
         }
     }
 
