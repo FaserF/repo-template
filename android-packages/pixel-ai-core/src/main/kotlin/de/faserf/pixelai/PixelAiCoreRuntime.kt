@@ -4,6 +4,8 @@ package de.faserf.pixelai
 import android.content.Context
 import android.content.pm.PackageManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
 
 /** LiteRT / NPU delegate selection descriptor for Tensor G5 / Android 17 QPR3–18 runtimes. */
@@ -62,14 +64,36 @@ interface AiCoreGenAiDelegate {
 class PixelAiCoreRuntime(
     private val context: Context,
     private val npuDelegate: NpuDelegate? = null,
-    private val aiCoreDelegate: AiCoreGenAiDelegate? = null,
+    aiCoreDelegate: AiCoreGenAiDelegate? = null,
 ) {
     private val app = context.applicationContext
+    private val resolvedAiCoreDelegate: AiCoreGenAiDelegate =
+        aiCoreDelegate ?: MlKitGenAiPromptDelegate(app)
 
     @Volatile
     private var lastExecutionTier: AiExecutionTier = AiExecutionTier.ON_DEVICE_HEURISTIC
 
     fun lastTier(): AiExecutionTier = lastExecutionTier
+
+    /** Probes AICore for Gemini Nano model readiness (`AVAILABLE`, `DOWNLOADABLE`, etc.). */
+    suspend fun probeModelStatus(): GenAiModelStatus {
+        val delegate = resolvedAiCoreDelegate as? MlKitGenAiPromptDelegate
+            ?: return if (resolvedAiCoreDelegate.isReady()) GenAiModelStatus.AVAILABLE else GenAiModelStatus.UNAVAILABLE
+        return delegate.checkModelStatus()
+    }
+
+    /** Downloads the Gemini Nano model via AICore when supported. */
+    fun downloadModel(): Flow<GenAiDownloadState> {
+        val delegate = resolvedAiCoreDelegate as? MlKitGenAiPromptDelegate
+            ?: return flowOf(GenAiDownloadState.Failed("Model download unavailable for custom delegate"))
+        return delegate.downloadModel()
+    }
+
+    /** Auto-prepares Gemini Nano over unmetered Wi-Fi when AICore reports `DOWNLOADABLE`. */
+    suspend fun prepareOnWifiIfDownloadable(): Boolean {
+        val delegate = resolvedAiCoreDelegate as? MlKitGenAiPromptDelegate ?: return false
+        return delegate.prepareOnWifiIfDownloadable()
+    }
 
     fun probeCapabilities(): PixelAiCapabilityReport {
         val profile = runCatching { TensorG5HardwareProfile.probe(app) }.getOrNull()
@@ -85,7 +109,7 @@ class PixelAiCoreRuntime(
         val activeTier = resolveActiveTier(
             budget = budget,
             npuReady = (npuDelegate?.isReady() == true) || (npuClass && npuService),
-            aiCoreReady = (aiCoreDelegate?.isReady() == true) || aiCoreInstalled || mlKitPresent,
+            aiCoreReady = resolvedAiCoreDelegate.isReady() || aiCoreInstalled || mlKitPresent,
         )
         return PixelAiCapabilityReport(
             npuManagerPresent = npuClass,
@@ -104,7 +128,7 @@ class PixelAiCoreRuntime(
         val report = probeCapabilities()
         return report.inferenceBudget != InferenceBudget.CLOUD_OR_HEURISTIC_ONLY &&
             (report.npuServiceAvailable || report.aiCorePackageInstalled || report.mlKitGenAiPresent ||
-                npuDelegate?.isReady() == true || aiCoreDelegate?.isReady() == true)
+                npuDelegate?.isReady() == true || resolvedAiCoreDelegate.isReady())
     }
 
     /** Executes Tier 1 (NPU Manager) then Tier 2 (AICore / ML Kit GenAI) with clean failure result. */
@@ -135,19 +159,13 @@ class PixelAiCoreRuntime(
             }
         }
 
-        // Tier 2: Pixel 10 Pro / Android 17 QPR3 AICore & ML Kit GenAI
-        if (aiCoreDelegate != null && aiCoreDelegate.isReady()) {
-            val aiRes = aiCoreDelegate.generate(request, task)
+        // Tier 2: Pixel 10 Pro / Android 17 QPR3 AICore & ML Kit GenAI Prompt API
+        if (resolvedAiCoreDelegate.isReady()) {
+            val aiRes = resolvedAiCoreDelegate.generate(request, task)
             val text = aiRes.getOrNull()?.trim().orEmpty()
             if (aiRes.isSuccess && text.isNotEmpty()) {
                 lastExecutionTier = AiExecutionTier.ON_DEVICE_AICORE_NANO
                 return@withContext Result.success(text to AiExecutionTier.ON_DEVICE_AICORE_NANO)
-            }
-        } else if (report.mlKitGenAiPresent) {
-            val reflectiveGenAi = tryReflectiveMlKitGenAi(task, request)
-            if (reflectiveGenAi != null) {
-                lastExecutionTier = AiExecutionTier.ON_DEVICE_AICORE_NANO
-                return@withContext Result.success(reflectiveGenAi to AiExecutionTier.ON_DEVICE_AICORE_NANO)
             }
         }
 
@@ -170,31 +188,6 @@ class PixelAiCoreRuntime(
         } ?: return null
         val prompt = formatPrompt(request)
         (method.invoke(service, prompt) as? String)?.trim()?.takeIf(String::isNotEmpty)
-    }.getOrNull()
-
-    private fun tryReflectiveMlKitGenAi(task: GenAiTaskKind, request: AiSummaryRequest): String? = runCatching {
-        val className = genAiClassFor(task)
-        val cls = Class.forName(className)
-        val clientGetter = cls.methods.firstOrNull { it.name == "getClient" && it.parameterTypes.isEmpty() }
-            ?: return null
-        val client = clientGetter.invoke(null) ?: return null
-        val checkStatus = client.javaClass.methods.firstOrNull {
-            it.name == "checkFeatureStatus" && it.parameterTypes.isEmpty()
-        }
-        if (checkStatus != null) {
-            // Only proceed when feature status resolves synchronously to AVAILABLE (3) or DOWNLOADABLE check passes.
-            val status = checkStatus.invoke(client)
-            val statusName = status?.toString().orEmpty()
-            if (statusName.contains("UNAVAILABLE", ignoreCase = true) ||
-                statusName.contains("DOWNLOADING", ignoreCase = true)
-            ) {
-                return null
-            }
-        }
-        val runMethod = client.javaClass.methods.firstOrNull { m ->
-            m.name == "generateContent" && m.parameterTypes.size == 1 && m.parameterTypes[0] == String::class.java
-        } ?: return null
-        (runMethod.invoke(client, formatPrompt(request)) as? String)?.trim()?.takeIf(String::isNotEmpty)
     }.getOrNull()
 
     companion object {
@@ -287,7 +280,7 @@ class PixelAiCoreRuntime(
             true
         }.getOrDefault(false)
 
-        private fun isAiCoreInstalled(context: Context): Boolean = runCatching {
+        internal fun isAiCoreInstalled(context: Context): Boolean = runCatching {
             context.packageManager.getPackageInfo(AICORE_PACKAGE, PackageManager.GET_META_DATA)
             true
         }.getOrDefault(false)

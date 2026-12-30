@@ -105,12 +105,16 @@ data class LiveActivityRecord(
     val subtitle: String = "",
     val artworkUrl: String? = null,
     val roomName: String? = null,
-    val isPlaying: Boolean = true,
+    val isPlaying: Boolean = false,
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     val updatedAtMs: Long = 0L,
     val canPull: Boolean = true,
     val payload: UniversalHandoffPayload? = null,
+    val deviceType: String = "",
+    val appId: String = "",
+    val appLabel: String = "",
+    val active: Boolean = true,
 )
 
 /**

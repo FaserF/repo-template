@@ -150,13 +150,7 @@ object RichNotificationDispatcher {
                 semanticAction = act.semanticAction.ifBlank { ext.semanticAction },
             )
         }
-        val ch = when {
-            isCritical -> FaserfNotificationChannelRegistry.CH_HA_CRITICAL
-            ext.channelId.isNotBlank() -> ext.channelId
-            ext.promotedLiveUpdate -> FaserfNotificationChannelRegistry.CH_LIVE_UPDATES
-            ext.bubble -> FaserfNotificationChannelRegistry.CH_COMMS_BUBBLES
-            else -> envelope.channel.ifBlank { FaserfNotificationChannelRegistry.CH_AUTO_ALERTS }
-        }
+        val ch = NotificationChannelRouter.resolveWithCustomPassthrough(envelope)
         val ongoing = ext.sticky || ext.persistent || ext.promotedLiveUpdate || (liveCard != null && (liveCard.progress ?: 0) in 0..99)
         val shortText = ext.shortCriticalText.ifBlank { liveCard?.statusText.orEmpty() }.take(7)
         val prog = ext.progress ?: liveCard?.progress
@@ -222,7 +216,7 @@ object RichNotificationDispatcher {
         val channelId = if (req.bypassDnd) {
             FaserfNotificationChannelRegistry.CH_HA_CRITICAL
         } else {
-            FaserfNotificationChannelRegistry.ensureCustomChannel(context, req.channelId, req.channelId)
+            FaserfNotificationChannelRegistry.ensureChannel(context, req.channelId)
         }
         val canPromote = Android18StyleBuilder.canPostPromotedLiveUpdates(context)
         val meta = buildLiveUpdateMetadata(req, if (canPromote) Build.VERSION.SDK_INT else 35)

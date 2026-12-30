@@ -7,9 +7,9 @@ import org.junit.Test
 
 class NotificationRegistryAndRequestTest {
     @Test
-    fun registryDefinesFiveGroupsAndAllCriticalChannels() {
-        assertEquals(5, FaserfNotificationChannelRegistry.allGroups.size)
-        assertTrue(FaserfNotificationChannelRegistry.allChannels.size >= 13)
+    fun registryDefinesSixGroupsAndAllCriticalChannels() {
+        assertEquals(6, FaserfNotificationChannelRegistry.allGroups.size)
+        assertEquals(22, FaserfNotificationChannelRegistry.allChannels.size)
         val critical = FaserfNotificationChannelRegistry.allChannels.first {
             it.id == FaserfNotificationChannelRegistry.CH_HA_CRITICAL
         }

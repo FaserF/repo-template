@@ -54,6 +54,8 @@ class JellyfinUpdateProviderTest {
                     )
                     path == "/System/Info" -> MockResponse().setBody("""{"Version":"10.10.3","ServerName":"Home JF"}""")
                     path == "/gh/latest" -> MockResponse().setBody("""{"tag_name":"v10.10.7","html_url":"https://github.com/jellyfin/jellyfin","body":"Notes"}""")
+                    path.startsWith("/Packages/Installed/FailPlugin") && request.method == "POST" ->
+                        MockResponse().setResponseCode(500).setBody("Repository unreachable")
                     path.startsWith("/Packages/Installed/") && request.method == "POST" -> MockResponse().setResponseCode(204)
                     path == "/System/Restart" && request.method == "POST" -> MockResponse().setResponseCode(204)
                     else -> MockResponse().setResponseCode(404)
@@ -110,8 +112,13 @@ class JellyfinUpdateProviderTest {
         val resData = JSONObject(res.dataJson)
         assertTrue(resData.optBoolean("restart_required"))
         assertFalse(resData.optBoolean("restarted"))
-        assertTrue(recordedPaths.any { it.startsWith("POST /Packages/Installed/Intro%20Skipper") })
+        assertTrue(recordedPaths.any { it.startsWith("POST /Packages/Installed/Intro%20Skipper") && it.contains("assemblyGuid=11111111-2222-3333-4444-555555555555") })
         assertFalse(recordedPaths.any { it == "POST /System/Restart" })
+
+        val failRes = provider.installUpdate(intro.copy(metadata = intro.metadata + ("plugin_name" to "FailPlugin")))
+        assertFalse(failRes.ok)
+        assertTrue(failRes.error.orEmpty().contains("HTTP 500"))
+        assertTrue(failRes.error.orEmpty().contains("Repository unreachable"))
 
         autoRestart = true
         val res2 = provider.installUpdate(intro, version = "0.1.10.0")

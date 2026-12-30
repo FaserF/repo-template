@@ -110,6 +110,41 @@ object VirtualAppNotificationRegistry {
         }
     }
 
+    /** Lazily registers a single Virtual App notification channel & its parent group on demand. */
+    fun ensureChannelFor(
+        context: Context,
+        appId: String,
+        isGerman: Boolean = false,
+    ): String {
+        val spec = specFor(appId)
+        val channelId = spec?.channelId ?: channelIdFor(appId)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return channelId
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return channelId
+        if (nm.getNotificationChannel(channelId) != null) return channelId
+        val groupId = spec?.groupId ?: GROUP_VAPP_CORE
+        val groupLabel = if (groupId == GROUP_VAPP_HERMES) "Sub-Apps (Hermes)" else "Sub-Apps (Core)"
+        nm.createNotificationChannelGroup(NotificationChannelGroup(groupId, groupLabel))
+        val title = when {
+            spec != null && isGerman -> spec.titleDe
+            spec != null -> spec.titleEn
+            else -> appId.trim().ifBlank { "App" }
+        }
+        val ch = NotificationChannel(
+            channelId,
+            title,
+            spec?.importance ?: NotificationManager.IMPORTANCE_DEFAULT,
+        ).apply {
+            group = groupId
+            description = if (isGerman) "Benachrichtigungen für $title" else "Notifications for $title"
+            setShowBadge(spec?.supportsBadge ?: true)
+            if (spec?.supportsBubbles == true && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                setAllowBubbles(true)
+            }
+        }
+        nm.createNotificationChannel(ch)
+        return channelId
+    }
+
     fun incrementBadge(appId: String, delta: Int = 1) {
         val clean = appId.trim().lowercase()
         if (clean.isEmpty() || delta <= 0) return
