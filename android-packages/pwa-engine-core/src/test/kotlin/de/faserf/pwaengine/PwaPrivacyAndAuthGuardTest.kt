@@ -46,4 +46,25 @@ class PwaPrivacyAndAuthGuardTest {
         assertTrue(pair.codeChallenge.length >= 43)
         assertTrue(pair.state.length >= 16)
     }
+
+    @Test
+    fun emergencyServicesExposeShortsReelsAndTikTokUrlsSafely() {
+        val ytShorts = EmergencyMediaService.YOUTUBE_SHORTS
+        assertEquals("https://m.youtube.com/shorts", ytShorts.startUrl)
+        assertEquals("https://www.youtube.com", ytShorts.cookieDomain)
+        assertTrue(ytShorts.loginUrl.startsWith("https://accounts.google.com/"))
+        assertFalse(PwaPrivacyAndAuthGuard.isBlockedHost("m.youtube.com"))
+
+        val igReels = EmergencyMediaService.INSTAGRAM_REELS
+        assertEquals("https://www.instagram.com/reels/", igReels.startUrl)
+        assertEquals("https://www.instagram.com", igReels.cookieDomain)
+        assertTrue(igReels.loginUrl.startsWith("https://www.instagram.com/"))
+        assertFalse(PwaPrivacyAndAuthGuard.isBlockedHost("www.instagram.com"))
+
+        val tt = EmergencyMediaService.TIKTOK_FEED
+        assertEquals("https://www.tiktok.com/foryou", tt.startUrl)
+        assertEquals("https://www.tiktok.com", tt.cookieDomain)
+        assertTrue(tt.loginUrl.startsWith("https://www.tiktok.com/"))
+        assertFalse(PwaPrivacyAndAuthGuard.isBlockedHost("www.tiktok.com"))
+    }
 }
