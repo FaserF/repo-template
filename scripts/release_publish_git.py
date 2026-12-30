@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable
@@ -16,14 +17,26 @@ RELEASE_STAMP_PATTERNS: tuple[str, ...] = (
     "pyproject.toml",
     "package.json",
     "frontend-template/**/package.json",
+    "frontend-template/scaffold/*.template",
+    "frontend-template/scaffold/*/package.json.template",
+    "frontend-template/shared-tokens/*",
+    "frontend-template/ha-ui/tokens.css.ts",
+    "frontend-template/ui-core/src/tokens.generated.ts",
+    "pages-template/package.json",
+    "website-template/package.json",
+    "android-packages/design-tokens/src/main/kotlin/de/faserf/tokens/*.kt",
     "packages/*/package.json",
     "packages/*/pyproject.toml",
+    "packages/FaserF.Jellyfin.Common/FaserF.Jellyfin.Common.csproj",
+    "packages/faserf-agy-suite/scripts/gates/*.py",
     "config.yaml",
     "app-identity.json",
     "VERSION",
     "Cargo.toml",
     "CHANGELOG.md",
+    "docs/*.md",
     "scripts/*.py",
+    "scripts/fleet_sync/constants.py",
     ".github/template-sync.json",
     ".github/ISSUE_TEMPLATE/*.yml",
     ".github/ISSUE_TEMPLATE/*.yaml",
@@ -124,6 +137,26 @@ def _push_head_with_rebase_retry(
         subprocess.run(["git", "tag", "-f", target_tag], check=True)
 
 
+def _sync_repo_template_artifacts() -> None:
+    """Keep lockstep version stamps, generated tokens, and gate mirrors aligned."""
+    stamp_script = pathlib.Path("scripts/version_stamp.py")
+    if stamp_script.is_file() and pathlib.Path("VERSION").is_file():
+        subprocess.run([sys.executable, str(stamp_script)], check=True)
+    tokens_script = pathlib.Path("scripts/generate_tokens.mjs")
+    if tokens_script.is_file():
+        node_bin = shutil.which("node")
+        if node_bin:
+            subprocess.run([node_bin, str(tokens_script)], check=True)
+        else:
+            print(
+                "::warning::node not found; skipping scripts/generate_tokens.mjs",
+                file=sys.stderr,
+            )
+    sync_gates_script = pathlib.Path("scripts/sync_gates.py")
+    if sync_gates_script.is_file():
+        subprocess.run([sys.executable, str(sync_gates_script)], check=True)
+
+
 def cmd_git_bump_tag(write_gh_output: Callable[..., None]) -> int:
     target_ver = os.environ["TARGET_VER"]
     target_tag = os.environ["TARGET_TAG"]
@@ -135,6 +168,7 @@ def cmd_git_bump_tag(write_gh_output: Callable[..., None]) -> int:
     upd = pathlib.Path("/tmp/fleet-scripts/update_templates.py")
     if upd.is_file():
         subprocess.run([sys.executable, str(upd), target_ver], check=False)
+    _sync_repo_template_artifacts()
     _git_identity()
     _stage_existing_paths(RELEASE_STAMP_PATTERNS)
     _sync_identity_and_stage()
@@ -209,6 +243,7 @@ def cmd_post_dev_bump() -> int:
     upd = pathlib.Path("/tmp/fleet-scripts/update_templates.py")
     if upd.is_file():
         subprocess.run([sys.executable, str(upd), new_dev], check=False)
+    _sync_repo_template_artifacts()
     _git_identity()
     _stage_existing_paths(
         tuple(p for p in RELEASE_STAMP_PATTERNS if p != "CHANGELOG.md")

@@ -91,6 +91,7 @@ jobs:
         with:
           python-version: "3.14"
       - run: python scripts/version_stamp.py --check
+      - run: python scripts/sync_gates.py --check
       - name: Fast deterministic release preflight
         run: python scripts/release_fast_preflight.py --repo-root .
 

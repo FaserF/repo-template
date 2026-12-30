@@ -11,7 +11,7 @@ import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-__version__ = "12.6.10"
+__version__ = "12.7.0"
 
 DEFAULT_MAX_LINES = 500
 HARD_MAX_LINES = 500
