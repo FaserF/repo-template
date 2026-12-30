@@ -45,7 +45,14 @@ class TmdbWatchProviderClient(
             val proxyResult = fetchFromSeerrDiscover(proxyBase, config, services, region, contentType, page, isHubProxy)
             if (proxyResult.isSuccess) return@withContext proxyResult
             proxyError = proxyResult.exceptionOrNull()
-            onLog("W", "Seerr proxy discover failed, attempting TMDB fallback", proxyError)
+            val hubFallback = config.mediaHubUrl.trim().trimEnd('/')
+            if (!isHubProxy && hubFallback.isNotEmpty() && !hubFallback.equals(proxyBase, ignoreCase = true)) {
+                onLog("W", "Seerr proxy discover failed, attempting Media Hub proxy fallback", proxyError)
+                val hubResult = fetchFromSeerrDiscover(hubFallback, config, services, region, contentType, page, isMediaHubProxy = true)
+                if (hubResult.isSuccess) return@withContext hubResult
+                proxyError = hubResult.exceptionOrNull() ?: proxyError
+            }
+            onLog("W", "Seerr/Hub proxy discover failed, attempting TMDB fallback", proxyError)
         }
 
         if (config.tmdbApiToken.isBlank()) {
@@ -74,7 +81,14 @@ class TmdbWatchProviderClient(
             val proxyResult = fetchFromSeerrSearch(proxyBase, config, services, region, cleanQuery, page, isHubProxy)
             if (proxyResult.isSuccess) return@withContext proxyResult
             proxyError = proxyResult.exceptionOrNull()
-            onLog("W", "Seerr proxy search failed, attempting TMDB fallback", proxyError)
+            val hubFallback = config.mediaHubUrl.trim().trimEnd('/')
+            if (!isHubProxy && hubFallback.isNotEmpty() && !hubFallback.equals(proxyBase, ignoreCase = true)) {
+                onLog("W", "Seerr proxy search failed, attempting Media Hub proxy fallback", proxyError)
+                val hubResult = fetchFromSeerrSearch(hubFallback, config, services, region, cleanQuery, page, isMediaHubProxy = true)
+                if (hubResult.isSuccess) return@withContext hubResult
+                proxyError = hubResult.exceptionOrNull() ?: proxyError
+            }
+            onLog("W", "Seerr/Hub proxy search failed, attempting TMDB fallback", proxyError)
         }
 
         if (config.tmdbApiToken.isBlank()) {

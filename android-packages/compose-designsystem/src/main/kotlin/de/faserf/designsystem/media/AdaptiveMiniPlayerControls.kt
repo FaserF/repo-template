@@ -168,16 +168,6 @@ internal fun MiniPlayerTopContextRow(
                     )
                 }
             }
-        } else if (envelope.canHandoff && onOpenHandoff != null) {
-            Icon(
-                imageVector = Icons.Rounded.Cast,
-                contentDescription = "Handoff",
-                tint = cs.primary.copy(alpha = 0.9f),
-                modifier = Modifier
-                    .size(16.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onOpenHandoff),
-            )
         }
     }
 }

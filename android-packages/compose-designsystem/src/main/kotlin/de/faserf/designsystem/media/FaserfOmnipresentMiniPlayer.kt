@@ -261,8 +261,10 @@ private fun PhoneDockIslandPlayer(
     }
     Surface(
         shape = shape,
-        color = cs.surfaceContainerHigh.copy(alpha = look.defaultTintAlpha.coerceIn(0.76f, 1.0f)),
-        border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.5f)),
+        color = cs.surfaceContainerHigh.copy(alpha = look.defaultTintAlpha.coerceIn(0.96f, 1.0f)),
+        border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.55f)),
+        tonalElevation = 6.dp,
+        shadowElevation = 8.dp,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
@@ -294,8 +296,8 @@ private fun PhoneDockIslandPlayer(
                         .background(cs.surfaceContainerHighest),
                     contentAlignment = Alignment.Center,
                 ) {
+                    Icon(envelopeIcon(envelope), null, tint = cs.primary.copy(alpha = 0.85f), modifier = Modifier.size(19.dp))
                     if (artworkSlot != null) artworkSlot()
-                    else Icon(envelopeIcon(envelope), null, tint = cs.primary, modifier = Modifier.size(19.dp))
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
