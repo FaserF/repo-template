@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-__version__ = "12.7.0"
+__version__ = "12.7.1"
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$")
 ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")

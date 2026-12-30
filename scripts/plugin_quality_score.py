@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
-__version__ = "12.7.0"
+__version__ = "12.7.1"
 
 QUALITY_TIER_ORDER: dict[str, int] = {
     "bronze": 0,

@@ -1,5 +1,18 @@
 # Changelog
 
+## 12.7.1 (2026-12-30)
+
+### ✨ New Features
+
+- **agy-suite:** Add cevlon log-audit area and hex trace-id dedup ([2123d447](https://github.com/FaserF/repo-template/commit/2123d447))
+
+### 🐛 Bug Fixes
+
+- **e2e:** Pre-init adb key and disable snapshot load for KVM emulator ([a18d9183](https://github.com/FaserF/repo-template/commit/a18d9183))
+- **agy-suite:** Extract log_audit_parser, fix pino/tz/addon filters & fast docker tail ([3c40edd8](https://github.com/FaserF/repo-template/commit/3c40edd8))
+- **agy-suite:** Detect URL token leaks, fix INFO level classification & markdown truncation notice ([fe3e59b8](https://github.com/FaserF/repo-template/commit/fe3e59b8))
+- **ai-core:** Mark single-caller TTLLRUCache future exception retrieved ([0f09f967](https://github.com/FaserF/repo-template/commit/0f09f967))
+
 ## 12.7.0 (2026-12-30)
 
 ### ✨ New Features

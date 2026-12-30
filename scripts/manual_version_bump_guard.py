@@ -10,7 +10,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-__version__ = "12.7.0"
+__version__ = "12.7.1"
 
 _SKIP_MARKERS = (
     "🚀 release(",
