@@ -111,30 +111,56 @@ class DirectSpotifyClient(
         shelves
     }
 
-    suspend fun fetchLikedTracks(limit: Int = 50): List<PlaybackTrack> = withContext(Dispatchers.IO) {
+    suspend fun fetchLikedTracks(limit: Int = 2000): List<PlaybackTrack> = withContext(Dispatchers.IO) {
         val token = ensureAccessToken() ?: return@withContext emptyList()
         val (tier, strict) = currentPolicy()
-        val body = getJson("$apiBaseUrl/v1/me/tracks?limit=${limit.coerceIn(1, 50)}", token) ?: return@withContext emptyList()
-        parseSavedTracks(body).filter { allowTrack(it, tier, strict) }
+        val maxItems = limit.coerceIn(1, 2000)
+        val collected = mutableListOf<PlaybackTrack>()
+        var nextUrl: String? = "$apiBaseUrl/v1/me/tracks?limit=${minOf(50, maxItems)}"
+        var pages = 0
+        while (!nextUrl.isNullOrBlank() && collected.size < maxItems && pages < 45) {
+            val body = getJson(nextUrl, token) ?: break
+            collected += parseSavedTracks(body).filter { allowTrack(it, tier, strict) }
+            nextUrl = runCatching { JSONObject(body).optString("next").takeIf { it.isNotBlank() && it != "null" } }.getOrNull()
+            pages++
+        }
+        collected.distinctBy { it.id }.take(maxItems)
     }
 
-    suspend fun fetchUserPlaylists(limit: Int = 40): List<DirectPlaylistSummary> = withContext(Dispatchers.IO) {
+    suspend fun fetchUserPlaylists(limit: Int = 200): List<DirectPlaylistSummary> = withContext(Dispatchers.IO) {
         val token = ensureAccessToken() ?: return@withContext emptyList()
         val (tier, strict) = currentPolicy()
         if (!FreeTierContentPolicy.shouldSyncCategory(PolicyProvider.SPOTIFY, tier, MediaContentCategory.PLAYLISTS, strict)) {
             return@withContext emptyList()
         }
-        val body = getJson("$apiBaseUrl/v1/me/playlists?limit=${limit.coerceIn(1, 50)}", token) ?: return@withContext emptyList()
-        parsePlaylists(body)
+        val maxItems = limit.coerceIn(1, 200)
+        val collected = mutableListOf<DirectPlaylistSummary>()
+        var nextUrl: String? = "$apiBaseUrl/v1/me/playlists?limit=${minOf(50, maxItems)}"
+        var pages = 0
+        while (!nextUrl.isNullOrBlank() && collected.size < maxItems && pages < 10) {
+            val body = getJson(nextUrl, token) ?: break
+            collected += parsePlaylists(body)
+            nextUrl = runCatching { JSONObject(body).optString("next").takeIf { it.isNotBlank() && it != "null" } }.getOrNull()
+            pages++
+        }
+        collected.distinctBy { it.id }.take(maxItems)
     }
 
-    suspend fun fetchPlaylistTracks(playlistId: String, limit: Int = 100): List<PlaybackTrack> = withContext(Dispatchers.IO) {
+    suspend fun fetchPlaylistTracks(playlistId: String, limit: Int = 2000): List<PlaybackTrack> = withContext(Dispatchers.IO) {
         val cleanId = playlistId.trim().takeIf { it.isNotEmpty() } ?: return@withContext emptyList()
         val token = ensureAccessToken() ?: return@withContext emptyList()
         val (tier, strict) = currentPolicy()
-        val body = getJson("$apiBaseUrl/v1/playlists/${URLEncoder.encode(cleanId, "UTF-8")}/tracks?limit=${limit.coerceIn(1, 100)}", token)
-            ?: return@withContext emptyList()
-        parsePlaylistTracks(body).filter { allowTrack(it, tier, strict) }
+        val maxItems = limit.coerceIn(1, 2000)
+        val collected = mutableListOf<PlaybackTrack>()
+        var nextUrl: String? = "$apiBaseUrl/v1/playlists/${URLEncoder.encode(cleanId, "UTF-8")}/tracks?limit=${minOf(100, maxItems)}"
+        var pages = 0
+        while (!nextUrl.isNullOrBlank() && collected.size < maxItems && pages < 25) {
+            val body = getJson(nextUrl, token) ?: break
+            collected += parsePlaylistTracks(body).filter { allowTrack(it, tier, strict) }
+            nextUrl = runCatching { JSONObject(body).optString("next").takeIf { it.isNotBlank() && it != "null" } }.getOrNull()
+            pages++
+        }
+        collected.distinctBy { it.id }.take(maxItems)
     }
 
     suspend fun fetchSavedAlbums(limit: Int = 30): List<MediaHubShelf> = withContext(Dispatchers.IO) {
