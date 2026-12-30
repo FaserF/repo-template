@@ -14,7 +14,7 @@ import tempfile
 import time
 from pathlib import Path
 
-__version__ = "12.6.7"
+__version__ = "12.6.8"
 
 try:
     from scripts import gate_refs

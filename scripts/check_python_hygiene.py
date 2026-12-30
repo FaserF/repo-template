@@ -19,7 +19,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-__version__ = "12.6.7"
+__version__ = "12.6.8"
 
 SKIP_DIRS = {
     ".git",

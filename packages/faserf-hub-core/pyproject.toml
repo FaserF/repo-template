@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "faserf-hub-core"
-version = "12.6.7"
+version = "12.6.8"
 description = "Shared hub runtime primitives for cryptographic action receipts, visual automation graphs, fast voice talker routing, and SQLite notification failover outbox"
 readme = "README.md"
 license = "MIT"

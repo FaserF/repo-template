@@ -74,7 +74,7 @@ except ImportError:
         cmd_nuget_publish,
     )
 
-__version__ = "12.6.7"
+__version__ = "12.6.8"
 
 __all__ = [
     "_RELEASE_STAMP_PATTERNS",

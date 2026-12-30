@@ -10,7 +10,7 @@ import stat
 import sys
 from pathlib import Path
 
-__version__ = "12.6.7"
+__version__ = "12.6.8"
 
 GATE_FILES: tuple[str, ...] = (
     "repo_config.py",

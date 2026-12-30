@@ -17,7 +17,7 @@ try:
 except ImportError:
     from github_api import GitHubScriptError, github_request  # type: ignore[import-not-found,no-redef]
 
-__version__ = "12.6.7"
+__version__ = "12.6.8"
 
 
 @dataclass(frozen=True)

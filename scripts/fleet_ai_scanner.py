@@ -23,7 +23,7 @@ from typing import Any
 
 import yaml
 
-__version__ = "12.6.7"
+__version__ = "12.6.8"
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 log = logging.getLogger("fleet_ai_scanner")

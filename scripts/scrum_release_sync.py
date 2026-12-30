@@ -9,7 +9,7 @@ import sys
 import urllib.error
 import urllib.request
 
-__version__ = "12.6.7"
+__version__ = "12.6.8"
 
 CHANNEL_RANK = {"dev": 1, "beta": 2, "rc": 3, "stable": 4}
 FIXED_LABELS = ("fixed:dev", "fixed:beta", "fixed:rc", "fixed:stable")

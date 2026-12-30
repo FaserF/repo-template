@@ -1,5 +1,19 @@
 # Changelog
 
+## 12.6.8 (2026-12-30)
+
+### ✨ New Features
+
+- **media-core,cinema-protocol-core:** Full library pagination & shared PlaybackGuardState ([6f2ba389](https://github.com/FaserF/repo-template/commit/6f2ba389))
+- **shorts-core,pwa-engine-core:** Add Shorts/Reels/TikTok PWA services, mix planner, and cross-platform taste sync ([b78fa429](https://github.com/FaserF/repo-template/commit/b78fa429))
+- **cast-core:** Add encrypted LAN PhoneStreamRelayServer ([23bb6953](https://github.com/FaserF/repo-template/commit/23bb6953))
+
+### 🐛 Bug Fixes
+
+- **designsystem:** Localize FaserfDeepLinkPreviewModal strings (en/de) ([4bdcabd9](https://github.com/FaserF/repo-template/commit/4bdcabd9))
+- **media,designsystem,streaming:** YTM guest mode, opaque mini-player, single cast icon, scrim & hub proxy fallback ([0a19c785](https://github.com/FaserF/repo-template/commit/0a19c785))
+- **designsystem,notify:** Fix stale voice search state closure and default notification contentIntent ([e421e748](https://github.com/FaserF/repo-template/commit/e421e748))
+
 ## 12.6.7 (2026-12-29)
 
 ### ✨ New Features

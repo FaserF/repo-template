@@ -13,7 +13,7 @@ from typing import Any
 from docs_quality_rules import SKIP_DIR_NAMES, UNSUPPORTED_MEDIA_EXTS
 
 _LOGGER = logging.getLogger(__name__)
-__version__ = "12.6.7"
+__version__ = "12.6.8"
 
 _FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 _ATTR_RE = re.compile(r"""\b([a-zA-Z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))""")
