@@ -19,6 +19,10 @@ object SmartAutomationPresetsPower {
 
     private val WEEKDAYS = setOf("SUN", "MON", "TUE", "WED", "THU")
     private val WEEKEND = setOf("FRI", "SAT")
+    val DEFAULT_AUTO_ROTATE_PACKAGES: List<String> = listOf(
+        "com.google.android.apps.photos",
+        "app.morphe.android.apps.photos",
+    )
 
     fun all(homeWifiSsidPattern: String = ""): List<AutomationRule> = listOf(
         AutomationRule(
@@ -55,11 +59,11 @@ object SmartAutomationPresetsPower {
         AutomationRule(
             id = PRESET_AUTO_ROTATE_ALLOWLIST,
             name = "Smart Auto-Rotate (Photos Only)",
-            description = "Keeps Auto-Rotate OFF system-wide and enables it automatically only while selected apps (default: Google Photos) are open.",
+            description = "Keeps Auto-Rotate OFF system-wide and enables it automatically only while selected apps (default: official & Morphe Google Photos) are open.",
             domain = AutomationDomain.DEVICE,
             enabled = false,
             isPreset = true,
-            triggers = listOf(TriggerSpec.ForegroundApp(listOf("com.google.android.apps.photos"))),
+            triggers = listOf(TriggerSpec.ForegroundApp(DEFAULT_AUTO_ROTATE_PACKAGES)),
             actions = listOf(ActionSpec.DeviceControlAction(DeviceControlKind.AUTO_ROTATE, "on")),
             exitActions = listOf(ActionSpec.DeviceControlAction(DeviceControlKind.AUTO_ROTATE, "off")),
             tags = listOf("display", "rotate", "personal"),

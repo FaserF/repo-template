@@ -216,4 +216,16 @@ class AutomationEngineAndPresetsTest {
         store.save(listOf(confirmRule, urlRule, simRule))
         assertEquals(listOf(confirmRule, urlRule, simRule), store.load())
     }
+
+    @Test
+    fun autoRotateAllowlistIncludesOfficialAndMorphePhotos() {
+        val preset = SmartAutomationPresets.all()
+            .first { it.id == SmartAutomationPresetsPower.PRESET_AUTO_ROTATE_ALLOWLIST }
+        val fg = preset.triggers.filterIsInstance<TriggerSpec.ForegroundApp>().single()
+        assertEquals(
+            listOf("com.google.android.apps.photos", "app.morphe.android.apps.photos"),
+            fg.packages,
+        )
+        assertTrue(SmartAutomationPresetsPower.DEFAULT_AUTO_ROTATE_PACKAGES.contains("app.morphe.android.apps.photos"))
+    }
 }
