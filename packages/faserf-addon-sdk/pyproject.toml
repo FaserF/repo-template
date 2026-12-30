@@ -9,10 +9,10 @@ description = "Standardized auth, HA Supervisor discovery, and terminal bridge h
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.14"
-dependencies = ["faserf-update-core>=12.6.7"]
+dependencies = ["faserf-update-core>=12.6.8"]
 
 [project.optional-dependencies]
-update = ["faserf-update-core>=12.6.7", "aiohttp>=3.9"]
+update = ["faserf-update-core>=12.6.8", "aiohttp>=3.9"]
 # Centralized fleet test/lint toolchain for Home Assistant add-on repositories
 # (no Home Assistant core / pytest-homeassistant-custom-component needed).
 test = [
