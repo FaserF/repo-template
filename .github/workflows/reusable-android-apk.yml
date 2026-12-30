@@ -22,7 +22,7 @@ on:
       java_version:
         description: "JDK version"
         type: string
-        default: "21"
+        default: "25"
       use_gradlew:
         description: "Use repository ./gradlew wrapper if present"
         type: boolean

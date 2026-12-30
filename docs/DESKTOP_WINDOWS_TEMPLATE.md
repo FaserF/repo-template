@@ -11,7 +11,7 @@ Published to GitHub Packages (`https://maven.pkg.github.com/FaserF/repo-template
 | `de.faserf:desktop-shell-core:10.1.0` | `FaserfDesktopTheme` (guaranteed explicit `LocalContentColor`), `FaserfNavigationScaffold` (collapsible `228.dp`/`68.dp` sidebar, 10-ft TV mode, `testTag` support, pinned footer), `FaserfGlassCard`, `FaserfHeroBanner`, `FaserfContinuityBar`, `FaserfEmptyState`, `Win32DesktopChrome` (DWM dark mode, rounded corners, Mica/Acrylic, `WM_SETICON`), `Win32SystemTray` (FFM `Shell_NotifyIconW` + `CreatePopupMenu`). |
 | `de.faserf:desktop-windows-core:10.1.0` | Pure JDK 25 FFM Windows utilities: `WindowsRegistry`, `WindowPlacement`, `DisplayRecovery`, `WindowsDisplay`, `WindowsDisplayMatching`, `WindowsToastBridge`, `WindowsPermissionsInspector`, `WindowsAccessibility`, `XInputGamepads`, `DesktopSecretStore` (Win32 DPAPI), `Appcast`/`UpdateSignature`/`WindowsUpdater`, and `DesktopControlServer`/`DesktopControlCli` (`AttachConsole(-1)`, loopback Bearer `control.json`) built on `de.faserf:app-control-core:10.1.0`. |
 
-> **JDK Split:** Keep **Temurin JDK 21** as default `JAVA_HOME` for Android (`AGP 8.7.3`) and point isolated desktop builds at **Temurin JDK 25** via `kotlin { jvmToolchain(25) }`.
+> **JDK Unification:** Use **Temurin JDK 25** as the default `JAVA_HOME` for both Android (`AGP 9.x` / Gradle `9.9.4`) and isolated Desktop builds (`kotlin { jvmToolchain(25) }`), while keeping the Android bytecode target at JVM 17.
 
 ## 2. Single-Source Cross-Platform Icon Generator
 

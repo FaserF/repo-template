@@ -26,7 +26,7 @@ on:
       java_version:
         description: "JDK version"
         type: string
-        default: "21"
+        default: "25"
       dart_defines:
         description: "Extra --dart-define flags for flutter build apk"
         type: string

@@ -118,7 +118,7 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
 
       - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
         with:
@@ -215,7 +215,7 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
 
@@ -224,11 +224,6 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon :app-control-core:publishToMavenLocal :notify-core:publishToMavenLocal :switchcraft-core:publishToMavenLocal
-
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
-        with:
-          distribution: temurin
-          java-version: "25"
 
       - name: Test de.faserf Desktop JDK 25 Maven JARs
         working-directory: desktop-packages
