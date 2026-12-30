@@ -4,4 +4,8 @@
     <string name="ds_audio_and_subtitles">Audio &amp; Untertitel</string>
     <string name="ds_couch_start">Starten</string>
     <string name="ds_couch_rotate_link">Link erneuern</string>
+    <string name="ds_deeplink_resolving">Link wird aufgelöst…</string>
+    <string name="ds_deeplink_join_together">Hybrid Jam &amp; Together-Raum beitreten</string>
+    <string name="ds_deeplink_open_together">Together-Übersicht öffnen</string>
+    <string name="ds_deeplink_queue">Warteschlange</string>
 </resources>
