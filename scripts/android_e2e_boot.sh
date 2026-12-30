@@ -136,6 +136,11 @@ try_kvm_emulator() {
   export ANDROID_AVD_HOME="$HOME/.android/avd"
   mkdir -p "$ANDROID_AVD_HOME"
 
+  # Ensure adbkey/adbkey.pub exist before the emulator guest boots so adbd trusts host adb.
+  adb kill-server >/dev/null 2>&1 || true
+  adb start-server >/dev/null 2>&1 || true
+  export ADB_VENDOR_KEYS="${ANDROID_USER_HOME}/adbkey"
+
   local avd_name="faserf-${DEVICE_PROFILE}-${EMULATOR_API_LEVEL}"
   local avd_path="${ANDROID_AVD_HOME}/${avd_name}.avd"
   if [ ! -f "${ANDROID_AVD_HOME}/${avd_name}.ini" ]; then
@@ -152,7 +157,7 @@ try_kvm_emulator() {
   echo "Launching headless Android Emulator (${avd_name})..."
   nohup "$sdk/emulator/emulator" -avd "$avd_name" \
     -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect \
-    -no-snapshot-save -memory "${EMULATOR_MEMORY_MB:-3072}" -cores "${EMULATOR_CORES:-4}" \
+    -no-snapshot-load -no-snapshot-save -memory "${EMULATOR_MEMORY_MB:-3072}" -cores "${EMULATOR_CORES:-4}" \
     > .e2e-out/emulator.log 2>&1 &
   echo $! > /tmp/faserf-emulator.pid
   STARTED_EMULATOR="true"
