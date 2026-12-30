@@ -50,6 +50,12 @@ async function installInterceptors(ctx) {
       record("prompt", msg);
       return defVal || "";
     };
+    const origFetch = window.fetch;
+    window.__FASERF_FETCH_COUNT__ = 0;
+    window.fetch = function () {
+      window.__FASERF_FETCH_COUNT__ += 1;
+      return origFetch.apply(this, arguments);
+    };
     const origClick = HTMLAnchorElement.prototype.click;
     HTMLAnchorElement.prototype.click = function () {
       const href = this.getAttribute("href") || "";
@@ -174,6 +180,105 @@ async function checkCompactScrollability(page, base, route, errs) {
 }
 
 /**
+ * Dynamically click every visible, enabled control on the current route using realistic
+ * pointerDown -> pointerMove(+2,+2) -> pointerUp -> click jitter, asserting an observable
+ * DOM, URL, ARIA, blocked-nav, or fetch delta (strict NO_OP detection).
+ */
+export async function auditRouteButtons({
+  page,
+  routeLabel,
+  errs,
+  allowlistLabels = [],
+  maxButtons = 25,
+  strictNoOp = true,
+}) {
+  const dangerousRe = /\b(logout|log out|sign out|delete|remove|reset|purge|uninstall|factory|wipe)\b/i;
+  const allowSet = new Set(allowlistLabels.map((s) => s.toLowerCase()));
+  const candidates = await page.evaluate(() => {
+    const out = [];
+    const seen = new Set();
+    const els = document.querySelectorAll('button, [role="button"], [role="tab"], [role="switch"]');
+    for (let i = 0; i < els.length; i += 1) {
+      const el = els[i];
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 4 || rect.height < 4) continue;
+      if (el.disabled || el.getAttribute("aria-disabled") === "true") continue;
+      if (el.getAttribute("aria-current") === "page") continue;
+      const label = (
+        el.getAttribute("aria-label") ||
+        el.getAttribute("title") ||
+        el.textContent ||
+        ""
+      ).trim().replace(/\s+/g, " ").slice(0, 64);
+      const key = `${label}#${el.getAttribute("role") || el.tagName}`;
+      if (!label || seen.has(key)) continue;
+      seen.add(key);
+      el.setAttribute("data-faserf-audit-idx", String(out.length));
+      out.push({ idx: out.length, label, x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+    }
+    return out;
+  });
+
+  let tested = 0;
+  for (const cand of candidates.slice(0, maxButtons)) {
+    if (dangerousRe.test(cand.label) || allowSet.has(cand.label.toLowerCase())) continue;
+    const before = await page.evaluate(() => ({
+      url: location.href,
+      htmlLen: document.body ? document.body.innerHTML.length : 0,
+      ariaSnap: [...document.querySelectorAll("[aria-expanded],[aria-selected],[aria-checked],[aria-pressed]")]
+        .map((e) => `${e.getAttribute("aria-expanded")}:${e.getAttribute("aria-selected")}:${e.getAttribute("aria-checked")}:${e.getAttribute("aria-pressed")}`)
+        .join("|"),
+      blockedLen: (window.__FASERF_BLOCKED_NAV__ || []).length,
+      fetchCount: window.__FASERF_FETCH_COUNT__ || 0,
+      activeTag: document.activeElement ? document.activeElement.tagName : "",
+    }));
+    const target = page.locator(`[data-faserf-audit-idx="${cand.idx}"]`).first();
+    if ((await target.count()) === 0 || !(await target.isVisible().catch(() => false))) continue;
+    const box = await target.boundingBox().catch(() => null);
+    if (box) {
+      const cx = box.x + box.width / 2;
+      const cy = box.y + box.height / 2;
+      await page.mouse.move(cx, cy);
+      await page.mouse.down();
+      await page.mouse.move(cx + 2, cy + 2);
+      await page.mouse.up();
+    } else {
+      await target.click({ timeout: 2500 }).catch(() => {});
+    }
+    await page.waitForTimeout(180);
+    const after = await page.evaluate(() => ({
+      url: location.href,
+      htmlLen: document.body ? document.body.innerHTML.length : 0,
+      ariaSnap: [...document.querySelectorAll("[aria-expanded],[aria-selected],[aria-checked],[aria-pressed]")]
+        .map((e) => `${e.getAttribute("aria-expanded")}:${e.getAttribute("aria-selected")}:${e.getAttribute("aria-checked")}:${e.getAttribute("aria-pressed")}`)
+        .join("|"),
+      blockedLen: (window.__FASERF_BLOCKED_NAV__ || []).length,
+      fetchCount: window.__FASERF_FETCH_COUNT__ || 0,
+      activeTag: document.activeElement ? document.activeElement.tagName : "",
+    }));
+    const changed =
+      before.url !== after.url ||
+      before.htmlLen !== after.htmlLen ||
+      before.ariaSnap !== after.ariaSnap ||
+      before.blockedLen !== after.blockedLen ||
+      before.fetchCount !== after.fetchCount ||
+      (before.activeTag !== after.activeTag && after.activeTag === "INPUT");
+    tested += 1;
+    if (!changed && strictNoOp) {
+      errs.push(`[crawl ${routeLabel}] [NO_OP] button="${cand.label}" produced no DOM/URL/ARIA/fetch/nav delta`);
+    }
+    if (before.url !== after.url) {
+      await page.goBack({ waitUntil: "domcontentloaded", timeout: 10000 }).catch(() => {});
+      await waitForSkeletonsToClear(page, 1500);
+    } else {
+      await page.keyboard.press("Escape").catch(() => {});
+      await page.waitForTimeout(80);
+    }
+  }
+  return tested;
+}
+
+/**
  * Run autonomous SPA crawler over discovered routes & sidebar nav buttons.
  */
 export async function runSpaCrawl({
@@ -184,6 +289,8 @@ export async function runSpaCrawl({
   waitMs = 3500,
   haMockScriptPath = "",
   haMock = false,
+  auditButtons = false,
+  allowlistLabels = [],
   errs,
 }) {
   const baseOrigin = new URL(base).origin;
@@ -231,6 +338,9 @@ export async function runSpaCrawl({
       await page.goto(`${base}${route}`, { waitUntil: "domcontentloaded", timeout: 25000 });
       await waitForSkeletonsToClear(page, waitMs);
       await auditCurrentView(page, route, errs);
+      if (auditButtons) {
+        await auditRouteButtons({ page, routeLabel: route, errs, allowlistLabels });
+      }
 
       const discovered = await discoverInternalTargets(page, baseOrigin);
       for (const r of discovered.routes) {

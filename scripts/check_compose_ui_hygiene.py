@@ -9,6 +9,7 @@ Checks:
 5. NON_OBSERVABLE_LOCALE: Locale.getDefault() inside @Composable function bodies.
 6. WEBVIEW_MISSING_ONRELEASE: AndroidView(...) instantiating WebView(...) without onRelease.
 7. COOKIE_REMOVE_ALL: removeAllCookies(...) outside dedicated reset helpers.
+8. UNCONDITIONAL_MAIN_POINTER_CONSUME: awaitPointerEvent(PointerEventPass.Main) unconditionally consuming all changes without isConsumed/changedToUp/touchSlop guards.
 """
 
 from __future__ import annotations
@@ -37,6 +38,13 @@ LOCALE_DEFAULT_RE = re.compile(r"\bLocale\.getDefault\s*\(")
 ANDROID_VIEW_RE = re.compile(r"\bAndroidView\s*\(")
 WEBVIEW_CTOR_RE = re.compile(r"\bWebView\s*\(")
 REMOVE_ALL_COOKIES_RE = re.compile(r"\.removeAllCookies\s*\(")
+MAIN_POINTER_EVENT_RE = re.compile(
+    r"\bawaitPointerEvent\s*\(\s*(?:androidx\.compose\.ui\.input\.pointer\.)?PointerEventPass\.Main\s*\)"
+)
+UNCONDITIONAL_CONSUME_RE = re.compile(r"\bchanges\.forEach\s*\{\s*it\.consume\s*\(\s*\)\s*\}")
+SAFE_POINTER_GUARD_RE = re.compile(
+    r"\b(?:isConsumed|changedToUp|changedToUpIgnoreConsumed|touchSlop|pressed)\b"
+)
 ALLOWED_COOKIE_RESET_FILES = {"WebResetHelper.kt", "PrivacyResetManager.kt"}
 
 
@@ -160,6 +168,15 @@ def scan_kotlin_file(path: pathlib.Path, raw: str) -> list[str]:
                     f"{path}:{ln}: [COOKIE_REMOVE_ALL] Avoid removeAllCookies(); clear cookies scoped to the target origin"
                 )
 
+        # 8. UNCONDITIONAL_MAIN_POINTER_CONSUME cancels child clickable taps on sub-slop jitter
+        for pm in MAIN_POINTER_EVENT_RE.finditer(code):
+            snippet = code[pm.start() : pm.start() + 260]
+            if UNCONDITIONAL_CONSUME_RE.search(snippet) and not SAFE_POINTER_GUARD_RE.search(snippet):
+                ln = _line_no(code, pm.start())
+                errors.append(
+                    f"{path}:{ln}: [UNCONDITIONAL_MAIN_POINTER_CONSUME] Do not unconditionally consume all changes on PointerEventPass.Main; guard with isConsumed/changedToUpIgnoreConsumed/touchSlop (use Modifier.faserfBlockUnderlyingTouches())"
+                )
+
     return errors
 
 
@@ -263,6 +280,30 @@ def self_test() -> int:
     }
     """
     bad_cookie = "fun clear() { CookieManager.getInstance().removeAllCookies(null) }\n"
+    bad_pointer = """
+    fun Modifier.trap(): Modifier = pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Main)
+                event.changes.forEach { it.consume() }
+            }
+        }
+    }
+    """
+    good_pointer = """
+    fun Modifier.guard(): Modifier = pointerInput(Unit) {
+        val touchSlop = viewConfiguration.touchSlop
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
+            val event = awaitPointerEvent(PointerEventPass.Main)
+            for (change in event.changes) {
+                if (change.isConsumed) continue
+                if (change.changedToUpIgnoreConsumed()) change.consume()
+                else if ((change.position - down.position).getDistance() > touchSlop) change.consume()
+            }
+        }
+    }
+    """
 
     with tempfile.TemporaryDirectory() as td:
         tmp = pathlib.Path(td)
@@ -297,6 +338,11 @@ def self_test() -> int:
         )
         assert not scan_kotlin_file(tmp / "WebResetHelper.kt", bad_cookie)
         assert not scan_kotlin_file(tmp / "test" / "CookiesTest.kt", bad_cookie)
+        assert any(
+            "UNCONDITIONAL_MAIN_POINTER_CONSUME" in e
+            for e in scan_kotlin_file(tmp / "TouchBlock.kt", bad_pointer)
+        )
+        assert not scan_kotlin_file(tmp / "TouchBlock.kt", good_pointer)
 
         web_app = tmp / "web" / "src" / "App.tsx"
         web_app.parent.mkdir(parents=True)
