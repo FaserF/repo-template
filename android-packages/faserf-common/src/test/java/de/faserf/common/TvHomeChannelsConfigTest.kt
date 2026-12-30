@@ -168,15 +168,19 @@ class TvHomeChannelsConfigTest {
             savedJson = "",
             legacyRowOrder = listOf("your_apps", "tv_inputs"),
             legacyHiddenRows = emptySet(),
-            pluginShelves = listOf("streaming-hub:trending_all" to "Trending Across Services"),
+            pluginShelves = listOf(
+                "streaming-hub:trending_all" to "Retired Trending",
+                "custom-hub:featured" to "Featured Picks",
+            ),
         )
-        val pluginIdx = resolved.indexOfFirst { it.id == "plugin:streaming-hub:trending_all" }
+        assertTrue(resolved.none { it.id == "plugin:streaming-hub:trending_all" })
+        val pluginIdx = resolved.indexOfFirst { it.id == "plugin:custom-hub:featured" }
         val inputsIdx = resolved.indexOfFirst { it.id == "tv_inputs" }
         assertTrue(pluginIdx >= 0 && pluginIdx < inputsIdx)
         val decoded = TvHomeChannelsCodec.decode(TvHomeChannelsCodec.encode(resolved))
-        val shelf = decoded.first { it.id == "plugin:streaming-hub:trending_all" }
+        val shelf = decoded.first { it.id == "plugin:custom-hub:featured" }
         assertEquals(TvChannelKind.PLUGIN_SHELF, shelf.kind)
-        assertEquals("streaming-hub:trending_all", shelf.pluginShelfId)
-        assertEquals("Trending Across Services", shelf.customTitle)
+        assertEquals("custom-hub:featured", shelf.pluginShelfId)
+        assertEquals("Featured Picks", shelf.customTitle)
     }
 }
