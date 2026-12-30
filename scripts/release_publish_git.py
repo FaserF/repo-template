@@ -89,6 +89,41 @@ def _sync_identity_and_stage() -> None:
         subprocess.run(["git", "add", "--", *changed], check=True)
 
 
+def _push_head_with_rebase_retry(
+    ref_name: str, target_tag: str, max_attempts: int = 4
+) -> None:
+    for attempt in range(1, max_attempts + 1):
+        res = subprocess.run(
+            ["git", "push", "origin", f"HEAD:{ref_name}"],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if res.returncode == 0:
+            return
+        err = (res.stderr or "") + (res.stdout or "")
+        is_race = any(
+            m in err for m in ("non-fast-forward", "fetch first", "stale info")
+        )
+        if not is_race or attempt == max_attempts:
+            print(err, file=sys.stderr, end="")
+            raise subprocess.CalledProcessError(
+                res.returncode, res.args, output=res.stdout, stderr=res.stderr
+            )
+        print(
+            f"Push race on {ref_name} (attempt {attempt}/{max_attempts}); rebasing..."
+        )
+        subprocess.run(["git", "fetch", "origin", ref_name], check=True)
+        reb = subprocess.run(
+            ["git", "rebase", "-X", "theirs", f"origin/{ref_name}"],
+            check=False,
+        )
+        if reb.returncode != 0:
+            subprocess.run(["git", "rebase", "--abort"], check=False)
+            raise subprocess.CalledProcessError(reb.returncode, reb.args)
+        subprocess.run(["git", "tag", "-f", target_tag], check=True)
+
+
 def cmd_git_bump_tag(write_gh_output: Callable[..., None]) -> int:
     target_ver = os.environ["TARGET_VER"]
     target_tag = os.environ["TARGET_TAG"]
@@ -112,7 +147,7 @@ def cmd_git_bump_tag(write_gh_output: Callable[..., None]) -> int:
             check=True,
         )
     subprocess.run(["git", "tag", "-f", target_tag], check=True)
-    subprocess.run(["git", "push", "origin", f"HEAD:{ref_name}"], check=True)
+    _push_head_with_rebase_retry(ref_name, target_tag)
     subprocess.run(["git", "push", "origin", target_tag, "--force"], check=True)
     write_gh_output("created_tag", target_tag)
     return 0
