@@ -5,7 +5,7 @@ inputs:
   java_version:
     description: "Temurin JDK version"
     required: false
-    default: "21"
+    default: "25"
   sdk_packages:
     description: "Space-separated sdkmanager package specs"
     required: false

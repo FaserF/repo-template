@@ -17,7 +17,7 @@ Runs two parallel jobs with finite timeouts (`<= 30m`) and non-tag concurrency c
    - Optionally starts `mock_server_cmd`, launches the app with `--control-api <port> --data-dir <dir>`, waits for `control.json` + `faserf-ctl ping`, and runs `common_flows_dir` + `flows_dir`.
    - Stops processes, executes silent uninstall (`unins*.exe /VERYSILENT`), verifies binary removal, and uploads `.e2e-out/` artifacts (screenshots, logs, JUnit XML).
 2. **`linux-compose-e2e` (`ubuntu-latest`, 25m)**:
-   - Sets up Temurin JDK 21 (`actions/setup-java@v6`) and Gradle (`gradle/actions/setup-gradle@v6`).
+   - Sets up Temurin JDK 25 (`actions/setup-java@v6`) and Gradle (`gradle/actions/setup-gradle@v6`).
    - Optionally brings up `docker_compose_file` fixtures.
    - Runs Compose Desktop UI tests (`gradle_test_task`) under `xvfb-run`.
    - Tears down fixtures and uploads test reports.
