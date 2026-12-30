@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 
-__version__ = "12.6.8"
+__version__ = "12.6.9"
 
 SKIP_DIR_NAMES: frozenset[str] = frozenset(
     {

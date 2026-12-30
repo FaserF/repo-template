@@ -9,7 +9,7 @@ from typing import Any
 
 import yaml
 
-__version__ = "12.6.8"
+__version__ = "12.6.9"
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,63}$")
 

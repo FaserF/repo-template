@@ -14,7 +14,7 @@ if str(_HERE) not in sys.path:
 
 from readme_introspect import detect_version  # noqa: E402
 
-__version__ = "12.6.8"
+__version__ = "12.6.9"
 
 _LINK_RE = re.compile(r"\[[^\]]*\]\(([^)#\s]+)(?:#[^)\s]*)?\)")
 _IGNORE_PREFIXES = (

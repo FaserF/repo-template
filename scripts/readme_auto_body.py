@@ -28,7 +28,7 @@ def _sanitize_md_text(text: str) -> str:
     return _BARE_EMAIL_RE.sub(lambda m: f"`{m.group(1)}`", text)
 
 
-__version__ = "12.6.8"
+__version__ = "12.6.9"
 
 
 def build_auto_body(

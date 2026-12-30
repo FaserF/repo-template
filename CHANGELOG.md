@@ -1,5 +1,11 @@
 # Changelog
 
+## 12.6.9 (2026-12-30)
+
+### 🐛 Bug Fixes
+
+- **updater-core:** Exclude wear/automotive APKs and include Jellyfin assemblyGuid + HTTP error details ([b5e20926](https://github.com/FaserF/repo-template/commit/b5e20926))
+
 ## 12.6.8 (2026-12-30)
 
 ### ✨ New Features
