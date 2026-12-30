@@ -205,6 +205,10 @@ def evaluate_autopilot_stop_continuation(
         return None
     if _has_pending_timer_wait(payload):
         return None
+    payload_conv_id = str(payload.get("conversationId") or "").strip()
+    session_conv_id = str(session.get("conversation_id") or "").strip()
+    if payload_conv_id and session_conv_id and payload_conv_id != session_conv_id:
+        return None
 
     max_turn_waves = max(1, int(session.get("max_turn_waves") or ap_cfg.get("max_turn_waves", 25)))
     exec_num = int(payload.get("executionNum") or 0)
