@@ -39,14 +39,28 @@ def _parse_meta_and_logs(raw: str) -> tuple[dict[str, Any], list[str], list[str]
     return meta, items, lines
 
 
+def _docker_logs_cmd(q_name: str, max_lines: int) -> str:
+    """Seek-friendly docker logs with LogPath JSON-tail fallback if daemon hangs."""
+    n = int(max_lines)
+    py_tail = (
+        f"lp=$(docker inspect {q_name} --format '{{{{.LogPath}}}}' 2>/dev/null || true); "
+        f"if [ -n \"$lp\" ] && [ -r \"$lp\" ]; then "
+        f"tail -n {n} \"$lp\" | python3 -c \"import json,sys; "
+        f"[print(json.loads(l).get('log','').rstrip()) for l in sys.stdin if l.strip()]\" 2>/dev/null || tail -n {n} \"$lp\"; "
+        f"fi"
+    )
+    return f"(timeout 12 docker logs --tail {n} {q_name} 2>&1 || ({py_tail})) || true"
+
+
 def _probe_docker(
     host: str, container: str, window_hours: int, max_lines: int, timeout_s: int,
 ) -> dict[str, Any]:
+    _ = window_hours
     q_name = shlex.quote(container)
     cmd = (
         f"docker inspect {q_name} --format '{{{{.State.Status}}}}|{{{{.HostConfig.LogConfig.Type}}}}|{{{{json .HostConfig.LogConfig.Config}}}}' 2>/dev/null || echo 'missing||{{}}';"
         f" echo '{_LOG_META_SEP}';"
-        f" docker logs --since {int(window_hours)}h --tail {int(max_lines)} {q_name} 2>&1 || true"
+        f" {_docker_logs_cmd(q_name, max_lines)}"
     )
     res = ssh_exec(host, cmd, timeout_s=timeout_s)
     if not res.get("ok"):
@@ -124,11 +138,13 @@ def _probe_ha_addons(
     matched: list[str] = []
     for name in all_addons:
         low = name.lower()
-        if wanted and any(w in low for w in wanted):
-            matched.append(name)
-        elif prefixes and any(low.startswith(p) for p in prefixes):
-            matched.append(name)
-        elif not wanted and not prefixes:
+        if wanted:
+            if any(w in low for w in wanted):
+                matched.append(name)
+        elif prefixes:
+            if any(low.startswith(p) for p in prefixes):
+                matched.append(name)
+        else:
             matched.append(name)
     if not matched:
         return {"ok": True, "meta": {"state": "running", "addons": [], "log_driver": "", "log_config": {}}, "lines": [], "transport": res_list.get("transport", "")}
@@ -136,7 +152,7 @@ def _probe_ha_addons(
     parts: list[str] = []
     for name in matched[:15]:
         qn = shlex.quote(name)
-        parts.append(f"echo '=== {name} ==='; docker logs --since {int(window_hours)}h --tail {per_addon} {qn} 2>&1 || true")
+        parts.append(f"echo '=== {name} ==='; {_docker_logs_cmd(qn, per_addon)}")
     insp_args = " ".join(shlex.quote(n) for n in matched[:15])
     cmd = (
         f"docker inspect {insp_args} --format '{{{{.Name}}}}|{{{{.State.Status}}}}|{{{{.HostConfig.LogConfig.Type}}}}|{{{{json .HostConfig.LogConfig.Config}}}}' 2>/dev/null || true;"
@@ -178,6 +194,7 @@ def _probe_ha_addons(
 def _probe_jellyfin(
     host: str, source: dict[str, Any], window_hours: int, max_lines: int, timeout_s: int,
 ) -> dict[str, Any]:
+    _ = window_hours
     container = str(source.get("container") or "jellyfin").strip()
     plugins_dir = str(source.get("plugins_dir") or "/config/data/plugins").strip()
     qc, qp = shlex.quote(container), shlex.quote(plugins_dir)
@@ -185,7 +202,7 @@ def _probe_jellyfin(
         f"docker exec {qc} ls -1 {qp} 2>/dev/null | sort || true; echo '{_LIST_SEP}';"
         f" docker inspect {qc} --format '{{{{.State.Status}}}}|{{{{.HostConfig.LogConfig.Type}}}}|{{{{json .HostConfig.LogConfig.Config}}}}' 2>/dev/null || echo 'missing||{{}}';"
         f" echo '{_LOG_META_SEP}';"
-        f" docker logs --since {int(window_hours)}h --tail {int(max_lines)} {qc} 2>&1 || true"
+        f" {_docker_logs_cmd(qc, max_lines)}"
     )
     res = ssh_exec(host, cmd, timeout_s=timeout_s)
     if not res.get("ok"):

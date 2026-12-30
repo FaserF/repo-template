@@ -247,3 +247,66 @@ def test_swarm_review_log_audit_mode():
     assert res["ok"] is True
     assert res["mode"] == "log-audit"
     assert res["log_audit"]["dry_run"] is True
+
+
+def test_parser_pino_numeric_tz_offset_bracketed_info_and_synthetic_headers():
+    pino_info = '{"level":30,"time":1798649535410,"module":"baileys","trace":"Error: Connection was lost"}'
+    pino_warn = '{"level":40,"time":1798649535410,"msg":"retrying"}'
+    pino_err = '{"level":50,"time":1798649535410,"msg":"fatal failure"}'
+    assert log_audit._classify_line_level(pino_info) == "info"
+    assert log_audit._classify_line_level(pino_warn) == "warning"
+    assert log_audit._classify_line_level(pino_err) == "error"
+
+    ha_warn = "2026-12-30 20:44:30.989+01:00 WARNING (MainThread) [custom_components.jellyha.api] Jellyfin API error 502"
+    assert log_audit._classify_line_level(ha_warn) == "warning"
+    assert log_audit._detect_format([ha_warn]) == "ha"
+
+    bracket_info = '[2026-12-30T20:01:45.675+00:00] [INFO] [7] [main] Search results: [{"error":"none"}]'
+    assert log_audit._classify_line_level(bracket_info) == "info"
+
+    assert log_audit._detect_format(["=== app_605cee21_shielddns ===", "[supervisor]", '{"level":"info","msg":"ok"}']) == "json"
+
+
+def test_ha_addons_wanted_takes_precedence_over_prefixes():
+    def _addon_ssh(host, command, **kwargs):
+        if "grep '^app_'" in command:
+            return {
+                "ok": True,
+                "transport": "ssh",
+                "output": "app_605cee21_shielddns\napp_605cee21_whatsapp\napp_605cee21_antigravity-headless\n",
+            }
+        return {
+            "ok": True,
+            "transport": "ssh",
+            "output": (
+                '/app_605cee21_shielddns|running|json-file|{"max-size":"10m","max-file":"2"}\n'
+                "___FASERF_LOG_META___\n"
+                "=== app_605cee21_shielddns ===\n"
+                '{"ts":"2026-12-30T12:00:00Z","level":"info","msg":"ok"}\n'
+            ),
+        }
+
+    src = {"id": "shielddns-ha-addon", "addons": ["shielddns"], "addon_prefixes": ["app_605cee21_"]}
+    with patch.object(log_audit_probes, "ssh_exec", side_effect=_addon_ssh):
+        res = log_audit_probes._probe_ha_addons("ha", src, 24, 100, 15)
+    assert res["ok"] is True
+    assert res["meta"]["addons"] == ["app_605cee21_shielddns"]
+
+
+def test_docker_probe_uses_fast_timeout_tail_with_logpath_fallback():
+    captured = []
+
+    def _cap(host, command, **kwargs):
+        captured.append(command)
+        return {
+            "ok": True,
+            "transport": "ssh",
+            "output": 'running|json-file|{"max-size":"20m","max-file":"2"}\n___FASERF_LOG_META___\n{"time":"2026-12-30T12:00:00Z","level":"INFO","msg":"ok"}\n',
+        }
+
+    with patch.object(log_audit_probes, "ssh_exec", side_effect=_cap):
+        res = log_audit_probes._probe_docker("oracle", "shielddns", 24, 200, 25)
+    assert res["ok"] is True
+    assert "timeout 12 docker logs --tail 200" in captured[0]
+    assert "--since" not in captured[0]
+    assert "LogPath" in captured[0]
