@@ -111,7 +111,7 @@ jobs:
 
   publish-maven:
     runs-on: ${{ ((github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest' }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -194,16 +194,20 @@ jobs:
                   print(mod)
           PY
           )
+          PUB_TASKS=()
           for mod in "${MODULES[@]}"; do
             URL="https://maven.pkg.github.com/FaserF/repo-template/de/faserf/${mod}/${VER}/${mod}-${VER}.pom"
             HTTP_CODE=$(curl -sSL -o /dev/null -w "%{http_code}" -u "${GITHUB_ACTOR}:${GITHUB_TOKEN}" "$URL" || true)
             if [ "$HTTP_CODE" = "200" ]; then
               echo "Skipping de.faserf:${mod}:${VER} (already published)"
             else
-              echo "Publishing de.faserf:${mod}:${VER} (probe HTTP $HTTP_CODE)..."
-              ./gradlew --no-daemon ":${mod}:publishReleasePublicationToGitHubPackagesRepository"
+              echo "Queueing de.faserf:${mod}:${VER} (probe HTTP $HTTP_CODE)..."
+              PUB_TASKS+=(":${mod}:publishReleasePublicationToGitHubPackagesRepository")
             fi
           done
+          if [ "${#PUB_TASKS[@]}" -gt 0 ]; then
+            ./gradlew --no-daemon "${PUB_TASKS[@]}"
+          fi
 
   publish-desktop-maven:
     needs: publish-maven
