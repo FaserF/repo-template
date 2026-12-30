@@ -29,11 +29,14 @@ class AndroidOsDndDriver(private val context: Context) {
             filter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
     }
 
-    /** Returns true when a filter-changed broadcast likely originated from our own recent write. */
-    fun isEchoEvent(nowMs: Long = System.currentTimeMillis()): Boolean {
-        val applied = lastAppliedAtMs.get()
-        return applied > 0L && (nowMs - applied) in 0L..ECHO_GUARD_MS
+    /** Marks an external ringer/filter write originating from this app so the OS broadcast is ignored as an echo. */
+    fun markExternalSelfWrite(nowMs: Long = System.currentTimeMillis()) {
+        lastAppliedAtMs.set(nowMs)
     }
+
+    /** Returns true when a filter-changed broadcast likely originated from our own recent write. */
+    fun isEchoEvent(nowMs: Long = System.currentTimeMillis()): Boolean =
+        isWithinEchoGuard(lastAppliedAtMs.get(), nowMs)
 
     /**
      * Applies OS Do Not Disturb state if notification policy access is granted.
@@ -78,5 +81,8 @@ class AndroidOsDndDriver(private val context: Context) {
 
     companion object {
         const val ECHO_GUARD_MS: Long = 2_000L
+
+        internal fun isWithinEchoGuard(appliedAtMs: Long, nowMs: Long): Boolean =
+            appliedAtMs > 0L && (nowMs - appliedAtMs) in 0L..ECHO_GUARD_MS
     }
 }
