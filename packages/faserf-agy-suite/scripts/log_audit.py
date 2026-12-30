@@ -26,6 +26,7 @@ _TS_HA_RE = re.compile(r"^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}(?:\.\d+)?\s+(?:D
 _TS_SERILOG_RE = re.compile(r"^\[?\d{2}:\d{2}:\d{2}\]?\s*\[(?:INF|WRN|ERR|FTL|DBG|VRB)\]")
 _UUID_RE = re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.IGNORECASE)
 _HEX_RE = re.compile(r"\b0x[0-9a-f]+\b", re.IGNORECASE)
+_BARE_HEX_RE = re.compile(r"\b[0-9a-f]{12,32}\b", re.IGNORECASE)
 _NUM_RE = re.compile(r"\b\d{2,}\b")
 
 
@@ -33,6 +34,7 @@ def _normalize_signature(line: str) -> str:
     txt = _TS_ISO_RE.sub("<TS>", line)
     txt = _UUID_RE.sub("<UUID>", txt)
     txt = _HEX_RE.sub("<HEX>", txt)
+    txt = _BARE_HEX_RE.sub("<HEX>", txt)
     txt = _NUM_RE.sub("<N>", txt)
     return re.sub(r"\s+", " ", txt).strip()[:220]
 

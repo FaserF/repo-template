@@ -25,7 +25,7 @@ def test_default_config_includes_log_audit_and_skill():
     assert la["default_mode"] == "autofix"
     assert la["window_hours"] == 24
     assert la["max_lines_per_source"] == 500
-    assert set(la["areas"]) == {"ha", "jellyfin", "shielddns", "aegisbot"}
+    assert set(la["areas"]) == {"ha", "jellyfin", "shielddns", "aegisbot", "cevlon"}
     assert "log-audit" in config_store.RECOMMENDED_SKILLS
     assert cfg["skills"]["log-audit"] is True
 
@@ -33,7 +33,7 @@ def test_default_config_includes_log_audit_and_skill():
 def test_resolve_areas_empty_all_and_filtered():
     la = log_audit_config.DEFAULT_LOG_AUDIT_CONFIG
     all_keys = [k for k, _ in log_audit_config.resolve_areas(la, None)]
-    assert all_keys == ["ha", "jellyfin", "shielddns", "aegisbot"]
+    assert all_keys == ["ha", "jellyfin", "shielddns", "aegisbot", "cevlon"]
     assert [k for k, _ in log_audit_config.resolve_areas(la, "all")] == all_keys
     assert [k for k, _ in log_audit_config.resolve_areas(la, "jellyfin,shielddns")] == ["jellyfin", "shielddns"]
 
@@ -134,7 +134,7 @@ def test_run_log_audit_all_four_criteria_and_dedup():
         report = log_audit.run_log_audit(area=None, mode="autofix", window_hours=24, max_lines=200)
 
     assert report["ok"] is False
-    assert set(report["areas"]) == {"ha", "jellyfin", "shielddns", "aegisbot"}
+    assert set(report["areas"]) == {"ha", "jellyfin", "shielddns", "aegisbot", "cevlon"}
     assert set(report["hosts_checked"]) == {"ha", "oracle", "dell"}
     crit = report["criteria"]
     assert crit["no_errors"] is False
@@ -170,6 +170,13 @@ def test_ignore_patterns_suppress_warnings():
     assert report["autofix_plan"] == []
 
 
+def test_normalize_signature_collapses_bare_hex_trace_ids():
+    s1 = "[2026-12-30 19:21:02] ERROR [cevlon-media-hub] [f27c7537f6d7] HTTP 500 GET /api/v1/chats/threads"
+    s2 = "[2026-12-30 19:25:09] ERROR [cevlon-media-hub] [9e15df1712c74f14b611f57923303503] HTTP 500 GET /api/v1/chats/threads"
+    assert log_audit._normalize_signature(s1) == log_audit._normalize_signature(s2)
+    assert "<HEX>" in log_audit._normalize_signature(s1)
+
+
 def test_unreachable_host_creates_p0_for_required_and_p2_for_optional():
     def _fail(host, command, **kwargs):
         return {"ok": False, "error": "connection timed out"}
@@ -188,7 +195,7 @@ def test_dry_run_and_mcp_handler():
     sc = res["structuredContent"]
     assert sc["ok"] is True
     assert sc["dry_run"] is True
-    assert set(sc["areas"]) == {"ha", "jellyfin", "shielddns", "aegisbot"}
+    assert set(sc["areas"]) == {"ha", "jellyfin", "shielddns", "aegisbot", "cevlon"}
     assert len(sc["planned_probes"]) >= 12
     assert "Planned areas" in res["content"][0]["text"]
 

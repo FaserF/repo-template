@@ -1,6 +1,6 @@
 ---
 name: log-audit
-description: Cross-host live runtime log analysis & autopilot auto-fix for Home Assistant, Jellyfin, ShieldDNS, and AegisBot across ha, oracle, and dell.
+description: Cross-host live runtime log analysis & autopilot auto-fix for Home Assistant, Jellyfin, ShieldDNS, AegisBot, and Cevlon across ha, oracle, and dell.
 ---
 
 # `/log-audit` — Cross-Host Live Runtime Log Audit & Autopilot Fix
@@ -10,7 +10,7 @@ Run `/log-audit` to inspect live runtime logs across all hosts where interfaces 
 ## Usage
 
 - **All enabled areas (default when no area filter is passed):** `/log-audit`
-- **Single or multiple areas:** `/log-audit ha`, `/log-audit jellyfin`, `/log-audit shielddns`, `/log-audit aegisbot`, or `/log-audit ha,shielddns`
+- **Single or multiple areas:** `/log-audit ha`, `/log-audit jellyfin`, `/log-audit shielddns`, `/log-audit aegisbot`, `/log-audit cevlon`, or `/log-audit ha,shielddns`
 - **Read-only override:** `/log-audit --mode audit-only` (skips autofix edits & restarts)
 - **CLI:**
 
@@ -37,6 +37,7 @@ Run `/log-audit` to inspect live runtime logs across all hosts where interfaces 
 - **`jellyfin`** — `jellyfin` server + FaserF plugins + `jellyseerr` on `oracle`, companion media workers (`dell-tdarr-node`, `dell-sabnzbd`, `anime-render-worker`) on `dell`, and `jellyha` integration on `ha`.
 - **`shielddns`** — `shielddns` container on `oracle`, ShieldDNS HA add-on + `shielddns` integration on `ha`, and DNS client interface probe on `dell`.
 - **`aegisbot`** — `aegisbot`, `cevlon-hub`, `hermes`, `mcphub` on `oracle`, `aegisbot` integration + AGY add-on on `ha`, and `antigravity-remote` + `paseo` on `dell`.
+- **`cevlon`** — `cevlon-hub` + `hermes-android-virtual` on `oracle`, `ha-cevlon` integration on `ha`, and AGY suite logs on `dell`.
 
 ## Autopilot Execution Protocol (`mode: "autofix"`)
 

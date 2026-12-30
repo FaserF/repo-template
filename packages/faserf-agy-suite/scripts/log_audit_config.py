@@ -5,7 +5,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-DEFAULT_AREA_ORDER: tuple[str, ...] = ("ha", "jellyfin", "shielddns", "aegisbot")
+DEFAULT_AREA_ORDER: tuple[str, ...] = ("ha", "jellyfin", "shielddns", "aegisbot", "cevlon")
 
 DEFAULT_LOG_AUDIT_CONFIG: dict[str, Any] = {
     "enabled": True,
@@ -285,6 +285,53 @@ DEFAULT_LOG_AUDIT_CONFIG: dict[str, Any] = {
                     "host": "dell",
                     "container": "paseo",
                     "label": "Paseo (dell)",
+                    "optional": True,
+                },
+            ],
+        },
+        "cevlon": {
+            "enabled": True,
+            "label": "Cevlon (cevlon-hub, ha-cevlon & cross-host interfaces)",
+            "description": "Cevlon Hub and Android virtual client on oracle, ha-cevlon integration on ha, and AGY suite logs on dell.",
+            "hosts": ["oracle", "ha", "dell"],
+            "ignore_patterns": [],
+            "repo_map": {
+                "cevlon": "Cevlon",
+                "ha_integration": "ha-cevlon",
+            },
+            "backup_command": "",
+            "verify_command": "docker inspect cevlon-hub --format '{{.State.Health.Status}}'",
+            "restart_command": "docker restart cevlon-hub",
+            "sources": [
+                {
+                    "id": "cevlon-hub-oracle",
+                    "type": "docker",
+                    "host": "oracle",
+                    "container": "cevlon-hub",
+                    "label": "Cevlon Hub (oracle)",
+                },
+                {
+                    "id": "cevlon-android-virtual-oracle",
+                    "type": "docker",
+                    "host": "oracle",
+                    "container": "hermes-android-virtual",
+                    "label": "Hermes Android Virtual (oracle)",
+                    "optional": True,
+                },
+                {
+                    "id": "cevlon-ha-integration",
+                    "type": "ha_core",
+                    "host": "ha",
+                    "label": "HA cevlon Integration",
+                    "components": ["cevlon", "ha_cevlon"],
+                    "faserf_only": False,
+                    "optional": True,
+                },
+                {
+                    "id": "cevlon-dell-suite",
+                    "type": "suite_logs",
+                    "host": "dell",
+                    "label": "AGY Suite logs (dell Cevlon interface)",
                     "optional": True,
                 },
             ],
