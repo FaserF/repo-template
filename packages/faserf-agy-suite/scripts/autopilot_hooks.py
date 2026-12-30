@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from pathlib import Path
 from typing import Any
 
-from autopilot_compact import spawn_idle_compact
+from autopilot_compact import has_pending_compact, spawn_idle_compact
 from autopilot_config import (
     compute_duration_window,
     is_autopilot_prompt,
@@ -140,19 +141,22 @@ def handle_pre_invocation_autopilot(
     spec = parse_autopilot_args(prompt, default_cfg=ap_cfg)
 
     if spec["action"] == "status":
-        st = get_autopilot_status(cwd)
+        st = get_autopilot_status(cwd, conversation_id=conv_id)
         return "[AUTOPILOT STATUS] " + json.dumps(st, ensure_ascii=False)[:900]
     if spec["action"] == "stop":
-        res = stop_autopilot(cwd, reason="user_stopped")
+        res = stop_autopilot(cwd, reason="user_stopped", conversation_id=conv_id)
         return f"[AUTOPILOT STOPPED] reason={res.get('reason')} ok={res.get('ok')}"
 
     # Guard against PreInvocation re-reading the same /autopilot USER_INPUT from transcript on every turn/continuation.
-    existing = load_autopilot_session(cwd)
+    existing = load_autopilot_session(cwd, conversation_id=conv_id)
     if existing and conv_id:
         ex_conv = str(existing.get("conversation_id") or "").strip()
         ex_status = str(existing.get("status") or "").strip()
         if ex_conv == conv_id and ex_status in ("stopped", "completed") and spec["action"] == "start":
-            if str(existing.get("command") or "").strip() == str(prompt or "").strip():
+            prompt_clean = str(prompt or "").strip()
+            ex_raw = str(existing.get("raw_prompt") or "").strip()
+            ex_cmd = str(existing.get("command") or "").strip()
+            if prompt_clean and prompt_clean in (ex_raw, ex_cmd):
                 return None
     if existing and existing.get("status") == "active":
         ex_conv = str(existing.get("conversation_id") or "").strip()
@@ -185,8 +189,14 @@ def handle_pre_invocation_autopilot(
     )
 
 
+_TASK_STARTED_RE = re.compile(r"Tool is running as a background task with task id:\s*([^\s\"'\\]+)")
+_TASK_DONE_RE = re.compile(r'Task id "([^"]+)" finished|Task "([^"]+)" cancelled|Cancelled task\s+([^\s.,;]+)')
+_SUBAGENT_CREATED_RE = re.compile(r'Created the following subagent.*?conversationId"\s*:\s*"([^"]+)"', re.S)
+_SENDER_RE = re.compile(r"sender=([^\s\]]+)")
+
+
 def _has_pending_timer_wait(payload: dict[str, Any]) -> bool:
-    """Return True when the turn just scheduled a wait timer or has pending timer metadata."""
+    """Return True when the turn has a pending schedule timer, background task, or subagent."""
     if any(bool(payload.get(k)) for k in ("hasPendingTimers", "pendingTimers", "activeBackgroundTasks", "waitingForTimer")):
         return True
     tp = str(payload.get("transcriptPath") or "").strip()
@@ -198,11 +208,22 @@ def _has_pending_timer_wait(payload: dict[str, Any]) -> bool:
     try:
         size = p.stat().st_size
         with open(p, "rb") as fh:
-            if size > 8192:
-                fh.seek(size - 8192)
+            if size > 131072:
+                fh.seek(size - 131072)
             tail = fh.read().decode("utf-8", errors="replace").splitlines()
-        recent = [ln for ln in tail if ln.strip()][-3:]
-        for line in reversed(recent):
+        recent = [ln for ln in tail if ln.strip()][-200:]
+        start_idx = 0
+        for idx, line in enumerate(recent):
+            try:
+                obj = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(obj, dict) and str(obj.get("type") or "") in ("USER_INPUT", "CHECKPOINT"):
+                start_idx = idx + 1
+        running_tasks: set[str] = set()
+        pending_subagents: set[str] = set()
+        untracked_schedule = False
+        for line in recent[start_idx:]:
             try:
                 obj = json.loads(line)
             except ValueError:
@@ -210,14 +231,33 @@ def _has_pending_timer_wait(payload: dict[str, Any]) -> bool:
             if not isinstance(obj, dict):
                 continue
             ev_type = str(obj.get("type") or "")
-            if ev_type == "SYSTEM_MESSAGE":
-                return False
-            tcs = obj.get("tool_calls")
-            if isinstance(tcs, list):
-                if any(isinstance(tc, dict) and str(tc.get("name") or "") == "schedule" for tc in tcs):
-                    return True
-                if tcs:
-                    return False
+            content = str(obj.get("content") or "")
+            if ev_type == "PLANNER_RESPONSE":
+                tcs = obj.get("tool_calls")
+                if isinstance(tcs, list) and any(isinstance(tc, dict) and str(tc.get("name") or "") == "schedule" for tc in tcs):
+                    untracked_schedule = True
+            elif ev_type == "SYSTEM_MESSAGE":
+                for sm in _SENDER_RE.finditer(content):
+                    sender = sm.group(1)
+                    running_tasks.discard(sender)
+                    pending_subagents.discard(sender)
+                    if ("/task-" in sender or sender.startswith("task-")) and not running_tasks:
+                        untracked_schedule = False
+                for dm in _TASK_DONE_RE.finditer(content):
+                    tid = dm.group(1) or dm.group(2) or dm.group(3)
+                    running_tasks.discard(tid)
+            else:
+                for tm in _TASK_STARTED_RE.finditer(content):
+                    running_tasks.add(tm.group(1))
+                    untracked_schedule = False
+                for dm in _TASK_DONE_RE.finditer(content):
+                    running_tasks.discard(dm.group(1) or dm.group(2) or dm.group(3))
+                if "Wait cancelled" in content:
+                    untracked_schedule = False
+                sm_sub = _SUBAGENT_CREATED_RE.search(content)
+                if sm_sub:
+                    pending_subagents.add(sm_sub.group(1))
+        return bool(running_tasks or pending_subagents or untracked_schedule)
     except OSError as exc:
         logger.debug("Transcript timer tail check skipped: %s", exc)
     return False
@@ -238,19 +278,21 @@ def evaluate_autopilot_stop_continuation(
     cwd = _extract_cwd(payload)
     if not Path(cwd).exists():
         return None
-    session = load_autopilot_session(cwd)
+    payload_conv_id = str(payload.get("conversationId") or "").strip()
+    session = load_autopilot_session(cwd, conversation_id=payload_conv_id)
     if not session or session.get("status") != "active":
         return None
     if _has_pending_timer_wait(payload):
         return None
-    payload_conv_id = str(payload.get("conversationId") or "").strip()
     session_conv_id = str(session.get("conversation_id") or "").strip()
     if payload_conv_id and session_conv_id and payload_conv_id != session_conv_id:
         return None
 
     max_turn_waves = max(1, int(session.get("max_turn_waves") or ap_cfg.get("max_turn_waves", 25)))
     exec_num = int(payload.get("executionNum") or 0)
-    conv_id = str(payload.get("conversationId") or session.get("conversation_id") or "").strip()
+    conv_id = payload_conv_id or session_conv_id
+    if conv_id and has_pending_compact(conv_id):
+        return None
 
     if exec_num >= max_turn_waves:
         write_quotanap_handoff(cwd, session, completed=False, next_action="Continue after turn wave cap")
@@ -268,23 +310,23 @@ def evaluate_autopilot_stop_continuation(
     stagnation = int(session.get("consecutive_no_progress") or 0)
     stag_limit = int(session.get("stagnation_limit") or 3)
     if stagnation >= stag_limit:
-        stop_autopilot(cwd, reason="stagnation_circuit_breaker", force=True)
+        stop_autopilot(cwd, reason="stagnation_circuit_breaker", force=True, conversation_id=conv_id)
         return None
     if win["phase"] == "expired" and not session.get("adaptive_extend"):
-        stop_autopilot(cwd, reason="duration_complete", force=True)
+        stop_autopilot(cwd, reason="duration_complete", force=True, conversation_id=conv_id)
         return None
 
     cached_quota = session.get("last_quota") if isinstance(session.get("last_quota"), dict) else {}
     rem_pct = cached_quota.get("remaining_pct")
     floor_pct = float(session.get("burn_floor_pct") or 1.0)
     if session.get("mode") == "drain" and isinstance(rem_pct, (int, float)) and float(rem_pct) <= floor_pct:
-        stop_autopilot(cwd, reason="quota_burn_floor_reached", force=True)
+        stop_autopilot(cwd, reason="quota_burn_floor_reached", force=True, conversation_id=conv_id)
         return None
 
     active_wave = session.get("active_wave") if isinstance(session.get("active_wave"), dict) else None
     if win["phase"] == "grace" and not session.get("adaptive_extend"):
         if not active_wave:
-            stop_autopilot(cwd, reason="duration_complete", force=True)
+            stop_autopilot(cwd, reason="duration_complete", force=True, conversation_id=conv_id)
             return None
         return {
             "decision": "continue",
@@ -328,7 +370,7 @@ def evaluate_autopilot_stop_continuation(
             ),
         }
 
-    nw = next_autopilot_wave(cwd, fast_hook=True)
+    nw = next_autopilot_wave(cwd, fast_hook=True, conversation_id=conv_id)
     if nw.get("action") == "execute_wave" and nw.get("wave"):
         return {"decision": "continue", "reason": _format_wave_directive(nw["wave"], session, nw.get("quota") or {})}
     if nw.get("action") in ("idle_wait", "skip") and (now < deadline) and stagnation < stag_limit:
@@ -344,7 +386,7 @@ def evaluate_autopilot_stop_continuation(
             "reason": (
                 f"[AUTOPILOT PIVOT · {rem_min}m remaining · phase={win['phase']} · reason={nw.get('reason')}] "
                 f"Do NOT idle or stop yet — inspect CI/test health and run the next rotating audit wave inside requested domains. "
-                f"Run `python3 packages/faserf-agy-suite/scripts/suite_cli.py autopilot next` inside this turn for full CI/Scrum/critic discovery. "
+                f"Run `{_DEPLOYED_SUITE_CLI} autopilot next --cwd \"{cwd}\"` inside this turn for full CI/Scrum/critic discovery. "
                 f"Use `{gh_bin}` for GitHub CLI and isolated worktrees if the working tree has unrelated dirty files. "
                 f"{stop_note}"
             ),

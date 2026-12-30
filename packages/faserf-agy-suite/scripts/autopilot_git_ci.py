@@ -157,7 +157,7 @@ def run_safe_dev_deploy(repo_root: Path, *, mode: str = "safe_auto", allow_prod:
                 return {"ok": False, "mode": "privacy_smoke", "exit_code": res.returncode, "output_tail": (res.stderr or res.stdout)[-400:]}
         except (OSError, subprocess.SubprocessError) as exc:
             return {"ok": False, "mode": "privacy_smoke", "error": str(exc)[:200]}
-    return {"ok": True, "mode": "ephemeral_smoke", "prod_touched": False}
+    return {"ok": True, "skipped": True, "mode": "ephemeral_smoke", "reason": "no_dev_deploy_configured", "prod_touched": False}
 
 
 def rollback_wave_files(repo_root: Path, touched_files: list[str], untracked_files: list[str] | None = None) -> dict[str, Any]:
