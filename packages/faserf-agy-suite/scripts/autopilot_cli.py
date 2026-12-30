@@ -82,6 +82,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp = sub.add_parser("stop", help="Stop active session")
     sp.add_argument("--cwd", default=".")
     sp.add_argument("--reason", default="user_stopped")
+    sp.add_argument("--force", action="store_true", help="Allow stopping before the minimum duration window")
 
     cp = sub.add_parser("compact", help="Compact an agy-headless conversation autonomously")
     cp.add_argument("--conv-id", required=True)
@@ -144,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
         print(format_markdown(st) if args.fmt == "markdown" else format_table(st, view="autopilot"))
         return 0
     if args.action == "stop":
-        return _out(stop_autopilot(args.cwd, reason=args.reason))
+        return _out(stop_autopilot(args.cwd, reason=args.reason, force=bool(args.force)))
     if args.action == "compact":
         if args.detach and not args.dry_run:
             return _out(spawn_idle_compact(args.conv_id, preserve_text=args.preserve, resume_autopilot=args.resume_autopilot, cwd=args.cwd))

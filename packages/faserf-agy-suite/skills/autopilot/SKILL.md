@@ -1,24 +1,30 @@
 ---
 name: autopilot
-description: Multi-hour zero-question autonomous repo engineering loop (default 2h, min 1h adaptive) using Ultra last-% quota pacing, /fswarm, /swarm-review, Cevlon Scrum Board, Infisical, pgvector, and auto-compact.
+description: Multi-hour autonomous repo engineering loop (default 2h ±20m window, pre-start /grill-me intake, domain-strict rotating sweeps) using Ultra last-% quota pacing, /fswarm, /swarm-review, Cevlon Scrum Board, Infisical, pgvector, and auto-compact.
 ---
 
 # `/autopilot` — Multi-Hour Autonomous Engineering Engine
 
-Invoke `/autopilot [duration | focus | flags]` to analyze, plan, fix, optimize, test, document, commit, push, safely dev-deploy, remediate CI/PR failures, and propose complex epics **with zero user questions**.
+Invoke `/autopilot [duration | focus | flags]` to align once via `/grill-me`, then analyze, plan, fix, optimize, test, document, commit, push, safely dev-deploy, remediate CI/PR failures, and propose complex epics autonomously.
 
 ## Examples
 
 - `/autopilot` — Full-throttle across all 6 domains (`>= 1h` min, `2h` default, adaptive while ROI-positive work exists).
-- `/autopilot 4h security ui` — Focus 4 hours on security and UI/UX.
+- `/autopilot 2h bugs ui-ux` — Runs strictly inside the `100–140m` (`±20m`) window with domain-strict rotating sweeps.
+- `/autopilot 4h security ui` — Focus 4 hours (`220–260m`) on security and UI/UX.
 - `/autopilot 3h area:scrum module:web/src/components/media` — Deep-focus modernization (auto-merge on green) + feature expansion (PR left open / complex epic proposal) for specific modules.
 - `/autopilot drain` (or `/quota-burn`) — Close open topics cleanly inside remaining Ultra `%` down to `1.0%` floor.
-- `/autopilot status` | `/autopilot stop` | `/autopilot resume`
-- Flags: `--no-deploy`, `--deploy-prod`, `--dry-run`, `--no-push`, `--no-merge`, `--no-telegram`.
+- `/autopilot status` | `/autopilot stop` | `/autopilot resume [duration] [domains]`
+- Flags: `--no-deploy`, `--deploy-prod`, `--dry-run`, `--no-push`, `--no-merge`, `--no-telegram`, `--no-grill` (or `--yes`).
 
-## Autonomous Wave Loop (ZERO `ask_question`)
+## Pre-Start `/grill-me` Intake + Autonomous Wave Loop
 
+0. **Mandatory Pre-Start `/grill-me` Intake:** On fresh non-drain, non-dry-run starts (unless `--no-grill` / `--yes` is passed), ask **1 concise `ask_question` round** covering any unclear scope/surfaces, priority domains, duration window, delivery policy, or quality bar/off-limits. Skip facts already explicit or verified from the repo; auto-skipped on `resume` and `drain`.
 1. **Start:** Hook or `suite_cli.py autopilot start "<args>"` bootstraps missing secrets via MCPHub Infisical (`Jarvis-Fleet`/`prod`, in-memory only), queries live `agy-fleet` Ultra quota + `unified_quota.py`, recalls `pgvector` `[pinned]` guardrails, and writes `.faserf-swarm/autopilot/session.json` + `.quotanap/handoff.json`.
+2. **Duration Window Enforcement (`[T - tol, T + tol]`, default `±20m`):**
+   - `main` (`0 .. T-tol`): voluntary `autopilot stop` is **engine-blocked** (except `force=True`, `user_stopped`, quota floor, or stagnation breaker). Primary CI/PR/Scrum/static findings run first, then domain-strict rotating deep-audit sweeps keep the run productive without spilling into unrequested domains.
+   - `wrap_up` (`T-tol .. T`): clean voluntary stop allowed once P0/P1 & CI verification are green.
+   - `grace` (`T .. T+tol`): finish & record `active_wave` only (no new waves); hard stop at `T+tol`.
 2. **Quota Bands (0 paid overage credits):**
    - `full_throttle` (`> 20%`): max 8 files/wave, `hybrid_native_swarm`.
    - `focused_waves` (`6–20%`): max 4 files/wave, 75%+ `/fswarm` offload.

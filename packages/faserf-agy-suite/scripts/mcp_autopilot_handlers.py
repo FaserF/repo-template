@@ -80,7 +80,7 @@ AUTOPILOT_MCP_TOOLS: list[dict[str, Any]] = [
     {
         "name": "suite_autopilot_stop",
         "description": "Stop active /autopilot session, finalize QuotaNap handoff, and send Telegram summary.",
-        "inputSchema": {"type": "object", "properties": {"cwd": {"type": "string"}, "reason": {"type": "string"}}},
+        "inputSchema": {"type": "object", "properties": {"cwd": {"type": "string"}, "reason": {"type": "string"}, "force": {"type": "boolean"}}},
     },
     {
         "name": "suite_autopilot_compact",
@@ -117,7 +117,7 @@ def handle_autopilot_mcp_tool(name: str, args: dict[str, Any]) -> dict[str, Any]
 
         return compute_stats(time_range=str(args.get("range") or "24h"), view="autopilot", category="autopilot", repo=str(args.get("repo") or ""), include_external=False)
     if name == "suite_autopilot_stop":
-        return stop_autopilot(cwd, reason=str(args.get("reason") or "user_stopped"))
+        return stop_autopilot(cwd, reason=str(args.get("reason") or "user_stopped"), force=bool(args.get("force", False)))
     if name == "suite_autopilot_compact":
         cid = str(args.get("conv_id") or "").strip()
         if not cid:

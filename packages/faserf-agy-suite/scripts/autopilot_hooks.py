@@ -10,6 +10,7 @@ from typing import Any
 
 from autopilot_compact import spawn_idle_compact
 from autopilot_config import (
+    compute_duration_window,
     is_autopilot_prompt,
     merged_autopilot_config,
     parse_autopilot_args,
@@ -53,17 +54,50 @@ def _extract_cwd(payload: dict[str, Any]) -> str:
     return str(payload.get("cwd") or (ws_paths[0] if ws_paths else "") or payload.get("workspacePath") or ".").strip() or "."
 
 
+def _format_grill_me_intake(session: dict[str, Any]) -> str:
+    """Format mandatory pre-start /grill-me directive when scope/options need clarification."""
+    gaps = [str(g) for g in (session.get("grill_me_gaps") or []) if str(g).strip()]
+    gap_txt = ", ".join(gaps) if gaps else "scope_areas, domains, duration, delivery_policy, quality_bar"
+    return (
+        f"[AUTOPILOT PRE-START /GRILL-ME INTAKE · session={session.get('session_id')}]\n"
+        f"- Before editing any files, run **1 concise `ask_question` round** (`(Recommended)` first option per question) "
+        f"covering any unclear items from: `{gap_txt}` (skip facts already stated or verified from the repo).\n"
+        f"- Align on: scope/surfaces, priority domains, target duration window (`±{session.get('duration_tolerance_minutes', 20)}m`), "
+        f"delivery/deploy policy, and off-limits/quality bar.\n"
+        f"- Once answered, execute autonomously through the full window with ZERO further questions during waves."
+    )
+
+
 def _format_wave_directive(wave: dict[str, Any], session: dict[str, Any], quota: dict[str, Any]) -> str:
     cand = wave.get("candidate") or {}
     sanity = wave.get("sanity") or {}
     focus = session.get("focus_areas") or []
     focus_line = f"- **Focus Areas:** `{', '.join(focus)}` (deep modernization + feature expansion)\n" if focus else ""
     now = int(time.time())
-    rem_min = max(0, round((int(session.get("deadline_ts") or now) - now) / 60.0))
+    win = compute_duration_window(session, now)
+    phase = win["phase"]
+    if phase == "main":
+        pacing_rule = (
+            f"- **Duration Window Rule (`main`):** Early `autopilot stop` is **engine-blocked** until `{win['soft_min_min']}m` "
+            f"(`{win['remaining_to_min_min']}m` left before wrap-up). Never stop early — pivot across CI verification and rotating "
+            f"module audits strictly inside requested domains (`{', '.join(session.get('domains') or [])}`).\n"
+        )
+    elif phase == "grace":
+        pacing_rule = (
+            f"- **Duration Window Rule (`grace`):** Finish, verify, commit, push, and record ONLY this active wave — "
+            f"do NOT start new waves (`{win['remaining_to_hard_min']}m` hard grace left).\n"
+        )
+    else:
+        pacing_rule = (
+            f"- **Duration Window Rule (`{phase}`):** Wrap-up window open — finish P0/P1 & CI verification cleanly, "
+            f"then call `autopilot stop` once pushed and green.\n"
+        )
     return (
         f"[AUTOPILOT WAVE #{wave.get('wave_number')} · {session.get('mode', 'full')} · "
-        f"quota={quota.get('remaining_pct')}% ({quota.get('band')}) · {rem_min}m remaining]\n"
-        f"- **Session:** `{session.get('session_id')}` (ZERO user questions; NO ask_question during waves; use `gh` CLI or GitHub MCP for remote PR/CI checks)\n"
+        f"quota={quota.get('remaining_pct')}% ({quota.get('band')}) · "
+        f"elapsed={win['elapsed_min']}m / window={win['soft_min_min']}-{win['hard_max_min']}m "
+        f"(target {win['target_min']}m ± {win['tolerance_min']}m) · phase={phase}]\n"
+        f"- **Session:** `{session.get('session_id')}` (ZERO user questions during waves after pre-start /grill-me intake; use `gh` CLI or GitHub MCP for remote PR/CI checks)\n"
         f"{focus_line}"
         f"- **Domain:** `{cand.get('domain')}` | **Priority:** `{cand.get('priority')}` | "
         f"**Complexity:** `{sanity.get('complexity_tier')}` | **Sanity Score:** `{sanity.get('sanity_score')}`\n"
@@ -73,8 +107,7 @@ def _format_wave_directive(wave: dict[str, Any], session: dict[str, Any], quota:
         f"- **Dirty Tree Rule:** Never stall on pre-existing uncommitted files — stage ONLY explicit wave files, or commit via a clean isolated git worktree under `/root/workspaces/.worktrees/`.\n"
         f"- **Lifecycle:** Analyze -> Implement -> Test -> 3-Lens Blind Check -> Document -> Atomic Commit (`faserf-hermes-agent[bot]`) "
         f"-> Push -> Safe Dev Deploy -> Record Wave (`{_DEPLOYED_SUITE_CLI} autopilot complete-wave` / MCP `suite_autopilot_complete_wave`).\n"
-        f"- **Proactive Quality Rule:** Do NOT idle or stop early on minor blockers — think outside the box (architecture, security, edge cases, perf, UX, tests, docs) and pivot to the next high-ROI improvement. "
-        f"ONLY finish early if there is genuinely NO high-ROI work left after committing & pushing everything cleanly — then report results and offer `/grill-me`.\n"
+        f"{pacing_rule}"
         f"- **New Feature Rule:** `branch_pr_review` keeps PR open for human review; `board_proposal_only` writes Scrum proposal ONLY."
     )
 
@@ -140,9 +173,14 @@ def handle_pre_invocation_autopilot(
     quota = started.get("quota") or session.get("last_quota") or {}
     sec_line = _format_bootstrap_tag(started, session)
     if nw.get("action") == "execute_wave" and nw.get("wave"):
-        return f"[AUTOPILOT ACTIVE · {sec_line} · pgvector_hits={started.get('memory_hits', session.get('memory_hits', 0))}]\n" + _format_wave_directive(nw["wave"], session, quota)
+        prefix = _format_grill_me_intake(session) + "\n\n" if session.get("grill_me_required") and not session.get("grill_me_completed") else ""
+        return (
+            f"{prefix}[AUTOPILOT ACTIVE · {sec_line} · pgvector_hits={started.get('memory_hits', session.get('memory_hits', 0))}]\n"
+            + _format_wave_directive(nw["wave"], session, quota)
+        )
+    intake = _format_grill_me_intake(session) + "\n" if session.get("grill_me_required") and not session.get("grill_me_completed") else ""
     return (
-        f"[AUTOPILOT] Session `{session.get('session_id')}` initialized ({sec_line}, quota={quota.get('remaining_pct')}% "
+        f"{intake}[AUTOPILOT] Session `{session.get('session_id')}` initialized ({sec_line}, quota={quota.get('remaining_pct')}% "
         f"{quota.get('band')}, next_action={nw.get('action')}, reason={nw.get('reason')})."
     )
 
@@ -225,25 +263,39 @@ def evaluate_autopilot_stop_continuation(
         return None
 
     now = int(time.time())
-    deadline = int(session.get("deadline_ts") or 0)
+    win = compute_duration_window(session, now)
+    deadline = int(win["deadline_ts"])
     stagnation = int(session.get("consecutive_no_progress") or 0)
     stag_limit = int(session.get("stagnation_limit") or 3)
     if stagnation >= stag_limit:
-        stop_autopilot(cwd, reason="stagnation_circuit_breaker")
+        stop_autopilot(cwd, reason="stagnation_circuit_breaker", force=True)
         return None
-    if deadline and now >= deadline and not session.get("adaptive_extend"):
-        stop_autopilot(cwd, reason="duration_complete")
+    if win["phase"] == "expired" and not session.get("adaptive_extend"):
+        stop_autopilot(cwd, reason="duration_complete", force=True)
         return None
 
     cached_quota = session.get("last_quota") if isinstance(session.get("last_quota"), dict) else {}
     rem_pct = cached_quota.get("remaining_pct")
     floor_pct = float(session.get("burn_floor_pct") or 1.0)
     if session.get("mode") == "drain" and isinstance(rem_pct, (int, float)) and float(rem_pct) <= floor_pct:
-        stop_autopilot(cwd, reason="quota_burn_floor_reached")
+        stop_autopilot(cwd, reason="quota_burn_floor_reached", force=True)
         return None
 
+    active_wave = session.get("active_wave") if isinstance(session.get("active_wave"), dict) else None
+    if win["phase"] == "grace" and not session.get("adaptive_extend"):
+        if not active_wave:
+            stop_autopilot(cwd, reason="duration_complete", force=True)
+            return None
+        return {
+            "decision": "continue",
+            "reason": (
+                f"[AUTOPILOT GRACE WRAP-UP · {session.get('session_id')} · "
+                f"{win['remaining_to_hard_min']}m hard grace left] Finish, verify, commit, push, and record ONLY active wave "
+                f"#{active_wave.get('wave_number')} via `{_DEPLOYED_SUITE_CLI} autopilot complete-wave --cwd \"{cwd}\" --outcome completed` — do NOT start new waves."
+            ),
+        }
+
     if not live_discovery:
-        active_wave = session.get("active_wave") if isinstance(session.get("active_wave"), dict) else None
         if active_wave:
             directive = _format_wave_directive(active_wave, session, cached_quota)
             started_at = int(active_wave.get("started_at") or 0)
@@ -256,17 +308,23 @@ def evaluate_autopilot_stop_continuation(
                 )
                 directive = reminder + directive
             return {"decision": "continue", "reason": directive}
-        rem_min = max(1, round((deadline - now) / 60.0)) if deadline else 0
         focus = session.get("focus_areas") or []
         focus_txt = f" Focus: `{', '.join(focus)}`." if focus else ""
+        window_note = (
+            f"Early stop is **engine-blocked** until `{win['soft_min_min']}m` (`{win['remaining_to_min_min']}m` left); "
+            f"continue rotating deep-audit waves strictly inside requested domains (no `/grill-me` until wrap-up)."
+            if win["phase"] == "main"
+            else "Wrap-up window open: finish P0/P1 & CI verification cleanly, then call `autopilot stop` and offer `/grill-me`."
+        )
         return {
             "decision": "continue",
             "reason": (
-                f"[AUTOPILOT CONTINUE · {session.get('session_id')} · {rem_min}m remaining · "
+                f"[AUTOPILOT CONTINUE · {session.get('session_id')} · elapsed={win['elapsed_min']}m / "
+                f"window={win['soft_min_min']}-{win['hard_max_min']}m · phase={win['phase']} · "
                 f"quota={rem_pct}% ({cached_quota.get('band') or 'cached'})]{focus_txt} "
                 f"Run `suite_autopilot_next` (or `{_DEPLOYED_SUITE_CLI} autopilot next --cwd \"{cwd}\"`) "
-                f"to pick the next high-ROI wave, execute it (isolated worktree if tree is dirty), verify, commit & push, and record with `complete-wave`. "
-                f"ONLY stop early if genuinely ZERO high-ROI work remains after pushing everything cleanly — then call `autopilot stop --reason no_roi_candidates_remaining` and offer `/grill-me`."
+                f"to pick the next wave, execute it (isolated worktree if tree is dirty), verify, commit & push, and record with `complete-wave`. "
+                f"{window_note}"
             ),
         }
 
@@ -276,14 +334,19 @@ def evaluate_autopilot_stop_continuation(
     if nw.get("action") in ("idle_wait", "skip") and (now < deadline) and stagnation < stag_limit:
         rem_min = max(1, round((deadline - now) / 60.0))
         gh_bin = resolve_gh_binary()
+        stop_note = (
+            f"Early stop is **engine-blocked** until `{win['soft_min_min']}m` — pivot to rotating module audits strictly inside requested domains (save `/grill-me` recap for window end)."
+            if win["phase"] == "main"
+            else "If genuinely ZERO high-ROI work remains, commit & push everything, call `suite_cli.py autopilot stop --reason no_roi_candidates_remaining`, report results, and offer `/grill-me`."
+        )
         return {
             "decision": "continue",
             "reason": (
-                f"[AUTOPILOT PIVOT · {rem_min}m remaining · reason={nw.get('reason')}] "
-                f"Do NOT idle or stop yet — think outside the box and find the next high-ROI improvement (edge-case bugs, security hardening, test coverage gaps, perf/DRY refactors, UX/a11y polish, or docs drift). "
+                f"[AUTOPILOT PIVOT · {rem_min}m remaining · phase={win['phase']} · reason={nw.get('reason')}] "
+                f"Do NOT idle or stop yet — inspect CI/test health and run the next rotating audit wave inside requested domains. "
                 f"Run `python3 packages/faserf-agy-suite/scripts/suite_cli.py autopilot next` inside this turn for full CI/Scrum/critic discovery. "
                 f"Use `{gh_bin}` for GitHub CLI and isolated worktrees if the working tree has unrelated dirty files. "
-                f"If genuinely ZERO high-ROI work remains, commit & push everything, call `suite_cli.py autopilot stop --reason no_roi_candidates_remaining`, report results, and offer `/grill-me`."
+                f"{stop_note}"
             ),
         }
     return None

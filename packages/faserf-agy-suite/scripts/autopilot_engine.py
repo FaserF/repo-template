@@ -12,7 +12,12 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from autopilot_config import merged_autopilot_config, parse_autopilot_args
+from autopilot_config import (
+    compute_duration_window,
+    compute_tolerance_minutes,
+    merged_autopilot_config,
+    parse_autopilot_args,
+)
 from autopilot_discovery import discover_candidates
 from autopilot_git_ci import (
     rollback_wave_files,
@@ -35,6 +40,10 @@ from workspace_state import WORKSPACE_DIR, resolve_repo_root
 
 logger = logging.getLogger("faserf_agy_suite.autopilot_engine")
 AUTOPILOT_DIR, SESSION_FILE, HANDOFF_DIR, HANDOFF_FILE = "autopilot", "session.json", ".quotanap", "handoff.json"
+_EARLY_STOP_EXEMPT_REASONS = frozenset({
+    "user_stopped", "duration_complete", "quota_burn_floor_reached",
+    "quota_exhausted", "stagnation_circuit_breaker",
+})
 
 
 def _session_path(cwd: str | Path) -> Path:
@@ -175,19 +184,37 @@ def start_autopilot(cwd: str | Path, raw_args: str = "", *, conversation_id: str
         existing = load_autopilot_session(root)
         if existing:
             now_r = int(time.time())
-            existing["status"] = "active"
-            existing["stop_reason"] = ""
-            existing["consecutive_no_progress"] = 0
-            existing["resumed_at"] = now_r
-            if int(existing.get("deadline_ts") or 0) <= now_r:
-                ext_min = int(existing.get("target_duration_minutes") or ap_cfg.get("default_duration_minutes", 120))
-                existing["deadline_ts"] = now_r + (ext_min * 60)
+            prev_target = int(existing.get("target_duration_minutes") or ap_cfg.get("default_duration_minutes", 120))
+            prev_start = int(existing.get("resumed_at") or existing.get("started_at") or now_r)
+            prev_end = int(existing.get("stopped_at") or existing.get("updated_at") or now_r)
+            prev_elapsed_min = max(0, round((prev_end - prev_start) / 60.0))
+            existing["status"], existing["stop_reason"] = "active", ""
+            existing["consecutive_no_progress"], existing["resumed_at"] = 0, now_r
+            ext_min: int | None = None
+            if spec.get("explicit_duration_minutes") is not None:
+                ext_min = int(spec["explicit_duration_minutes"])
+            elif int(existing.get("deadline_ts") or 0) <= now_r:
+                ext_min = max(15, prev_target - prev_elapsed_min) if 0 < prev_elapsed_min < prev_target else prev_target
+            if ext_min is not None:
+                tol_min = compute_tolerance_minutes(ext_min, int(ap_cfg.get("duration_tolerance_minutes", 20)))
+                min_min = max(5, ext_min - tol_min)
+                existing.update({
+                    "target_duration_minutes": ext_min, "min_duration_minutes": min_min,
+                    "duration_tolerance_minutes": tol_min, "adaptive_extend": False,
+                    "soft_min_end_ts": now_r + (min_min * 60), "min_end_ts": now_r + (min_min * 60),
+                    "deadline_ts": now_r + (ext_min * 60), "hard_deadline_ts": now_r + ((ext_min + tol_min) * 60),
+                })
+            if spec.get("explicit_domains"):
+                merged_dom = list(dict.fromkeys([*(existing.get("domains") or []), *(spec.get("domains") or [])]))
+                existing["domains"], existing["explicit_domains"] = merged_dom, True
+            existing["grill_me_required"], existing["grill_me_completed"] = False, True
             _save_session(root, existing)
             nw = next_autopilot_wave(root)
             return {
                 "ok": True,
                 "resumed": True,
                 "session": existing,
+                "window": compute_duration_window(existing, now_r),
                 "env_bootstrap": _summarize_env_bootstrap(existing.get("env_bootstrap") or {}) if existing.get("env_bootstrap") else {"ok": True, "source": "n/a", "resolved_count": 0, "missing_count": 0},
                 "quota": nw.get("quota") or existing.get("last_quota") or {},
                 "memory_hits": int(existing.get("memory_hits") or 0),
@@ -198,11 +225,15 @@ def start_autopilot(cwd: str | Path, raw_args: str = "", *, conversation_id: str
     env_bootstrap = _summarize_env_bootstrap(bootstrap_infisical_secrets(project_slug=str(ap_cfg.get("infisical_project_slug") or "Jarvis-Fleet"), env_slug=str(ap_cfg.get("infisical_env") or "prod")))
     quota_env = evaluate_quota_envelope(mode=spec["mode"], burn_floor_pct=spec["burn_floor_pct"])
     memory_ctx = recall_repo_context(root, spec.get("custom_instructions") or "")
+    soft_min_end_ts = now + (int(spec["min_duration_minutes"]) * 60)
+    deadline_ts = now + (int(spec["target_duration_minutes"]) * 60)
+    hard_deadline_ts = now + ((int(spec["target_duration_minutes"]) + int(spec["duration_tolerance_minutes"])) * 60)
     session: dict[str, Any] = {
         "session_id": f"ap_{uuid.uuid4().hex[:10]}", "repo_root": str(root), "repo_name": root.name,
         "conversation_id": conversation_id, "status": "active", "started_at": now,
-        "min_end_ts": now + (int(spec["min_duration_minutes"]) * 60),
-        "deadline_ts": now + (int(spec["target_duration_minutes"]) * 60),
+        "soft_min_end_ts": soft_min_end_ts, "min_end_ts": soft_min_end_ts,
+        "deadline_ts": deadline_ts, "hard_deadline_ts": hard_deadline_ts,
+        "grill_me_completed": not bool(spec.get("grill_me_required")),
         **spec, "waves_completed": 0, "waves_failed": 0, "consecutive_no_progress": 0,
         "seen_titles": [], "history": [], "env_bootstrap": env_bootstrap,
         "last_quota": quota_env, "memory_hits": len(memory_ctx.get("hits") or []),
@@ -252,23 +283,28 @@ def next_autopilot_wave(cwd: str | Path, *, memory_ctx: dict[str, Any] | None = 
             session["last_quota"] = qenv
         _save_session(root, session)
     hard_cap_ts = int(session.get("resumed_at") or session.get("started_at") or now) + (12 * 3600)
-    if (now >= int(session.get("deadline_ts") or 0) and not session.get("adaptive_extend")) or now >= hard_cap_ts:
+    win = compute_duration_window(session, now)
+    if (win["phase"] == "expired" and not session.get("adaptive_extend")) or now >= hard_cap_ts:
         _save_session(root, session)
-        stop_autopilot(root, reason="duration_complete")
-        return {"ok": True, "action": "stop", "reason": "duration_complete", "quota": qenv}
+        stop_autopilot(root, reason="duration_complete", force=True)
+        return {"ok": True, "action": "stop", "reason": "duration_complete", "quota": qenv, "window": win}
     active_wave = session.get("active_wave")
     if isinstance(active_wave, dict) and active_wave.get("candidate"):
         _save_session(root, session)
-        return {"ok": True, "action": "execute_wave", "wave": active_wave, "quota": qenv, "resumed_active_wave": True}
+        return {"ok": True, "action": "execute_wave", "wave": active_wave, "quota": qenv, "window": win, "resumed_active_wave": True}
+    if win["phase"] == "grace" and not session.get("adaptive_extend"):
+        _save_session(root, session)
+        stop_autopilot(root, reason="duration_complete", force=True)
+        return {"ok": True, "action": "stop", "reason": "duration_complete", "quota": qenv, "window": win}
 
     mem = memory_ctx if memory_ctx is not None else ({"hits": [], "pinned": []} if fast_hook else recall_repo_context(root, str(session.get("custom_instructions") or "")))
     allow_remote = not bool(session.get("dry_run")) and not fast_hook
     candidates = discover_candidates(root, session, qenv, seen_titles=list(session.get("seen_titles") or []), include_ci=allow_remote, include_scrum=allow_remote)
     if not candidates:
-        if now >= int(session.get("min_end_ts") or 0):
+        if win["phase"] != "main":
             stop_autopilot(root, reason="no_roi_candidates_remaining")
-            return {"ok": True, "action": "stop", "reason": "no_roi_candidates_remaining", "quota": qenv}
-        return {"ok": True, "action": "idle_wait", "reason": "below_min_duration_no_candidates", "quota": qenv}
+            return {"ok": True, "action": "stop", "reason": "no_roi_candidates_remaining", "quota": qenv, "window": win}
+        return {"ok": True, "action": "idle_wait", "reason": "below_min_duration_no_candidates", "quota": qenv, "window": win}
 
     chosen, sanity, seen, san_rej = None, None, list(session.get("seen_titles") or []), 0
     for cand in candidates[:6]:
@@ -373,12 +409,28 @@ def complete_autopilot_wave(cwd: str | Path, result: dict[str, Any]) -> dict[str
     return {"ok": True, "outcome": outcome, "actions": actions, "waves_completed": session["waves_completed"], "stats": summarize_session_stats(session)}
 
 
-def stop_autopilot(cwd: str | Path, *, reason: str = "completed") -> dict[str, Any]:
+def stop_autopilot(cwd: str | Path, *, reason: str = "completed", force: bool = False) -> dict[str, Any]:
     root = resolve_repo_root(cwd)
     session = load_autopilot_session(root)
     if not session:
         return {"ok": False, "error": "no_active_session"}
     now_ts = int(time.time())
+    win = compute_duration_window(session, now_ts)
+    if (
+        not force
+        and not session.get("dry_run")
+        and session.get("mode") != "drain"
+        and reason not in _EARLY_STOP_EXEMPT_REASONS
+        and win["soft_min_end_ts"] > 0
+        and now_ts < win["soft_min_end_ts"]
+    ):
+        return {
+            "ok": False, "blocked": True, "status": "active", "reason": "below_min_duration_window",
+            "requested_reason": reason, "elapsed_minutes": win["elapsed_min"],
+            "min_duration_minutes": win["soft_min_min"], "remaining_to_min_minutes": win["remaining_to_min_min"],
+            "window": win,
+            "hint": "Early stop blocked before target window opens. Continue with CI verification, rotating module audits, tests, and UX/i18n waves (or pass force=True only on explicit user stop).",
+        }
     reconciled = reconcile_unrecorded_git_waves(root, session, now_ts)
     session["status"], session["stop_reason"], session["stopped_at"] = "stopped", reason, now_ts
     st_sum = summarize_session_stats(session)
@@ -399,7 +451,7 @@ def get_autopilot_status(cwd: str | Path = ".") -> dict[str, Any]:
     if not session:
         return {"ok": True, "active": False, "session": None}
     now = int(time.time())
-    return {"ok": True, "active": session.get("status") == "active", "elapsed_minutes": round((now - int(session.get("started_at") or now)) / 60.0, 1), "remaining_minutes": max(0.0, round((int(session.get("deadline_ts") or now) - now) / 60.0, 1)), "stats": summarize_session_stats(session), "session": session}
+    return {"ok": True, "active": session.get("status") == "active", "elapsed_minutes": round((now - int(session.get("started_at") or now)) / 60.0, 1), "remaining_minutes": max(0.0, round((int(session.get("deadline_ts") or now) - now) / 60.0, 1)), "window": compute_duration_window(session, now), "stats": summarize_session_stats(session), "session": session}
 
 
 def spawn_continuation_bridge(cwd: str | Path, session: dict[str, Any]) -> dict[str, Any]:
