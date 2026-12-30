@@ -32,6 +32,25 @@ data class RemoteVectorRankResponse(
     val suggestedSeeds: List<String> = emptyList(),
 )
 
+/** Payload for syncing Shorts bookmarks, likes, creator subscriptions, and feed config. */
+data class ShortsLibrarySyncPayload(
+    val likedIds: Set<String> = emptySet(),
+    val savedIds: Set<String> = emptySet(),
+    val subscribedCreators: Set<String> = emptySet(),
+    val feedConfigJson: String = "{}",
+    val updatedAtMs: Long = 0L,
+)
+
+/** Cross-platform taste event shared across music, video, shorts, and cinema. */
+data class CrossPlatformTasteSignal(
+    val domain: String,
+    val itemKey: String,
+    val title: String,
+    val tags: List<String> = emptyList(),
+    val weight: Float = 1.0f,
+    val creatorId: String = "",
+)
+
 /**
  * Optional client connecting the Shorts app to:
  * 1. Self-hosted PG18 `pgvector` personalization & wellbeing sync endpoints on Hermes Hub.
@@ -163,11 +182,77 @@ class ShortsRemoteVectorClient(
         )
     }
 
+    suspend fun syncLibraryAndClocks(
+        hubBaseUrl: String,
+        token: String,
+        profileId: String,
+        payload: ShortsLibrarySyncPayload,
+    ): JSONObject? = withContext(Dispatchers.IO) {
+        val base = cleanBase(hubBaseUrl) ?: return@withContext null
+        val body = JSONObject().apply {
+            put("profile_id", profileId)
+            put("liked_ids", JSONArray(payload.likedIds.sorted()))
+            put("saved_ids", JSONArray(payload.savedIds.sorted()))
+            put("subscribed_creators", JSONArray(payload.subscribedCreators.sorted()))
+            put("feed_config", runCatching { JSONObject(payload.feedConfigJson) }.getOrElse { JSONObject() })
+            put("updated_at_ms", payload.updatedAtMs)
+        }.toString()
+        postJson("$base/api/v1/shorts/library/sync", token, body)
+    }
+
+    suspend fun sendCrossPlatformTasteSignal(
+        hubBaseUrl: String,
+        token: String,
+        profileId: String,
+        signal: CrossPlatformTasteSignal,
+    ): Boolean = withContext(Dispatchers.IO) {
+        val base = cleanBase(hubBaseUrl) ?: return@withContext false
+        val body = JSONObject().apply {
+            put("profile_id", profileId)
+            put("domain", signal.domain.trim().lowercase())
+            put("item_key", signal.itemKey)
+            put("title", signal.title.take(200))
+            put("tags", JSONArray(signal.tags))
+            put("weight", signal.weight.toDouble())
+            put("creator_id", signal.creatorId)
+        }.toString()
+        postJson("$base/api/v1/vector/taste/signal", token, body) != null
+    }
+
+    suspend fun fetchCrossPlatformTasteSuggestions(
+        hubBaseUrl: String,
+        token: String,
+        profileId: String,
+        domain: String = "shorts",
+        limit: Int = 10,
+    ): List<String> = withContext(Dispatchers.IO) {
+        val base = cleanBase(hubBaseUrl) ?: return@withContext emptyList()
+        val encProfile = java.net.URLEncoder.encode(profileId, "UTF-8")
+        val encDomain = java.net.URLEncoder.encode(domain, "UTF-8")
+        val safeLimit = limit.coerceIn(1, 50)
+        val resp = getJson("$base/api/v1/vector/taste/suggestions?profile_id=$encProfile&domain=$encDomain&limit=$safeLimit", token)
+            ?: return@withContext emptyList()
+        val arr = resp.optJSONArray("suggestions") ?: JSONArray()
+        (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { s -> s.isNotBlank() } }
+    }
+
     private fun postJson(url: String, token: String, body: String): JSONObject? = runCatching {
         val req = Request.Builder()
             .url(url)
             .apply { if (token.isNotBlank()) header("Authorization", "Bearer $token") }
             .post(body.toRequestBody(jsonMediaType))
+            .build()
+        httpClient.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return@use null
+            JSONObject(resp.body?.string().orEmpty())
+        }
+    }.getOrNull()
+
+    private fun getJson(url: String, token: String): JSONObject? = runCatching {
+        val req = Request.Builder()
+            .url(url)
+            .apply { if (token.isNotBlank()) header("Authorization", "Bearer $token") }
+            .get()
             .build()
         httpClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) return@use null

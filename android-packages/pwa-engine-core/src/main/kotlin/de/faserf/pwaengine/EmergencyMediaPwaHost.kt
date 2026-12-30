@@ -85,6 +85,27 @@ enum class EmergencyMediaService(
         loginUrl = "https://www.youtube.com/tv#/signin",
         uaProfile = PwaUserAgentProfile.TV_LEANBACK,
     ),
+    YOUTUBE_SHORTS(
+        displayName = "YouTube Shorts Web",
+        startUrl = "https://m.youtube.com/shorts",
+        cookieDomain = "https://www.youtube.com",
+        loginUrl = "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fm.youtube.com%2Fshorts",
+        uaProfile = PwaUserAgentProfile.MOBILE_CLEAN,
+    ),
+    INSTAGRAM_REELS(
+        displayName = "Instagram Reels Web",
+        startUrl = "https://www.instagram.com/reels/",
+        cookieDomain = "https://www.instagram.com",
+        loginUrl = "https://www.instagram.com/accounts/login/",
+        uaProfile = PwaUserAgentProfile.MOBILE_CLEAN,
+    ),
+    TIKTOK_FEED(
+        displayName = "TikTok Web",
+        startUrl = "https://www.tiktok.com/foryou",
+        cookieDomain = "https://www.tiktok.com",
+        loginUrl = "https://www.tiktok.com/login",
+        uaProfile = PwaUserAgentProfile.MOBILE_CLEAN,
+    ),
 }
 
 /**
@@ -125,7 +146,7 @@ fun EmergencyMediaPwaHost(
     val context = LocalContext.current
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var isLoading by remember { mutableStateOf(true) }
-    val effectiveUa = if (isTv && service == EmergencyMediaService.YOUTUBE_MOBILE) {
+    val effectiveUa = if (isTv && (service == EmergencyMediaService.YOUTUBE_MOBILE || service == EmergencyMediaService.YOUTUBE_SHORTS)) {
         PwaUserAgentProfile.TV_LEANBACK
     } else {
         service.uaProfile
