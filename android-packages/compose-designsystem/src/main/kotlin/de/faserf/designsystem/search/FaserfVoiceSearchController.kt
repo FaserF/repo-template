@@ -218,13 +218,6 @@ fun rememberFaserfVoiceSearchController(
         onDispose { destroyRecognizer() }
     }
 
-    val currentState = FaserfVoiceSearchState(
-        listening = listening,
-        partialText = partialText,
-        rmsDb = rmsDb,
-        errorMessage = errorMessage,
-    )
-
     return remember(german, context) {
         FaserfVoiceSearchController(
             launchBlock = {
@@ -242,7 +235,14 @@ fun rememberFaserfVoiceSearchController(
                 listening = false
                 destroyRecognizer()
             },
-            stateProvider = { currentState },
+            stateProvider = {
+                FaserfVoiceSearchState(
+                    listening = listening,
+                    partialText = partialText,
+                    rmsDb = rmsDb,
+                    errorMessage = errorMessage,
+                )
+            },
             clearErrorBlock = { errorMessage = null },
         )
     }
