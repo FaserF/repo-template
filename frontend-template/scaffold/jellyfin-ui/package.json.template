@@ -1,12 +1,12 @@
 {
   "name": "__PKG_NAME__",
   "private": true,
-  "version": "12.6.6",
+  "version": "12.6.7",
   "type": "module",
   "description": "Zero-build Jellyfin plugin configuration page starter using @faserf/jellyfin-ui v10.0.0",
   "dependencies": {
-    "@faserf/jellyfin-ui": "^12.6.6",
-    "@faserf/tokens": "^12.6.6",
-    "@faserf/ui-core": "^12.6.6"
+    "@faserf/jellyfin-ui": "^12.6.7",
+    "@faserf/tokens": "^12.6.7",
+    "@faserf/ui-core": "^12.6.7"
   }
 }
