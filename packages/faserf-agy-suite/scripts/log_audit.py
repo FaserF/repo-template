@@ -17,7 +17,11 @@ _ERROR_RE = re.compile(
 )
 _WARN_RE = re.compile(r"\b(?:WARNING|WARN|DeprecationWarning)\b", re.IGNORECASE)
 _SECRET_LEAK_RE = re.compile(
-    r"(?:ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|Bearer\s+[A-Za-z0-9._\-]{24,}|password\s*[:=]\s*['\"]?[^'\"\s]{8,})",
+    r"(?:ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|Bearer\s+[A-Za-z0-9._\-]{24,}|password\s*[:=]\s*['\"]?[^'\"\s]{8,}|[?&](?:token|api[_-]?key|apikey|access[_-]?token|secret)=(?!\[REDACTED\])[A-Za-z0-9._\-]{16,})",
+    re.IGNORECASE,
+)
+_EXPLICIT_LEVEL_RE = re.compile(
+    r"^(?:\[\d{4}-\d{2}-\d{2}[^\]]*\]|\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?)\s+(DEBUG|INFO|WARNING|WARN|ERROR|CRITICAL|FATAL)\b",
     re.IGNORECASE,
 )
 _TS_ISO_RE = re.compile(r"\b\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?\b")
@@ -75,24 +79,34 @@ def _detect_format(lines: list[str]) -> str:
 
 
 def _compile_ignores(global_patterns: list[str], area_patterns: list[str]) -> list[re.Pattern[str]]:
-    compiled: list[re.Pattern[str]] = []
-    for raw in [*global_patterns, *area_patterns]:
-        pat = str(raw or "").strip()
-        if not pat:
+    out: list[re.Pattern[str]] = []
+    for raw in (*global_patterns, *area_patterns):
+        if not (pat := str(raw or "").strip()):
             continue
         try:
-            compiled.append(re.compile(pat, re.IGNORECASE))
+            out.append(re.compile(pat, re.IGNORECASE))
         except re.error:
-            compiled.append(re.compile(re.escape(pat), re.IGNORECASE))
-    return compiled
+            out.append(re.compile(re.escape(pat), re.IGNORECASE))
+    return out
+
+
+_LVL_MAP = {"error": "error", "critical": "error", "fatal": "error", "warning": "warning", "warn": "warning", "info": "info", "debug": "info", "trace": "info"}
 
 
 def _classify_line_level(line: str) -> str:
-    if _ERROR_RE.search(line):
-        return "error"
-    if _WARN_RE.search(line):
-        return "warning"
-    return "info"
+    s = line.strip()
+    if s.startswith("{") and s.endswith("}"):
+        try:
+            lvl = _LVL_MAP.get(str(json.loads(s).get("level") or "").lower())
+            if lvl:
+                return lvl
+        except json.JSONDecodeError:
+            return "info"
+    if (m := _EXPLICIT_LEVEL_RE.search(s)):
+        lvl = _LVL_MAP.get(m.group(1).lower(), "info")
+        if lvl != "info" or ("Traceback (most recent call last)" not in s and "Unhandled exception" not in s):
+            return lvl
+    return "error" if _ERROR_RE.search(line) else ("warning" if _WARN_RE.search(line) else "info")
 
 
 def _evaluate_source(
@@ -473,8 +487,11 @@ def format_log_audit_markdown(report: dict[str, Any]) -> str:
         lines.append(
             f"- Criteria: logged=`{_mark(bool(ac.get('logged_correctly', True)))}` uniform=`{_mark(bool(ac.get('uniform_central', True)))}` no_err=`{_mark(bool(ac.get('no_errors', True)))}` no_warn=`{_mark(bool(ac.get('no_warnings', True)))}`"
         )
-        for f in (ar.get("findings") or [])[:10]:
+        afindings = ar.get("findings") or []
+        for f in afindings[:10]:
             lines.append(f"- **[{f['severity']}]** `{f['host']}/{f['source_id']}` ({f['kind']}, x{f['count']}): {f['message']}")
+        if len(afindings) > 10:
+            lines.append(f"- _… and {len(afindings) - 10} more finding(s) (use --format json for full list)_")
     plan = report.get("autofix_plan") or []
     if plan:
         lines.append(f"\n### Autofix Plan ({len(plan)} action(s))")

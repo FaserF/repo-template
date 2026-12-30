@@ -177,6 +177,46 @@ def test_normalize_signature_collapses_bare_hex_trace_ids():
     assert "<HEX>" in log_audit._normalize_signature(s1)
 
 
+def test_classify_line_level_respects_explicit_info_and_json_level():
+    info_line = "[2026-12-30 19:00:00] INFO [media_hub.store] critical private capabilities marked unavailable."
+    assert log_audit._classify_line_level(info_line) == "info"
+    json_info = '{"ts":"2026-12-30T19:00:00Z","level":"info","message":"error handling ready"}'
+    assert log_audit._classify_line_level(json_info) == "info"
+    json_warn = '{"ts":"2026-12-30T19:00:00Z","level":"warn","message":"retrying"}'
+    assert log_audit._classify_line_level(json_warn) == "warning"
+    err_line = "[2026-12-30 19:00:00] ERROR [hub.http] boom"
+    assert log_audit._classify_line_level(err_line) == "error"
+
+
+def test_secret_leak_regex_detects_url_token_and_ignores_redacted():
+    fake_tok = "tok_" + "a1b2c3d4e5f6g7h8i9j0k1l2"
+    raw_ws = f"INFO: WebSocket /api/ws/playback?token={fake_tok} [accepted]"
+    red_ws = "INFO: WebSocket /api/ws/playback?token=[REDACTED] [accepted]"
+    assert log_audit._SECRET_LEAK_RE.search(raw_ws) is not None
+    assert log_audit._SECRET_LEAK_RE.search(red_ws) is None
+
+
+def test_markdown_notes_omitted_findings_over_ten():
+    findings = [
+        {"severity": "P2", "host": "oracle", "source_id": "s", "kind": "runtime_warning", "count": 1, "message": f"w{i}"}
+        for i in range(13)
+    ]
+    report = {
+        "mode": "audit-only",
+        "window_hours": 1,
+        "max_lines_per_source": 100,
+        "hosts_checked": ["oracle"],
+        "sources_checked": 1,
+        "error_count": 0,
+        "warning_count": 13,
+        "criteria": {"logged_correctly": True, "uniform_central": True, "no_errors": True, "no_warnings": False},
+        "findings": findings,
+        "areas": {"cevlon": {"ok": False, "hosts_checked": ["oracle"], "error_count": 0, "warning_count": 13, "criteria": {"logged_correctly": True, "uniform_central": True, "no_errors": True, "no_warnings": False}, "findings": findings}},
+    }
+    md = log_audit.format_log_audit_markdown(report)
+    assert "3 more finding(s)" in md
+
+
 def test_unreachable_host_creates_p0_for_required_and_p2_for_optional():
     def _fail(host, command, **kwargs):
         return {"ok": False, "error": "connection timed out"}
