@@ -1,5 +1,15 @@
 # Changelog
 
+## 12.6.10 (2026-12-30)
+
+### ✨ New Features
+
+- **pixel-ai,news:** Wire real ML Kit GenAI Prompt API (Gemini Nano), 24h cache, and local-first ArticleSummaryEngine ([6b2e82a7](https://github.com/FaserF/repo-template/commit/6b2e82a7))
+
+### 🐛 Bug Fixes
+
+- **updater-core:** Support multi-segment GitHub release tags in deriveJellyfinReleaseUrl ([1d05408e](https://github.com/FaserF/repo-template/commit/1d05408e))
+
 ## 12.6.9 (2026-12-30)
 
 ### 🐛 Bug Fixes

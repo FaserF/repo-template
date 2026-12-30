@@ -13,7 +13,7 @@ import time
 import urllib.error
 import urllib.request
 
-__version__ = "12.6.9"
+__version__ = "12.6.10"
 
 SEMVER_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?$")
 
