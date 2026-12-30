@@ -117,6 +117,9 @@ class TTLLRUCache:
         except BaseException as exc:
             if not future.done():
                 future.set_exception(exc)
+                # Mark retrieved so single-caller errors do not emit unretrieved-future logs;
+                # coalesced waiters awaiting `future` still receive `exc`.
+                future.exception()
             raise
         finally:
             self._in_flight.pop(key, None)

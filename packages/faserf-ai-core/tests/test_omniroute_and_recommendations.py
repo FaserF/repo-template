@@ -121,6 +121,32 @@ def test_cache_persistence_ttl_lru_and_coalescing(tmp_path: Path) -> None:
     assert cache.stats()["coalesced"] == 3
 
 
+def test_ttl_lru_cache_single_caller_error_does_not_log_unretrieved_future() -> None:
+    import gc
+
+    unretrieved: list[dict[str, Any]] = []
+
+    async def _run() -> None:
+        loop = asyncio.get_running_loop()
+        prev_handler = loop.get_exception_handler()
+        loop.set_exception_handler(lambda _loop, ctx: unretrieved.append(ctx))
+        try:
+            cache = TTLLRUCache(max_entries=4, default_ttl_seconds=60.0)
+
+            async def _boom() -> dict[str, str]:
+                raise RuntimeError("boom")
+
+            with pytest.raises(RuntimeError, match="boom"):
+                await cache.get_or_compute("err-key", _boom)
+            gc.collect()
+            await asyncio.sleep(0)
+        finally:
+            loop.set_exception_handler(prev_handler)
+
+    asyncio.run(_run())
+    assert unretrieved == []
+
+
 def test_adaptive_refresh_policy_vector() -> None:
     gate = ActivityAdaptiveRefreshGate()
     vec = _get_vector(OMNIROUTE_SPEC, "adaptive_refresh_decisions")
