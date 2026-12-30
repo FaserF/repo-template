@@ -67,12 +67,27 @@ class DirectYtmClient(
         }
     }
 
-    suspend fun fetchLibraryTracks(): List<PlaybackTrack> = withContext(Dispatchers.IO) {
+    suspend fun fetchLibraryTracks(limit: Int = 500): List<PlaybackTrack> = withContext(Dispatchers.IO) {
         val session = vault.readYouTube() ?: return@withContext emptyList()
         if (!session.hasSession) return@withContext emptyList()
         val (tier, strict) = currentPolicy()
-        val raw = postInnerTube("browse", JSONObject().put("browseId", "FEmusic_liked_videos")) ?: return@withContext emptyList()
-        parseTrackList(raw, 60, tier, strict)
+        val maxItems = limit.coerceIn(1, 2000)
+        val collected = mutableListOf<PlaybackTrack>()
+        var continuation: String? = null
+        var pages = 0
+        while (collected.size < maxItems && pages < 12) {
+            val payload = if (continuation == null) {
+                JSONObject().put("browseId", "FEmusic_liked_videos")
+            } else {
+                JSONObject().put("continuation", continuation)
+            }
+            val raw = postInnerTube("browse", payload) ?: break
+            collected += parseTrackList(raw, maxItems - collected.size, tier, strict)
+            continuation = Regex(""""continuation"\s*:\s*"([^"]+)"""").find(raw)?.groupValues?.getOrNull(1)
+            if (continuation.isNullOrBlank()) break
+            pages++
+        }
+        collected.distinctBy { it.id }.take(maxItems)
     }
 
     suspend fun fetchUserPlaylists(): List<DirectPlaylistSummary> = withContext(Dispatchers.IO) {
