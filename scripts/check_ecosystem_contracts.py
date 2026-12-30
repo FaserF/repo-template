@@ -9,7 +9,7 @@ import os
 import re
 from pathlib import Path
 
-__version__ = "12.6.5"
+__version__ = "12.6.10"
 
 PRIVATE_PATTERNS = (
     re.compile(r"\b[a-z0-9-]+\.tailnet\.[a-z0-9.-]+\b", re.IGNORECASE),

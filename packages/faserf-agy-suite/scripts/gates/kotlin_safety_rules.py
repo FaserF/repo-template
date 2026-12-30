@@ -9,7 +9,7 @@ from __future__ import annotations
 import pathlib
 import re
 
-__version__ = "12.6.4"
+__version__ = "12.6.9"
 
 _API31_CALL_RE = re.compile(r"\b(?:WallpaperColors\s*\.\s*colorHints|\.colorHints\b)")
 _API31_GUARD_RE = re.compile(
@@ -161,6 +161,42 @@ def check_unguarded_api31_calls(path: pathlib.Path, raw: str) -> list[str]:
         errors.append(
             f"{path}:{ln}: [UNGUARDED_API_31_CALL] '.colorHints' requires Build.VERSION.SDK_INT >= Build.VERSION_CODES.S (API 31) or @RequiresApi(31)"
         )
+    return errors
+
+
+def check_android_manifest_safety(manifest_path: pathlib.Path) -> list[str]:
+    """Flag DreamActivity process mismatches and RecognitionService missing metadata."""
+    try:
+        raw = manifest_path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    errors: list[str] = []
+    services = list(re.finditer(r"<service\b[\s\S]*?(?:/>|</service>)", raw))
+    dream_services = [m for m in services if "BIND_DREAM_SERVICE" in m.group(0)]
+    if any('android:process=":dream"' in m.group(0) for m in dream_services):
+        for m in dream_services:
+            if 'android:process=":dream"' not in m.group(0):
+                ln = raw.count("\n", 0, m.start()) + 1
+                errors.append(
+                    f"{manifest_path}:{ln}: [DREAM_ACTIVITY_PROCESS_MISMATCH] DreamService missing android:process=\":dream\""
+                )
+        act_match = re.search(
+            r"<activity\b[^>]*android:name=\"android\.service\.dreams\.DreamActivity\"[^>]*>",
+            raw,
+        )
+        if not act_match or 'android:process=":dream"' not in act_match.group(0):
+            errors.append(
+                f"{manifest_path}:1: [DREAM_ACTIVITY_PROCESS_MISMATCH] Manifest isolates DreamService in :dream "
+                "without binding android.service.dreams.DreamActivity to android:process=\":dream\""
+            )
+    for m in services:
+        block = m.group(0)
+        if "android.speech.RecognitionService" in block and 'android:name="android.speech"' not in block:
+            ln = raw.count("\n", 0, m.start()) + 1
+            errors.append(
+                f"{manifest_path}:{ln}: [RECOGNITION_SERVICE_MISSING_METADATA] RecognitionService missing "
+                '<meta-data android:name="android.speech" android:resource="@xml/..." />'
+            )
     return errors
 
 

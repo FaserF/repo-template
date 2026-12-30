@@ -30,7 +30,7 @@ except ImportError:
         scan_extra_kotlin_rules,
     )
 
-__version__ = "12.6.5"
+__version__ = "12.6.10"
 
 USE_RE = re.compile(r"\b([a-zA-Z_][a-zA-Z0-9_]*)\??\.use\s*\{")
 BODY_STRING_RE = re.compile(r"\b([a-zA-Z_][a-zA-Z0-9_]*)\??\.body\??\.string\s*\(")

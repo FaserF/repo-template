@@ -192,6 +192,41 @@ def accumulate_session_stats(
     return st
 
 
+def compact_quota_summary(quota: dict[str, Any] | None) -> dict[str, Any]:
+    """Strip bulky per-account email arrays when storing or returning quota envelopes."""
+    q = quota if isinstance(quota, dict) else {}
+    keep = (
+        "remaining_pct", "band", "recommended_action", "fswarm_mode",
+        "max_files_per_wave", "ready_accounts_count", "active_account",
+        "source", "self_node", "quota_exhausted", "paid_credit_burn_allowed",
+    )
+    out = {k: q[k] for k in keep if k in q}
+    if "ready_accounts_count" not in out and isinstance(q.get("ready_accounts"), list):
+        out["ready_accounts_count"] = len(q["ready_accounts"])
+    return out
+
+
+def compact_session_view(session: dict[str, Any] | None) -> dict[str, Any]:
+    """Return a spill-free summary of an autopilot session (use verbose=True for full dict)."""
+    s = session if isinstance(session, dict) else {}
+    keep = (
+        "session_id", "repo_name", "repo_root", "conversation_id", "status", "mode",
+        "domains", "focus_areas", "active_wave", "waves_completed", "waves_failed",
+        "consecutive_no_progress", "grill_me_required", "grill_me_completed",
+        "stop_reason", "started_at", "resumed_at", "updated_at", "stopped_at",
+        "target_duration_minutes", "min_duration_minutes", "stats",
+    )
+    out = {k: s[k] for k in keep if k in s}
+    if "last_quota" in s:
+        out["last_quota"] = compact_quota_summary(s.get("last_quota"))
+    hist = s.get("history") if isinstance(s.get("history"), list) else []
+    out["history"] = hist[-5:]
+    out["history_total"] = len(hist)
+    seen = s.get("seen_titles") if isinstance(s.get("seen_titles"), list) else []
+    out["seen_titles_count"] = len(seen)
+    return out
+
+
 def summarize_session_stats(session: dict[str, Any] | None) -> dict[str, Any]:
     """Return a compact stats snapshot directly from session state."""
     sess = session or {}

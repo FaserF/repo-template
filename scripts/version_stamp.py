@@ -27,7 +27,7 @@ import re
 import sys
 from pathlib import Path
 
-__version__ = "12.6.5"
+__version__ = "12.6.10"
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEP_SECTIONS = (

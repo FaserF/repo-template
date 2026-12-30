@@ -32,11 +32,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import de.faserf.designsystem.R
 import de.faserf.designsystem.dpad.faserfFocus
 
 data class FaserfDeepLinkPreviewUiModel(
@@ -105,7 +107,7 @@ fun FaserfDeepLinkPreviewModal(
                 ) {
                     CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
                     Column {
-                        Text("Resolving link…", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.ds_deeplink_resolving), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         Text(model.rawUrl, color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -148,13 +150,13 @@ fun FaserfDeepLinkPreviewModal(
                     modifier = Modifier.fillMaxWidth().let { if (isTv) it.faserfFocus(RoundedCornerShape(50), accent = cs.primary) else it },
                 ) {
                     Icon(Icons.Rounded.Groups, null, modifier = Modifier.size(18.dp))
-                    Text("Join Hybrid Jam & Together Room", modifier = Modifier.padding(start = 8.dp), maxLines = 1)
+                    Text(stringResource(R.string.ds_deeplink_join_together), modifier = Modifier.padding(start = 8.dp), maxLines = 1)
                 }
                 OutlinedButton(
                     onClick = onOpenSecondary,
                     modifier = Modifier.fillMaxWidth().let { if (isTv) it.faserfFocus(RoundedCornerShape(50), accent = Color.White) else it },
                 ) {
-                    Text("Open Together Sheet")
+                    Text(stringResource(R.string.ds_deeplink_open_together))
                 }
             } else {
                 Button(
@@ -177,7 +179,7 @@ fun FaserfDeepLinkPreviewModal(
                         modifier = Modifier.weight(1f).let { if (isTv) it.faserfFocus(RoundedCornerShape(50), accent = Color.White) else it },
                     ) {
                         Icon(Icons.Rounded.Add, null, modifier = Modifier.size(16.dp))
-                        Text("Queue", modifier = Modifier.padding(start = 4.dp), maxLines = 1)
+                        Text(stringResource(R.string.ds_deeplink_queue), modifier = Modifier.padding(start = 4.dp), maxLines = 1)
                     }
                 }
             }

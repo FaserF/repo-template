@@ -172,6 +172,11 @@ def main(argv: list[str] | None = None) -> int:
             _print_json(get_recent_logs(limit=args.limit, origin=args.origin, level=args.level))
         elif args.action == "export":
             print(export_logs_jsonl(limit=args.limit))
+        elif args.action == "audit":
+            from log_audit import format_log_audit_markdown, run_log_audit
+
+            rep = run_log_audit(area=args.area or None, hosts=args.host or None, mode=args.mode, window_hours=args.window_hours, max_lines=args.max_lines, dry_run=args.dry_run)
+            print(format_log_audit_markdown(rep)) if args.format == "markdown" else _print_json(rep)
         else:
             _print_json(clear_logs())
         return 0

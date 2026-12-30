@@ -29,10 +29,10 @@ _TRIVIAL_RE = re.compile(
     r"git\s+(?:status|diff|log|branch)\b)",
     re.I,
 )
-_OFFLOAD_HINTS = (
-    (("log", "traceback", "summarize", "zusammenfass", "triage", "changelog"), "Consider OmniRoute auto/fast via suite_cli.py offload."),
-    (("architecture", "architektur", "trade-off", "second opinion", "research", "recherche"), "Consider AGX offload via flash_lite subagent."),
-    (("paseo", "opencode", "multi-repo", "background refactor"), "Consider Paseo/OpenCode async delegation via suite_cli.py offload."),
+_OFFLOAD_HINTS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"(?:\blogs?\b|\btraceback\b|summariz|zusammenfass|\btriage\b|changelog)", re.I), "Consider OmniRoute auto/fast via suite_cli.py offload."),
+    (re.compile(r"(?:architektur|\barchitecture\b|\btrade-?offs?\b|\bsecond opinion\b|recherche|\bresearch\b)", re.I), "Consider AGX offload via flash_lite subagent."),
+    (re.compile(r"(?:\bpaseo\b|\bopencode\b|multi-repo|background refactor)", re.I), "Consider Paseo/OpenCode async delegation via suite_cli.py offload."),
 )
 
 
@@ -84,11 +84,11 @@ def _handle_relay_slash(prompt: str, cfg: dict[str, Any]) -> str | None:
 
 
 def _detect_offload_hint(prompt: str) -> str:
-    low = prompt.lower()
-    if len(low) < 40:
+    text = str(prompt or "")
+    if len(text) < 40:
         return ""
-    for keywords, hint in _OFFLOAD_HINTS:
-        if any(k in low for k in keywords):
+    for rx, hint in _OFFLOAD_HINTS:
+        if rx.search(text):
             return hint
     return ""
 

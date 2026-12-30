@@ -298,6 +298,63 @@ def _remote_sort_rank(item: dict[str, Any], focus_areas: list[str]) -> tuple[int
     return (1 if item.get("in_flight") else (2 if str(item.get("id") or "").startswith("focus:") else 3)), prio
 
 
+_DOMAIN_DEEP_SWEEPS: dict[str, tuple[str, str]] = {
+    "bugs": ("Deep bug, crash & lifecycle audit", "Audit `{mod}` for runtime crashes, lifecycle leaks, race conditions, and unhandled errors; fix & verify."),
+    "ui-ux": ("Deep UI/UX, a11y & i18n sweep", "Audit `{mod}` for focus/keyboard a11y, responsive/TV ergonomics, theme tokens, and hardcoded UI strings; fix & verify."),
+    "incomplete-todos": ("Complete unfinished flows, TODOs & parity sweep", "Find and finish stubbed actions, TODO/FIXME markers, dead buttons, and partial routes in `{mod}`; verify."),
+    "security": ("Deep security, auth & input-hardening sweep", "Audit `{mod}` for injection, auth/permission gaps, unsafe parsing, and secret leaks; harden & verify."),
+    "optimizations": ("Test coverage, perf & dead-code cleanup sweep", "Add missing high-value tests, remove dead code/duplication, and tighten hot paths in `{mod}`; verify."),
+}
+
+
+def _discover_repo_modules(repo_root: Path, focus_areas: list[str], *, limit: int = 6) -> list[str]:
+    found: list[str] = []
+    for name in ("app", "core", "web", "server", "src", "scripts"):
+        if (repo_root / name).is_dir():
+            found.append(name)
+    for parent in ("feature", "packages", "plugins"):
+        pdir = repo_root / parent
+        if not pdir.is_dir():
+            continue
+        try:
+            for child in sorted(pdir.iterdir()):
+                if child.is_dir() and not child.name.startswith("."):
+                    found.append(f"{parent}/{child.name}")
+        except OSError:
+            continue
+    if focus_areas:
+        filtered = [m for m in found if any(a in m.lower() for a in focus_areas)]
+        if filtered:
+            found = filtered
+    return found[:limit] or ["."]
+
+
+def _collect_deepening_rotation_slots(repo_root: Path, session: dict[str, Any]) -> list[dict[str, Any]]:
+    """Generate domain-strict rotating deep-audit waves to sustain work until wrap_up window."""
+    allowed = [str(d) for d in (session.get("domains") or []) if str(d) in _DOMAIN_DEEP_SWEEPS]
+    if not allowed:
+        return []
+    focus_areas = [str(a).strip().lower() for a in (session.get("focus_areas") or []) if str(a).strip()]
+    modules = _discover_repo_modules(repo_root, focus_areas, limit=4)
+    out: list[dict[str, Any]] = []
+    if "bugs" in allowed:
+        out.append({
+            "id": "rotate:bugs:ci_verify", "source": "deepening_rotation", "domain": "bugs", "priority": "P3",
+            "title": "Post-push CI & regression verification sweep",
+            "description": f"Verify latest GitHub Actions / test runs on {repo_root.name}, inspect any warnings or regressions, and fix root causes.",
+            "files": [], "estimated_files": 2, "in_flight": False,
+        })
+    for mod in modules:
+        for dom in allowed:
+            label, desc_tpl = _DOMAIN_DEEP_SWEEPS[dom]
+            out.append({
+                "id": f"rotate:{dom}:{mod}", "source": "deepening_rotation", "domain": dom, "priority": "P3",
+                "title": f"{label}: {mod}", "description": desc_tpl.format(mod=mod),
+                "files": [mod] if mod != "." else [], "estimated_files": 3, "in_flight": False,
+            })
+    return out
+
+
 def discover_candidates(
     repo_root: Path,
     session: dict[str, Any],
@@ -321,6 +378,7 @@ def discover_candidates(
         raw.extend(_collect_scrum_candidates(repo_root))
     raw.extend(scan_security_guidance(repo_root, focus_areas=focus_areas))
     raw.extend(_collect_static_candidates(repo_root))
+    raw.extend(_collect_deepening_rotation_slots(repo_root, session))
     raw.extend(_collect_feature_proposal_slot(repo_root, session))
 
     max_files = int(quota_env.get("max_files_per_wave") or 8)

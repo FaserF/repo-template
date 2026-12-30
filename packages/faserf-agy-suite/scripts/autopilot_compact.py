@@ -23,8 +23,9 @@ from autopilot_compact_ops import (
     run_cli_compact,
     run_headless_slash_compact,
 )
+from autopilot_state import load_autopilot_session
 from config_store import suite_data_dir
-from workspace_state import WORKSPACE_DIR, resolve_repo_root
+from workspace_state import resolve_repo_root
 
 logger = logging.getLogger("faserf_agy_suite.autopilot_compact")
 
@@ -58,6 +59,30 @@ def _compact_dir() -> Path:
     d = suite_data_dir() / "compact-watch"
     d.mkdir(parents=True, exist_ok=True)
     return d
+
+
+def has_pending_compact(conv_id: str, *, max_age_s: int = 240) -> bool:
+    """Return True when a detached idle-compact helper is waiting for `conv_id`."""
+    cid = str(conv_id or "").strip()
+    pf = _compact_dir() / f"{_safe_conv(cid)}.pending" if cid else None
+    try:
+        return bool(pf and pf.is_file() and (time.time() - pf.stat().st_mtime) < max(30, int(max_age_s)))
+    except OSError:
+        return False
+
+
+def clear_compact_markers(conv_id: str) -> None:
+    """Remove pending/resume compact markers cleanly when a session stops."""
+    cid = str(conv_id or "").strip()
+    if not cid:
+        return
+    safe = _safe_conv(cid)
+    for ext in (".pending", ".resume"):
+        fp = _compact_dir() / f"{safe}{ext}"
+        try:
+            fp.unlink(missing_ok=True)
+        except OSError as exc:
+            logger.debug("Compact marker cleanup skipped for %s: %s", fp.name, exc)
 
 
 def _is_headless_active(conv_id: str) -> bool | None:
@@ -132,7 +157,7 @@ def prune_compact_watch_dir(max_age_days: int = 7) -> int:
     for fpath in d.iterdir():
         if not fpath.is_file():
             continue
-        if fpath.suffix not in (".json", ".lock", ".txt", ".resume"):
+        if fpath.suffix not in (".json", ".lock", ".txt", ".resume", ".pending"):
             continue
         try:
             if fpath.stat().st_mtime < cutoff:
@@ -175,17 +200,9 @@ def _parse_compact_stdout_skip(stdout_text: str) -> tuple[bool, str]:
     return False, ""
 
 
-def _run_headless_slash_compact(
-    conv_id: str, cwd: str, preserve_text: str
-) -> dict[str, Any]:
+def _run_headless_slash_compact(conv_id: str, cwd: str, preserve_text: str) -> dict[str, Any]:
     """Compact via `/api/sessions/{id}/compact` (409 backoff), falling back to `/answer` `/compact`."""
-    return run_headless_slash_compact(
-        conv_id,
-        cwd,
-        preserve_text,
-        api_port=_default_api_port(),
-        parse_skip_fn=_parse_compact_stdout_skip,
-    )
+    return run_headless_slash_compact(conv_id, cwd, preserve_text, api_port=_default_api_port(), parse_skip_fn=_parse_compact_stdout_skip)
 
 
 def _resolve_agy_bin() -> str | None:
@@ -193,24 +210,11 @@ def _resolve_agy_bin() -> str | None:
 
 
 def _run_cli_compact(conv_id: str, *, dry_run: bool = False) -> dict[str, Any]:
-    return run_cli_compact(
-        conv_id,
-        dry_run=dry_run,
-        resolve_bin_fn=_resolve_agy_bin,
-        subprocess_mod=subprocess,
-    )
+    return run_cli_compact(conv_id, dry_run=dry_run, resolve_bin_fn=_resolve_agy_bin, subprocess_mod=subprocess)
 
 
-def _resume_autopilot_session(
-    conv_id: str, cwd: str, preserve_text: str
-) -> dict[str, Any]:
-    return resume_autopilot_session(
-        conv_id,
-        cwd,
-        preserve_text,
-        api_port=_default_api_port(),
-        ls_base_url_fn=_ls_base_url,
-    )
+def _resume_autopilot_session(conv_id: str, cwd: str, preserve_text: str) -> dict[str, Any]:
+    return resume_autopilot_session(conv_id, cwd, preserve_text, api_port=_default_api_port(), ls_base_url_fn=_ls_base_url)
 
 
 def compact_conversation_when_idle(
@@ -345,41 +349,23 @@ def compact_conversation_when_idle(
                 and res.get("ok")
                 and not res.get("skipped")
             ):
-                sess_file = (
-                    resolve_repo_root(cwd)
-                    / WORKSPACE_DIR
-                    / "autopilot"
-                    / "session.json"
-                )
-                still_active = False
-                if sess_file.is_file():
-                    try:
-                        still_active = (
-                            json.loads(sess_file.read_text(encoding="utf-8")).get(
-                                "status"
-                            )
-                            == "active"
-                        )
-                    except OSError, ValueError:
-                        still_active = False
+                ap_sess = load_autopilot_session(cwd, conversation_id=conv_id)
+                still_active = bool(ap_sess and ap_sess.get("status") == "active")
                 if still_active:
-                    out["resume"] = _resume_autopilot_session(
-                        conv_id, str(resolve_repo_root(cwd)), preserve_text
-                    )
+                    out["resume"] = _resume_autopilot_session(conv_id, str(resolve_repo_root(cwd)), preserve_text)
                 if resume_flag.is_file():
                     try:
                         resume_flag.unlink()
                     except OSError as exc:
                         logger.debug("Resume flag cleanup skipped: %s", exc)
-            result_path.write_text(
-                json.dumps(out, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-            )
+            result_path.write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
             return out
         finally:
             try:
+                (_compact_dir() / f"{safe}.pending").unlink(missing_ok=True)
                 fcntl.flock(lfh.fileno(), fcntl.LOCK_UN)
             except OSError as exc:
-                logger.debug("Unlock skipped: %s", exc)
+                logger.debug("Unlock/cleanup skipped: %s", exc)
 
 
 def spawn_idle_compact(
@@ -406,6 +392,7 @@ def spawn_idle_compact(
             logger.debug("preserve chmod skipped: %s", exc)
     if resume_autopilot:
         (_compact_dir() / f"{safe}.resume").write_text("1\n", encoding="utf-8")
+    (_compact_dir() / f"{safe}.pending").write_text(f"{int(time.time())}\n", encoding="utf-8")
     resolved_cwd = str(resolve_repo_root(cwd))
     cmd = [
         sys.executable,

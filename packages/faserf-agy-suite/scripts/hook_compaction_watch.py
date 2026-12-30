@@ -65,7 +65,7 @@ def evaluate_compaction_watch(payload: dict[str, Any], *, cfg: dict[str, Any] | 
         return {}
 
     threshold_kb = max(100, int(gr.get("compaction_threshold_kb") or 550))
-    cooldown_kb = max(25, int(gr.get("compaction_cooldown_kb") or 150))
+    cooldown_kb = max(25, int(gr.get("compaction_cooldown_kb") or 400))
     threshold_bytes = threshold_kb * 1024
     cooldown_bytes = cooldown_kb * 1024
 
@@ -97,6 +97,8 @@ def evaluate_compaction_watch(payload: dict[str, Any], *, cfg: dict[str, Any] | 
     new_spawn_ts = last_spawn_ts
     auto_note = ""
     raw_cid = str(payload.get("conversationId") or "").strip()
+    has_active_ap = False
+    debounced = False
     if gr.get("auto_compact_headless", True) and raw_cid:
         res_path = st_dir / f"{conv_key}.result.json"
         recent_skip = False
@@ -105,7 +107,7 @@ def evaluate_compaction_watch(payload: dict[str, Any], *, cfg: dict[str, Any] | 
                 prev_res = json.loads(res_path.read_text(encoding="utf-8"))
                 if isinstance(prev_res, dict) and prev_res.get("skipped"):
                     sr = str(((prev_res.get("compact") or {}) if isinstance(prev_res.get("compact"), dict) else {}).get("skip_reason") or "")
-                    if sr.startswith("recently_modified") and (now_ts - int(prev_res.get("ts") or 0)) < 900:
+                    if sr.startswith(("recently_modified", "still_active_timeout", "activity_unknown_timeout")) and (now_ts - int(prev_res.get("ts") or 0)) < 900:
                         recent_skip = True
             except (OSError, ValueError) as exc:
                 sys.stderr.write(f"[hook_compaction_watch] result read skipped: {exc}\n")
@@ -118,8 +120,9 @@ def evaluate_compaction_watch(payload: dict[str, Any], *, cfg: dict[str, Any] | 
                 from autopilot_engine import load_autopilot_session
 
                 watch_cwd = str(payload.get("cwd") or ".")
-                ap_session = load_autopilot_session(watch_cwd)
+                ap_session = load_autopilot_session(watch_cwd, conversation_id=raw_cid)
                 should_resume = bool(ap_session and ap_session.get("status") == "active")
+                has_active_ap = should_resume
                 if should_resume:
                     prune_compact_watch_dir(max_age_days=7)
                     preserve = f"Preserve: active conversation {raw_cid}, transcript ~{active_kb} KB, resume via .faserf-swarm/ or .quotanap/handoff.json."
@@ -132,7 +135,10 @@ def evaluate_compaction_watch(payload: dict[str, Any], *, cfg: dict[str, Any] | 
             except Exception as exc:
                 sys.stderr.write(f"[hook_compaction_watch] auto-compact schedule skipped: {exc}\n")
         else:
+            debounced = True
             auto_note = " Idle-compact debounced (15m cooldown after recent spawn/skip)."
+    if (not has_active_ap or debounced) and same_boundary and last_prompted > 0 and active_bytes < (last_prompted + cooldown_bytes * 2):
+        return {}
 
     try:
         st_path.write_text(

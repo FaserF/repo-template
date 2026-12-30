@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-__version__ = "12.6.5"
+__version__ = "12.6.10"
 
 PRECOMMIT_CHECKS = frozenset(
     {

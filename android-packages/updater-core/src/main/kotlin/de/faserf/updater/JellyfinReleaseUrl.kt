@@ -2,7 +2,7 @@
 package de.faserf.updater
 
 private val GH_REL_DL_RE = Regex(
-    "^https?://github\\.com/([^/]+/[^/]+)/releases/download/([^/]+)/",
+    "^https?://github\\.com/([^/]+/[^/]+)/releases/download/(.+)/[^/]+$",
     RegexOption.IGNORE_CASE,
 )
 private val GH_RAW_RE = Regex(

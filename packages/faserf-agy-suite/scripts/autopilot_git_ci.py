@@ -69,17 +69,59 @@ def inspect_ci_and_pr_feedback(repo_root: Path) -> list[dict[str, Any]]:
     repo_slug = _resolve_origin_repo_slug(repo_root)
     repo_args = ["--repo", repo_slug] if repo_slug else []
     try:
-        runs = _run([gh, "run", "list", *repo_args, "--limit", "5", "--json", "databaseId,name,conclusion,headBranch,url"], repo_root, timeout=15)
+        runs = _run([gh, "run", "list", *repo_args, "--limit", "15", "--json", "databaseId,name,workflowName,conclusion,headBranch,headSha,url"], repo_root, timeout=15)
         if runs.returncode == 0 and runs.stdout.strip():
-            for r in json.loads(runs.stdout):
-                if str(r.get("conclusion") or "").lower() not in ("failure", "timed_out"):
+            raw_runs = json.loads(runs.stdout)
+            if not isinstance(raw_runs, list):
+                raw_runs = []
+            latest_sha_by_branch: dict[str, str] = {}
+            seen_wf: set[tuple[str, str]] = set()
+            for r in raw_runs:
+                if not isinstance(r, dict):
+                    continue
+                branch = str(r.get("headBranch") or "")
+                sha = str(r.get("headSha") or "")
+                concl = str(r.get("conclusion") or "").lower()
+                if branch and sha:
+                    if branch not in latest_sha_by_branch:
+                        latest_sha_by_branch[branch] = sha
+                    elif sha != latest_sha_by_branch[branch]:
+                        continue
+                if concl not in ("success", "failure", "timed_out", "cancelled", "skipped"):
+                    continue
+                wf_name = str(r.get("workflowName") or r.get("name") or "")
+                wf_key = (branch, wf_name)
+                if wf_key in seen_wf:
+                    continue
+                if concl in ("success", "failure", "timed_out"):
+                    seen_wf.add(wf_key)
+                if concl not in ("failure", "timed_out"):
                     continue
                 rid, log_tail = r.get("databaseId"), ""
                 if rid:
                     lg = _run([gh, "run", "view", str(rid), *repo_args, "--log-failed"], repo_root, timeout=15)
-                    if lg.returncode == 0:
-                        log_tail = lg.stdout[-900:]
-                candidates.append({"id": f"ci:{rid}", "source": "ci_failure", "domain": "bugs", "priority": "P0", "title": f"Fix failing CI workflow: {r.get('name')} ({r.get('headBranch')})", "description": f"Run {r.get('url')}\n\n{log_tail}".strip()[:900], "files": [], "estimated_files": 2, "in_flight": True, "branch": str(r.get("headBranch") or ""), "ci_run_id": rid})
+                    if lg.returncode == 0 and lg.stdout.strip():
+                        log_tail = lg.stdout[-800:]
+                    else:
+                        jr = _run([gh, "run", "view", str(rid), *repo_args, "--json", "jobs"], repo_root, timeout=15)
+                        if jr.returncode == 0 and jr.stdout.strip():
+                            try:
+                                parsed_j = json.loads(jr.stdout)
+                                jobs = parsed_j.get("jobs") if isinstance(parsed_j, dict) else []
+                                if not isinstance(jobs, list):
+                                    jobs = []
+                                failed_parts = [
+                                    f"{j.get('name')}: {[s.get('name') for s in (j.get('steps') or []) if isinstance(s, dict) and str(s.get('conclusion') or '').lower() in ('failure', 'timed_out')]}"
+                                    for j in jobs
+                                    if isinstance(j, dict) and str(j.get("conclusion") or "").lower() in ("failure", "timed_out")
+                                ]
+                                log_tail = "; ".join(failed_parts)[-800:]
+                            except (ValueError, TypeError):
+                                log_tail = ""
+                header = f"Run {r.get('url')}\n\n"
+                budget = max(0, 900 - len(header))
+                desc = (header + (log_tail[-budget:] if budget else "")).strip()
+                candidates.append({"id": f"ci:{rid}", "source": "ci_failure", "domain": "bugs", "priority": "P0", "title": f"Fix failing CI workflow: {wf_name} ({branch})", "description": desc, "files": [], "estimated_files": 2, "in_flight": True, "branch": branch, "ci_run_id": rid})
     except (OSError, subprocess.SubprocessError, ValueError) as exc:
         logger.debug("CI run inspection skipped: %s", exc)
     try:
@@ -157,7 +199,7 @@ def run_safe_dev_deploy(repo_root: Path, *, mode: str = "safe_auto", allow_prod:
                 return {"ok": False, "mode": "privacy_smoke", "exit_code": res.returncode, "output_tail": (res.stderr or res.stdout)[-400:]}
         except (OSError, subprocess.SubprocessError) as exc:
             return {"ok": False, "mode": "privacy_smoke", "error": str(exc)[:200]}
-    return {"ok": True, "mode": "ephemeral_smoke", "prod_touched": False}
+    return {"ok": True, "skipped": True, "mode": "ephemeral_smoke", "reason": "no_dev_deploy_configured", "prod_touched": False}
 
 
 def rollback_wave_files(repo_root: Path, touched_files: list[str], untracked_files: list[str] | None = None) -> dict[str, Any]:

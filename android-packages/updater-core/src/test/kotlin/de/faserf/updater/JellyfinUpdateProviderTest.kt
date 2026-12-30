@@ -140,4 +140,24 @@ class JellyfinUpdateProviderTest {
         assertEquals("Jellyfin", normalizePluginSourceLabel("Ratings", ""))
         assertEquals("Custom Repo", normalizePluginSourceLabel("Intro Skipper", "Custom Repo"))
     }
+
+    @Test
+    fun deriveJellyfinReleaseUrlSupportsSingleAndMultiSegmentTags() {
+        assertEquals(
+            "https://github.com/FaserF/jellyfin-streamhub/releases/tag/v1.4.15",
+            deriveJellyfinReleaseUrl(
+                overview = "",
+                repoUrl = "https://raw.githubusercontent.com/FaserF/jellyfin-streamhub/main/manifest.json",
+                sourceUrl = "https://github.com/FaserF/jellyfin-streamhub/releases/download/v1.4.15/streamhub-v1.4.15.zip",
+            ),
+        )
+        assertEquals(
+            "https://github.com/intro-skipper/intro-skipper/releases/tag/12.0/v12.0.8.0",
+            deriveJellyfinReleaseUrl(
+                overview = "",
+                repoUrl = "https://manifest.intro-skipper.org/manifest.json",
+                sourceUrl = "https://github.com/intro-skipper/intro-skipper/releases/download/12.0/v12.0.8.0/intro-skipper-v12.0.8.0.zip",
+            ),
+        )
+    }
 }

@@ -4,4 +4,8 @@
     <string name="ds_audio_and_subtitles">Audio &amp; Subtitles</string>
     <string name="ds_couch_start">Start</string>
     <string name="ds_couch_rotate_link">Rotate Link</string>
+    <string name="ds_deeplink_resolving">Resolving link…</string>
+    <string name="ds_deeplink_join_together">Join Hybrid Jam &amp; Together Room</string>
+    <string name="ds_deeplink_open_together">Open Together Sheet</string>
+    <string name="ds_deeplink_queue">Queue</string>
 </resources>

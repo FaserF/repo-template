@@ -105,6 +105,7 @@ except ImportError:  # pragma: no cover - minimal non-HA test envs
 
     class UpdateEntity:  # type: ignore[no-redef]
         _attr_has_entity_name = True
+        _attr_should_poll: bool = True
         _attr_in_progress: bool | int = False
         _attr_update_percentage: int | None = None
         _attr_installed_version: str | None = None
@@ -115,6 +116,10 @@ except ImportError:  # pragma: no cover - minimal non-HA test envs
         _attr_unique_id: str | None = None
         _attr_name: str | None = None
         hass: Any = None
+
+        @property
+        def should_poll(self) -> bool:
+            return self._attr_should_poll
 
         def async_write_ha_state(self) -> None:
             return None

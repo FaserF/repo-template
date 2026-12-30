@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 MAX_LINES = 500
@@ -271,6 +272,51 @@ def _check_workflow_pins(path: Path, rel: str) -> list[str]:
     return issues
 
 
+def _is_repo_i18n_enabled(cfg_text: str) -> bool:
+    section = ""
+    features_indent: int | None = None
+    for raw in cfg_text.splitlines():
+        st = raw.split("#", 1)[0].strip()
+        if not st:
+            continue
+        indent = len(raw) - len(raw.lstrip())
+        if indent == 0:
+            if re.match(r"^i18n\s*:\s*true\b", st, re.I):
+                return True
+            section = st[:-1].strip().lower() if st.endswith(":") else ""
+            features_indent = None
+            continue
+        if section == "features":
+            if features_indent is None:
+                features_indent = indent
+            if indent == features_indent and re.match(r"^i18n\s*:\s*true\b", st, re.I):
+                return True
+    return False
+
+
+def _check_staged_i18n(repo_root: Path, staged: list[str]) -> list[str]:
+    cfg = repo_root / ".github" / "repo-config.yml"
+    gate = Path(__file__).resolve().parent / "gates" / "check_i18n.py"
+    kt_staged = [rel for rel in staged if rel.endswith(".kt") and (repo_root / rel).is_file()]
+    if not kt_staged or not cfg.is_file():
+        return []
+    try:
+        if not _is_repo_i18n_enabled(cfg.read_text(encoding="utf-8", errors="replace")):
+            return []
+        if not gate.is_file():
+            return [f"[I18N_CHECK_ERROR] Missing gate script: {gate.name}"]
+        r = subprocess.run(
+            [sys.executable, str(gate), "--repo-root", str(repo_root), "--scan-code", "--paths", *kt_staged],
+            cwd=str(repo_root), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10, check=False,
+        )
+        if r.returncode != 0:
+            err_lines = [ln.strip() for ln in (r.stdout + "\n" + r.stderr).splitlines() if "[ERROR]" in ln]
+            return err_lines[:5] or ["[I18N_CHECK] check_i18n.py failed on staged Kotlin files"]
+    except (OSError, subprocess.SubprocessError) as exc:
+        return [f"[I18N_CHECK_ERROR] {exc}"]
+    return []
+
+
 def check_staged_commit_gate(repo_root: Path) -> list[str]:
     """Run fast blocking static checks on staged files before ``git commit``."""
     if os.environ.get("FASERF_SKIP_PRECOMMIT_GATE") == "1":
@@ -291,6 +337,9 @@ def check_staged_commit_gate(repo_root: Path) -> list[str]:
             issues.extend(_check_workflow_pins(fp, rel))
         if len(issues) >= 12:
             return issues[:12]
+    issues.extend(_check_staged_i18n(repo_root, staged))
+    if len(issues) >= 12:
+        return issues[:12]
     if py_staged and shutil.which("ruff"):
         try:
             r = subprocess.run(

@@ -85,4 +85,18 @@ class CentralizedMediaParityTest {
         assertEquals("tok2", headers["X-MediaBrowser-Token"])
         assertEquals("MediaBrowser Token=\"tok2\"", headers["Authorization"])
     }
+
+    @Test
+    fun `direct playable stream url check rejects webpage watch and track links`() {
+        org.junit.Assert.assertFalse(MusicStreamHttpPolicy.isDirectPlayableStreamUrl("https://music.youtube.com/watch?v=K4DyBUG242c"))
+        org.junit.Assert.assertFalse(MusicStreamHttpPolicy.isDirectPlayableStreamUrl("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC"))
+        org.junit.Assert.assertFalse(MusicStreamHttpPolicy.isDirectPlayableStreamUrl("https://youtu.be/K4DyBUG242c"))
+        org.junit.Assert.assertFalse(MusicStreamHttpPolicy.isDirectPlayableStreamUrl("spotify:track:4uLU6hMCjMI75M1A2tKUQC"))
+        org.junit.Assert.assertFalse(MusicStreamHttpPolicy.isDirectPlayableStreamUrl("https://soundcloud.com/artist/song"))
+        org.junit.Assert.assertTrue(MusicStreamHttpPolicy.isDirectPlayableStreamUrl("file:///sdcard/song.flac"))
+        org.junit.Assert.assertTrue(MusicStreamHttpPolicy.isDirectPlayableStreamUrl("content://media/external/audio/1"))
+        org.junit.Assert.assertTrue(MusicStreamHttpPolicy.isDirectPlayableStreamUrl("https://rr1---sn-abc.googlevideo.com/videoplayback?itag=140"))
+        org.junit.Assert.assertTrue(MusicStreamHttpPolicy.isDirectPlayableStreamUrl("https://hub.example.invalid/api/v1/stream/yt:K4DyBUG242c"))
+        org.junit.Assert.assertTrue(MusicStreamHttpPolicy.isDirectPlayableStreamUrl("https://ice1.somafm.com/groovesalad-128-mp3", provider = "radio"))
+    }
 }

@@ -11,9 +11,10 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from ha_integration_runtime_rules import check_ha_runtime_rules
 from ha_mcp_vendor_sync import check_ha_mcp_vendoring
 
-__version__ = "12.6.4"
+__version__ = "12.6.9"
 
 _PII_NAME_RES = (
     re.compile(r"(?i)[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}"),
@@ -470,6 +471,7 @@ def check_ha_integration(repo_root: Path, *, strict_tooltips: bool = True) -> li
         errors.extend(_check_pii_migration_wiring(comp_dir, repo_root))
         errors.extend(_check_blocking_coordinator_add_entities(comp_dir, repo_root))
         errors.extend(_check_self_update_base(comp_dir, repo_root))
+        errors.extend(check_ha_runtime_rules(comp_dir, repo_root))
         errors.extend(check_ha_mcp_vendoring(comp_dir, rel_prefix))
     return errors
 
@@ -477,16 +479,9 @@ def check_ha_integration(repo_root: Path, *, strict_tooltips: bool = True) -> li
 def main() -> int:
     parser = argparse.ArgumentParser(description="HA Integration Compliance Gate")
     parser.add_argument("--repo-root", default=".", help="Path to integration repository root")
-    parser.add_argument(
-        "--allow-missing-tooltips",
-        action="store_true",
-        help="Do not fail on missing data_description entries",
-    )
+    parser.add_argument("--allow-missing-tooltips", action="store_true", help="Allow missing data_description entries")
     args = parser.parse_args()
-    errors = check_ha_integration(
-        Path(args.repo_root).resolve(),
-        strict_tooltips=not args.allow_missing_tooltips,
-    )
+    errors = check_ha_integration(Path(args.repo_root).resolve(), strict_tooltips=not args.allow_missing_tooltips)
     for err in errors:
         print(err)
     if errors:

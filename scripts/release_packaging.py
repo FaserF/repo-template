@@ -16,7 +16,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-__version__ = "12.6.5"
+__version__ = "12.6.10"
 
 
 def _write_gh_output(key: str, value: str, multiline: bool = False) -> None:
@@ -273,7 +273,7 @@ def cmd_jellyfin_zip() -> int:
             existing = [
                 v for v in entry.get("versions", []) if v.get("version") != ver4
             ]
-            for abi in ("12.0.0.0", "10.10.0.0"):
+            for abi in ("12.0.0.0", "10.10.0.0"):  # noqa: privacy (Jellyfin ABI version)
                 existing.insert(
                     0,
                     {

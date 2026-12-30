@@ -21,6 +21,7 @@ from autopilot_engine import (  # noqa: E402
     start_autopilot,
     stop_autopilot,
 )
+from autopilot_state import resolve_conversation_id  # noqa: E402
 
 
 def _out(data: dict[str, Any]) -> int:
@@ -48,9 +49,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     nx = sub.add_parser("next", help="Select & sanity-gate next wave")
     nx.add_argument("--cwd", default=".")
+    nx.add_argument("--conv-id", default="")
 
     cw = sub.add_parser("complete-wave", help="Finalize active wave")
     cw.add_argument("--cwd", default=".")
+    cw.add_argument("--conv-id", default="")
     cw.add_argument("--outcome", choices=("completed", "failed", "skipped"), default="completed")
     cw.add_argument("--title", default="")
     cw.add_argument("--domain", default="")
@@ -66,13 +69,15 @@ def build_parser() -> argparse.ArgumentParser:
     cw.add_argument("--input-tokens", type=int, default=0)
     cw.add_argument("--output-tokens", type=int, default=0)
     cw.add_argument("--saved-tokens", type=int, default=None)
-    cw.add_argument("--quota-delta-pct", type=float, default=0.0)
+    cw.add_argument("--quota-delta-pct", type=float, default=None)
     cw.add_argument("--error-msg", default="")
     cw.add_argument("--problem-type", default="")
     cw.add_argument("--backend", default="")
 
     su = sub.add_parser("status", help="Show active session status")
     su.add_argument("--cwd", default=".")
+    su.add_argument("--conv-id", default="")
+    su.add_argument("--verbose", action="store_true")
 
     sta = sub.add_parser("stats", help="Show unified /autopilot efficiency, errors, tokens & quota stats")
     sta.add_argument("--range", dest="time_range", default="24h", choices=("1h", "24h", "7d", "30d", "all"))
@@ -81,7 +86,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp = sub.add_parser("stop", help="Stop active session")
     sp.add_argument("--cwd", default=".")
+    sp.add_argument("--conv-id", default="")
     sp.add_argument("--reason", default="user_stopped")
+    sp.add_argument("--force", action="store_true", help="Allow stopping before the minimum duration window")
+    sp.add_argument("--verbose", action="store_true")
 
     cp = sub.add_parser("compact", help="Compact an agy-headless conversation autonomously")
     cp.add_argument("--conv-id", required=True)
@@ -93,21 +101,23 @@ def build_parser() -> argparse.ArgumentParser:
 
     dm = sub.add_parser("daemon", help="Show single-wave loop snapshot for headless cron/supervisor")
     dm.add_argument("--cwd", default=".")
+    dm.add_argument("--conv-id", default="")
     return p
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    conv_id = resolve_conversation_id(getattr(args, "conv_id", ""))
     if args.action == "start":
         area_tokens = " ".join(f"area:{a}" for a in (args.area or []) if str(a).strip())
         combined = " ".join(x for x in (area_tokens, " ".join(args.raw_args)) if x)
-        return _out(start_autopilot(args.cwd, combined, conversation_id=args.conv_id, dry_run=args.dry_run))
+        return _out(start_autopilot(args.cwd, combined, conversation_id=conv_id, dry_run=args.dry_run))
     if args.action == "drain":
         area_tokens = " ".join(f"area:{a}" for a in (args.area or []) if str(a).strip())
         combined = " ".join(x for x in ("/quota-burn", area_tokens, " ".join(args.raw_args)) if x)
-        return _out(start_autopilot(args.cwd, combined, conversation_id=args.conv_id, dry_run=args.dry_run))
+        return _out(start_autopilot(args.cwd, combined, conversation_id=conv_id, dry_run=args.dry_run))
     if args.action == "next":
-        return _out(next_autopilot_wave(args.cwd))
+        return _out(next_autopilot_wave(args.cwd, conversation_id=conv_id))
     if args.action == "complete-wave":
         spec = Path(args.spec_file).read_text(encoding="utf-8") if args.spec_file and Path(args.spec_file).is_file() else ""
         payload = {
@@ -126,14 +136,14 @@ def main(argv: list[str] | None = None) -> int:
             "input_tokens": int(args.input_tokens or 0),
             "output_tokens": int(args.output_tokens or 0),
             "saved_tokens": args.saved_tokens,
-            "quota_delta_pct": float(args.quota_delta_pct or 0.0),
+            "quota_delta_pct": None if args.quota_delta_pct is None else float(args.quota_delta_pct),
             "error_msg": args.error_msg,
             "problem_type": args.problem_type,
             "backend": args.backend,
         }
-        return _out(complete_autopilot_wave(args.cwd, payload))
+        return _out(complete_autopilot_wave(args.cwd, payload, conversation_id=conv_id))
     if args.action == "status":
-        return _out(get_autopilot_status(args.cwd))
+        return _out(get_autopilot_status(args.cwd, verbose=bool(args.verbose), conversation_id=conv_id))
     if args.action == "stats":
         from stats_cli import format_markdown, format_table
         from stats_engine import compute_stats
@@ -144,16 +154,16 @@ def main(argv: list[str] | None = None) -> int:
         print(format_markdown(st) if args.fmt == "markdown" else format_table(st, view="autopilot"))
         return 0
     if args.action == "stop":
-        return _out(stop_autopilot(args.cwd, reason=args.reason))
+        return _out(stop_autopilot(args.cwd, reason=args.reason, force=bool(args.force), verbose=bool(args.verbose), conversation_id=conv_id))
     if args.action == "compact":
         if args.detach and not args.dry_run:
             return _out(spawn_idle_compact(args.conv_id, preserve_text=args.preserve, resume_autopilot=args.resume_autopilot, cwd=args.cwd))
         return _out(compact_conversation_when_idle(args.conv_id, preserve_text=args.preserve, resume_autopilot=args.resume_autopilot, cwd=args.cwd, wait_timeout_s=0 if args.dry_run else 180, dry_run=args.dry_run))
     if args.action == "daemon":
-        st = get_autopilot_status(args.cwd)
+        st = get_autopilot_status(args.cwd, conversation_id=conv_id)
         if not st.get("active"):
             return _out({"ok": True, "action": "idle", "status": st})
-        return _out(next_autopilot_wave(args.cwd))
+        return _out(next_autopilot_wave(args.cwd, conversation_id=conv_id))
     return 1
 
 

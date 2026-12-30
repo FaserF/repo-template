@@ -90,17 +90,22 @@ def handle_workflow_mcp_tool(name: str, args: dict[str, Any]) -> dict[str, Any] 
 
     if name == "suite_worktree_manage":
         action = str(args.get("action") or "list").lower()
-        wid = str(args.get("worker_id") or "")
-        if action == "create":
-            res = create_worktree(cwd, wid, base_ref=str(args.get("base_ref") or "HEAD"))
-        elif action == "diff":
-            res = diff_worktree(cwd, wid)
-        elif action == "apply":
-            res = apply_worktree_diff(cwd, wid, dry_run=bool(args.get("dry_run", False)))
-        elif action == "remove":
-            res = remove_worktree(cwd, wid, force=bool(args.get("force", False)))
-        else:
-            res = {"ok": True, "worktrees": list_worktrees(cwd)}
+        wid = str(args.get("worker_id") or "").strip()
+        if action in ("create", "diff", "apply", "remove") and not wid:
+            return _ok_resp(f"Worktree {action}: missing worker_id", {"ok": False, "error": "Missing required argument: worker_id"})
+        try:
+            if action == "create":
+                res = create_worktree(cwd, wid, base_ref=str(args.get("base_ref") or "HEAD"))
+            elif action == "diff":
+                res = diff_worktree(cwd, wid)
+            elif action == "apply":
+                res = apply_worktree_diff(cwd, wid, dry_run=bool(args.get("dry_run", False)))
+            elif action == "remove":
+                res = remove_worktree(cwd, wid, force=bool(args.get("force", False)))
+            else:
+                res = {"ok": True, "worktrees": list_worktrees(cwd)}
+        except ValueError as exc:
+            return _ok_resp(f"Worktree {action}: invalid argument", {"ok": False, "error": str(exc)})
         return _ok_resp(f"Worktree {action}: ok={res.get('ok')}", res)
 
     if name == "suite_lens_review":
@@ -176,5 +181,18 @@ def handle_workflow_mcp_tool(name: str, args: dict[str, Any]) -> dict[str, Any] 
             wave_size=int(args.get("wave_size") or 5),
         )
         return _ok_resp(f"Fleet review plan: {res['total_repos']} repos in {len(res['waves'])} waves", res)
+
+    if name == "suite_logs_audit":
+        from log_audit import format_log_audit_markdown, run_log_audit
+
+        rep = run_log_audit(
+            area=str(args.get("area") or "") or None,
+            hosts=str(args.get("hosts") or "") or None,
+            mode=str(args.get("mode") or ""),
+            window_hours=int(args["window_hours"]) if args.get("window_hours") is not None else None,
+            max_lines=int(args["max_lines"]) if args.get("max_lines") is not None else None,
+            dry_run=bool(args.get("dry_run", False)),
+        )
+        return _ok_resp(format_log_audit_markdown(rep), rep)
 
     return None

@@ -212,6 +212,25 @@
             "frontend_forwarding": { "type": "boolean", "default": true }
           }
         },
+        "log_audit": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "default_mode": { "type": "string", "enum": ["autofix", "audit-only"], "default": "autofix" },
+            "window_hours": { "type": "integer", "minimum": 1, "maximum": 720, "default": 24 },
+            "max_lines_per_source": { "type": "integer", "minimum": 10, "maximum": 10000, "default": 500 },
+            "dedup_enabled": { "type": "boolean", "default": true },
+            "check_central_logging": { "type": "boolean", "default": true },
+            "check_uniform_format": { "type": "boolean", "default": true },
+            "allow_live_config_edit": { "type": "boolean", "default": true },
+            "allow_live_restart": { "type": "boolean", "default": true },
+            "max_parallel_probes": { "type": "integer", "minimum": 1, "maximum": 32, "default": 8 },
+            "probe_timeout_s": { "type": "integer", "minimum": 5, "maximum": 120, "default": 25 },
+            "ignore_patterns": { "type": "array", "items": { "type": "string" } },
+            "central_sink": { "type": "object" },
+            "areas": { "type": "object" }
+          }
+        },
         "telemetry": {
           "type": "object",
           "properties": {
