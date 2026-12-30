@@ -5,6 +5,7 @@ import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -217,10 +218,21 @@ class StreamingCoreTest {
         assertEquals("https://www.netflix.com/watch/123", mergedDune.deepLinkUri)
         assertTrue(mergedDune.availabilities.any { it.service == StreamingService.PRIME_VIDEO })
 
-        val shelves = StreamingCatalogMerger.buildShelves(merged)
-        assertTrue(shelves.any { it.id == "continue_watching" })
-        assertTrue(shelves.any { it.id == "trending_all" })
-        assertTrue(shelves.any { it.id == "disney_plus_picks" })
+        val defaultShelves = StreamingCatalogMerger.buildShelves(merged)
+        assertTrue(defaultShelves.any { it.id == "continue_watching" })
+        assertFalse(defaultShelves.any { it.id == "trending_all" })
+        assertFalse(defaultShelves.any { it.id == "disney_plus_picks" })
+
+        val attributed = merged.map {
+            if (it.id == trendingOnly.id) {
+                it.copy(availabilities = listOf(ProviderAvailability(StreamingService.DISNEY_PLUS, "DE")))
+            } else {
+                it
+            }
+        }
+        val withTrending = StreamingCatalogMerger.buildShelves(attributed, includeTrending = true)
+        assertTrue(withTrending.any { it.id == "trending_all" })
+        assertTrue(withTrending.any { it.id == "disney_plus_picks" })
     }
 
     @Test

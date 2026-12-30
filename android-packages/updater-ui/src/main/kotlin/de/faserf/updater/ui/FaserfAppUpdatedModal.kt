@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Celebration
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -86,6 +87,9 @@ fun FaserfAppUpdatedModal(
     modifier: Modifier = Modifier,
     onAutoGrantAll: (() -> Unit)? = null,
     autoGrantBusy: Boolean = false,
+    autoGrantEnabled: Boolean = true,
+    autoGrantDisabledReason: String = "",
+    autoGrantError: Boolean = false,
     autoGrantStatus: String = "",
     accessibilityComponent: String = "",
     notificationListenerComponent: String = "",
@@ -125,17 +129,28 @@ fun FaserfAppUpdatedModal(
                 Column(modifier = Modifier.fillMaxSize().padding(26.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     UpdatedModalHeader(previousVersion, currentVersion, formattedDate, isTv = true)
                     Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                        Column(
+                        Box(
                             modifier = Modifier
                                 .weight(0.46f)
                                 .fillMaxHeight()
                                 .clip(RoundedCornerShape(22.dp))
                                 .background(Color(0x66020617))
-                                .padding(16.dp)
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                                .padding(14.dp),
                         ) {
-                            ChangelogSectionBody(previousVersion, currentVersion, changelogEntries, fallbackSummary, expanded, isTv = true)
+                            val currentNorm = VersionPrecedence.normalize(currentVersion)
+                            ChangelogTvColumn(
+                                fromVersion = previousVersion,
+                                toVersion = currentVersion,
+                                entries = changelogEntries,
+                                expanded = expanded,
+                                badgeFor = { _, entry ->
+                                    val isInstalled = currentNorm.isNotEmpty() &&
+                                        VersionPrecedence.normalize(entry.version).equals(currentNorm, ignoreCase = true)
+                                    if (isInstalled) ChangelogBadge.INSTALLED else null
+                                },
+                                fallbackSummary = fallbackSummary,
+                                maxEntries = 3,
+                            )
                         }
                         Column(
                             modifier = Modifier
@@ -154,6 +169,9 @@ fun FaserfAppUpdatedModal(
                                 onGrantPermission = onGrantPermission,
                                 onAutoGrantAll = onAutoGrantAll,
                                 autoGrantBusy = autoGrantBusy,
+                                autoGrantEnabled = autoGrantEnabled,
+                                autoGrantDisabledReason = autoGrantDisabledReason,
+                                autoGrantError = autoGrantError,
                                 autoGrantStatus = autoGrantStatus,
                                 accessibilityComponent = accessibilityComponent,
                                 notificationListenerComponent = notificationListenerComponent,
@@ -202,6 +220,9 @@ fun FaserfAppUpdatedModal(
                         onGrantPermission = onGrantPermission,
                         onAutoGrantAll = onAutoGrantAll,
                         autoGrantBusy = autoGrantBusy,
+                        autoGrantEnabled = autoGrantEnabled,
+                        autoGrantDisabledReason = autoGrantDisabledReason,
+                        autoGrantError = autoGrantError,
                         autoGrantStatus = autoGrantStatus,
                         accessibilityComponent = accessibilityComponent,
                         notificationListenerComponent = notificationListenerComponent,
@@ -338,6 +359,9 @@ private fun PermissionDeltaSection(
     onGrantPermission: (AutomationPermissionId) -> Unit,
     onAutoGrantAll: (() -> Unit)?,
     autoGrantBusy: Boolean,
+    autoGrantEnabled: Boolean,
+    autoGrantDisabledReason: String,
+    autoGrantError: Boolean,
     autoGrantStatus: String,
     accessibilityComponent: String,
     notificationListenerComponent: String,
@@ -387,20 +411,32 @@ private fun PermissionDeltaSection(
     if (onAutoGrantAll != null) {
         Button(
             onClick = onAutoGrantAll,
-            enabled = !autoGrantBusy,
+            enabled = autoGrantEnabled && !autoGrantBusy,
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth().let { if (isTv) it.faserfFocus(RoundedCornerShape(14.dp)) else it },
         ) {
-            Icon(Icons.Rounded.Bolt, contentDescription = null, modifier = Modifier.size(17.dp))
+            if (autoGrantBusy) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+            } else {
+                Icon(Icons.Rounded.Bolt, contentDescription = null, modifier = Modifier.size(17.dp))
+            }
             Text(
                 if (autoGrantBusy) stringResource(R.string.update_modal_auto_granting)
                 else stringResource(R.string.update_modal_auto_grant),
                 modifier = Modifier.padding(start = 6.dp),
             )
         }
+        if (!autoGrantEnabled && autoGrantDisabledReason.isNotBlank()) {
+            Text(
+                autoGrantDisabledReason,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (isTv) Color(0xFF94A3B8) else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
     if (autoGrantStatus.isNotBlank()) {
-        val isZeroOrErr = autoGrantStatus.contains("0/") ||
+        val isZeroOrErr = autoGrantError ||
+            autoGrantStatus.contains("0/") ||
             autoGrantStatus.contains("denied", ignoreCase = true) ||
             autoGrantStatus.contains("abgelehnt", ignoreCase = true) ||
             autoGrantStatus.contains("not active", ignoreCase = true) ||

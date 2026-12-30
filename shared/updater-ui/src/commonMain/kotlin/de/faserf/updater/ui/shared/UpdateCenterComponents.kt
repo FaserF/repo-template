@@ -185,16 +185,6 @@ fun CollapsibleUpdateSection(
                 .background(headerBg)
                 .updateFocusRing(enabled = isTv, shape = shape)
                 .clickable(onClick = onToggle)
-                .onPreviewKeyEvent { ev ->
-                    if (isTv && ev.type == KeyEventType.KeyUp &&
-                        (ev.key == Key.DirectionCenter || ev.key == Key.Enter || ev.key == Key.NumPadEnter)
-                    ) {
-                        onToggle()
-                        true
-                    } else {
-                        false
-                    }
-                }
                 .padding(horizontal = 20.dp, vertical = if (isTv) 18.dp else 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),

@@ -250,35 +250,47 @@ internal fun UpdateModalBodyContent(
                     )
                 }
             }
-            else -> Column(
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (parsedEntries.isNotEmpty() && model.availableVersion != null) {
-                    ChangelogUpdateSummaryCard(
-                        fromVersion = model.currentVersion,
-                        toVersion = model.availableVersion,
-                        entries = parsedEntries,
-                    )
-                    parsedEntries.forEachIndexed { idx, entry ->
-                        val isExpanded = expanded[entry.version] ?: (idx == 0)
-                        ChangelogReleaseRow(
-                            entry = entry,
-                            badge = if (entry.isPrerelease) ChangelogBadge.PRERELEASE else ChangelogBadge.LATEST,
-                            isFirst = idx == 0,
-                            isLast = idx == parsedEntries.lastIndex,
-                            expanded = isExpanded,
-                            onToggle = { expanded[entry.version] = !isExpanded },
+            else -> if (isTv && parsedEntries.isNotEmpty()) {
+                ChangelogTvColumn(
+                    fromVersion = model.currentVersion,
+                    toVersion = model.availableVersion ?: model.currentVersion,
+                    entries = parsedEntries,
+                    expanded = expanded,
+                    badgeFor = { _, entry ->
+                        if (entry.isPrerelease) ChangelogBadge.PRERELEASE else ChangelogBadge.LATEST
+                    },
+                )
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (parsedEntries.isNotEmpty() && model.availableVersion != null) {
+                        ChangelogUpdateSummaryCard(
+                            fromVersion = model.currentVersion,
+                            toVersion = model.availableVersion,
+                            entries = parsedEntries,
+                        )
+                        parsedEntries.forEachIndexed { idx, entry ->
+                            val isExpanded = expanded[entry.version] ?: (idx == 0)
+                            ChangelogReleaseRow(
+                                entry = entry,
+                                badge = if (entry.isPrerelease) ChangelogBadge.PRERELEASE else ChangelogBadge.LATEST,
+                                isFirst = idx == 0,
+                                isLast = idx == parsedEntries.lastIndex,
+                                expanded = isExpanded,
+                                onToggle = { expanded[entry.version] = !isExpanded },
+                            )
+                        }
+                    } else if (!model.changelogMarkdown.isNullOrBlank()) {
+                        Markdown(content = model.changelogMarkdown)
+                    } else {
+                        Text(
+                            stringResource(R.string.update_no_release_notes),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = mutedText,
                         )
                     }
-                } else if (!model.changelogMarkdown.isNullOrBlank()) {
-                    Markdown(content = model.changelogMarkdown)
-                } else {
-                    Text(
-                        stringResource(R.string.update_no_release_notes),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = mutedText,
-                    )
                 }
             }
         }

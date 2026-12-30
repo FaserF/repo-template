@@ -261,26 +261,13 @@ object TvHomeChannelsCodec {
         val pluginTitleById = pluginShelves.toMap()
 
         val base = if (saved.isNotEmpty()) {
-            saved.map { ch ->
-                when {
-                    ch.kind == TvChannelKind.PREVIEW_CHANNEL && ch.previewChannelId != null -> {
-                        val meta = previewById[ch.previewChannelId]
-                        val provId = internalProviderIdsByChannelId[ch.previewChannelId].orEmpty()
-                        ch.copy(
-                            previewPackageName = ch.previewPackageName.ifBlank { meta?.third.orEmpty() },
-                            previewInternalProviderId = ch.previewInternalProviderId.ifBlank { provId },
-                        )
-                    }
-                    ch.kind == TvChannelKind.PLUGIN_SHELF -> {
-                        val rawId = ch.pluginShelfId.ifBlank { ch.id.removePrefix("plugin:") }
-                        ch.copy(
-                            pluginShelfId = rawId,
-                            customTitle = ch.customTitle.ifBlank { pluginTitleById[rawId].orEmpty() },
-                        )
-                    }
-                    else -> ch
-                }
-            }.toMutableList()
+            TvHomeChannelMigrations.repairAndPruneSaved(
+                saved = saved,
+                previewById = previewById,
+                internalProviderIdsByChannelId = internalProviderIdsByChannelId,
+                pluginTitleById = pluginTitleById,
+                ownPackageName = ownPackageName,
+            )
         } else {
             migrateLegacy(
                 legacyRowOrder, legacyHiddenRows, previewChannels, internalProviderIdsByChannelId,
@@ -326,8 +313,13 @@ object TvHomeChannelsCodec {
             val pid = previewId(chId)
             if (pid !in existingIds) {
                 val provId = internalProviderIdsByChannelId[chId].orEmpty()
-                val defaultVisible = !channelsHiddenLegacy &&
-                    (!disableThirdPartyPreviewsByDefault || ownPackageName.isBlank() || isOwnPreviewPackage(pkg, provId, ownPackageName))
+                val defaultVisible = TvHomeChannelMigrations.shouldAutoShowNewPreview(
+                    pkg = pkg,
+                    provId = provId,
+                    ownPackageName = ownPackageName,
+                    channelsHiddenLegacy = channelsHiddenLegacy,
+                    disableThirdPartyPreviewsByDefault = disableThirdPartyPreviewsByDefault,
+                )
                 val insertAt = base.indexOfFirst { it.id == "tv_inputs" }.takeIf { it >= 0 } ?: base.size
                 base.add(
                     insertAt,
@@ -347,8 +339,9 @@ object TvHomeChannelsCodec {
             }
         }
 
-        // Register first-class plugin shelves before tv_inputs.
+        // Register first-class plugin shelves before tv_inputs (skip retired streaming-hub shelves).
         for ((rawShelfId, title) in pluginShelves) {
+            if (TvHomeChannelMigrations.isRetiredPluginShelf(rawShelfId)) continue
             val id = pluginShelfId(rawShelfId)
             if (id !in existingIds) {
                 val insertAt = base.indexOfFirst { it.id == "tv_inputs" }.takeIf { it >= 0 } ?: base.size

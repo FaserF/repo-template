@@ -118,6 +118,7 @@ class EcosystemConfigStore(context: Context) {
         screensaverShowAppliances = prefs.getBoolean("show_appliances", true),
         screensaverShowTransit = prefs.getBoolean("show_transit", true),
         screensaverShowCalendar = prefs.getBoolean("show_calendar", true),
+        allowedCalendarsCsv = prefs.getString("allowed_calendars_csv", "") ?: "",
         screensaverShowNews = prefs.getBoolean("show_news", true),
         screensaverShowMediaPicks = prefs.getBoolean("show_media_picks", true),
         screensaverShowFleetPill = prefs.getBoolean("show_fleet_pill", true),

@@ -79,6 +79,9 @@ fun FaserfPermissionMatrix(
     modifier: Modifier = Modifier,
     onAutoGrantAll: (() -> Unit)? = null,
     autoGrantBusy: Boolean = false,
+    autoGrantEnabled: Boolean = true,
+    autoGrantDisabledReason: String = "",
+    autoGrantError: Boolean = false,
     statusMessage: String = "",
     newPermissionIds: Set<AutomationPermissionId> = emptySet(),
     accessibilityComponent: String = "",
@@ -137,7 +140,7 @@ fun FaserfPermissionMatrix(
                         color = if (isTv) Color(0xFFCBD5E1) else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (statusMessage.isNotBlank()) {
-                        val isError = listOf("0/", "denied", "abgelehnt", "not active", "nicht aktiv").any { statusMessage.contains(it, ignoreCase = true) }
+                        val isError = autoGrantError || listOf("0/", "denied", "abgelehnt", "not active", "nicht aktiv").any { statusMessage.contains(it, ignoreCase = true) }
                         val fg = if (isError) Color(0xFFFCA5A5) else Color(0xFF7DD3FC)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -167,17 +170,29 @@ fun FaserfPermissionMatrix(
         if (onAutoGrantAll != null && !snapshot.allHealthy) {
             Button(
                 onClick = onAutoGrantAll,
-                enabled = !autoGrantBusy,
+                enabled = autoGrantEnabled && !autoGrantBusy,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .let { if (isTv) it.faserfFocus(RoundedCornerShape(16.dp)) else it },
             ) {
-                Icon(Icons.Rounded.Bolt, contentDescription = null, modifier = Modifier.size(18.dp))
+                if (autoGrantBusy) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(Icons.Rounded.Bolt, contentDescription = null, modifier = Modifier.size(18.dp))
+                }
                 Text(
                     if (autoGrantBusy) stringResource(R.string.perm_matrix_auto_granting)
                     else stringResource(R.string.perm_matrix_auto_grant),
                     modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+            if (!autoGrantEnabled && autoGrantDisabledReason.isNotBlank()) {
+                Text(
+                    autoGrantDisabledReason,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isTv) Color(0xFF94A3B8) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
         }
@@ -434,61 +449,10 @@ fun FaserfPermissionGuideCard(
                     }
 
                     if (!adbCmd.isNullOrBlank()) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0x66020617))
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                        ) {
-                            Icon(Icons.Rounded.Terminal, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(15.dp))
-                            Text(
-                                adbCmd,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp,
-                                color = Color(0xFFE2E8F0),
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (!isTv) {
-                                TextButton(
-                                    onClick = {
-                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                        cm?.setPrimaryClip(ClipData.newPlainText("adb", adbCmd))
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        copied = true
-                                    },
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                ) {
-                                    Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color(0xFF7DD3FC))
-                                    Text(
-                                        if (copied) stringResource(R.string.perm_matrix_adb_copied)
-                                        else stringResource(R.string.perm_matrix_adb_copy),
-                                        fontSize = 11.sp,
-                                        color = Color(0xFF7DD3FC),
-                                        modifier = Modifier.padding(start = 4.dp),
-                                    )
-                                }
-                            }
-                        }
+                        PermissionAdbSnippetRow(adbCmd = adbCmd, isTv = isTv)
                     }
                 }
             }
         }
     }
-}
-
-@Composable
-private fun PermissionBadgePill(label: String, color: Color) {
-    Text(
-        text = label,
-        color = color,
-        fontSize = 10.sp,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(color.copy(alpha = 0.2f))
-            .padding(horizontal = 7.dp, vertical = 2.dp),
-    )
 }

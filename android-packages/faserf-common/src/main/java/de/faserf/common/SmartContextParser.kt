@@ -34,6 +34,7 @@ object SmartContextParser {
         haDashboardPath: String,
         isPhone: Boolean = false,
         hiddenEntityIds: Set<String> = emptySet(),
+        allowedCalendarsCsv: String = "",
     ): List<SmartFeedCard> {
         val base = haBaseUrl.trimEnd('/')
         val dummyCfg = FaserfRuntimeConfig(haUrl = base, haDashboardPath = haDashboardPath)
@@ -148,13 +149,11 @@ object SmartContextParser {
                     )
                 }
 
-                // 5. HA Calendar entities fed through SmartCalendarEngine (filter utility sensors like Workday Sensor)
+                // 5. HA Calendar entities fed through SmartCalendarEngine + generic allowlist matcher
                 lowerEid.startsWith("calendar.") && (state == "on" || attrs.optString("message").isNotBlank()) -> {
                     val msg = attrs.optString("message").trim()
-                    val msgLower = msg.lowercase(Locale.ROOT)
-                    if (lowerEid.contains("workday") || lowerEid.contains("feiertag") ||
-                        msgLower.contains("workday") || msgLower.contains("sensor")
-                    ) {
+                    val friendly = attrs.optString("friendly_name").trim()
+                    if (!CalendarAllowlistMatcher.matches(allowedCalendarsCsv, listOf(lowerEid, friendly, msg))) {
                         continue
                     }
                     val startRaw = attrs.optString("start_time").trim()

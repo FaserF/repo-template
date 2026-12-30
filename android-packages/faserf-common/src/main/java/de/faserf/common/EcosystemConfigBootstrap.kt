@@ -242,6 +242,7 @@ internal object EcosystemConfigBootstrap {
             b("show_appliances", prev.screensaverShowAppliances, next.screensaverShowAppliances)
             b("show_transit", prev.screensaverShowTransit, next.screensaverShowTransit)
             b("show_calendar", prev.screensaverShowCalendar, next.screensaverShowCalendar)
+            s("allowed_calendars_csv", prev.allowedCalendarsCsv, next.allowedCalendarsCsv)
             b("show_news", prev.screensaverShowNews, next.screensaverShowNews)
             b("show_media_picks", prev.screensaverShowMediaPicks, next.screensaverShowMediaPicks)
             b("show_fleet_pill", prev.screensaverShowFleetPill, next.screensaverShowFleetPill)

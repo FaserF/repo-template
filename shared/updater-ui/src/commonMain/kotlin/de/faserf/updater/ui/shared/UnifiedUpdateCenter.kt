@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -111,6 +112,8 @@ fun UnifiedUpdateCenter(
     val de = state.isGerman
     val scheme = MaterialTheme.colorScheme
     val primaryFocus = remember { FocusRequester() }
+    val changelogFocus = remember { FocusRequester() }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     var settingsOpen by remember { mutableStateOf(false) }
     var changelogExpanded by remember(state.phase, focusChangelog) {
         mutableStateOf(
@@ -136,9 +139,18 @@ fun UnifiedUpdateCenter(
     }
 
     LaunchedEffect(isTv, settingsOpen) {
-        if (isTv && !settingsOpen) {
+        if (isTv && !settingsOpen && !focusChangelog) {
             delay(80L)
             runCatching { primaryFocus.requestFocus() }
+        }
+    }
+    LaunchedEffect(focusChangelog, state.changelogEntries.size, state.changelogMarkdown) {
+        if (focusChangelog && (state.changelogEntries.isNotEmpty() || !state.changelogMarkdown.isNullOrBlank())) {
+            changelogExpanded = true
+            delay(100L)
+            val idx = listState.layoutInfo.totalItemsCount - (if (others.isNotEmpty()) 2 else 1)
+            if (idx >= 0) runCatching { listState.animateScrollToItem(idx) }
+            if (isTv) runCatching { changelogFocus.requestFocus() }
         }
     }
 
@@ -161,6 +173,7 @@ fun UnifiedUpdateCenter(
 
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize().widthIn(max = 960.dp),
                 contentPadding = PaddingValues(start = hPad, end = hPad, top = if (isTv) 28.dp else 16.dp, bottom = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(if (isTv) 18.dp else 14.dp),
@@ -284,6 +297,7 @@ fun UnifiedUpdateCenter(
                             expanded = changelogExpanded,
                             onToggle = { changelogExpanded = !changelogExpanded },
                             isTv = isTv,
+                            modifier = Modifier.focusRequester(changelogFocus),
                         ) {
                             if (state.changelogEntries.isNotEmpty()) {
                                 state.changelogEntries.forEach { entry ->

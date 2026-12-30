@@ -172,6 +172,7 @@ object EcosystemConfigKeys {
         "show_appliances" -> c.screensaverShowAppliances
         "show_transit" -> c.screensaverShowTransit
         "show_calendar" -> c.screensaverShowCalendar
+        "allowed_calendars_csv" -> c.allowedCalendarsCsv
         "show_news" -> c.screensaverShowNews
         "show_media_picks" -> c.screensaverShowMediaPicks
         "show_fleet_pill" -> c.screensaverShowFleetPill

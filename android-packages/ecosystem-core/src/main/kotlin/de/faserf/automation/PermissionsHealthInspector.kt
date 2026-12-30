@@ -44,22 +44,17 @@ object PermissionsHealthInspector {
         val priv = if (autoDetectPrivilege) PrivilegeAutoDetector.detect(context) else null
         val effShizuku = shizukuAvailable || priv?.shizukuReady == true
         val effRoot = rootAvailable || priv?.rootAvailable == true
-        val items = AutomationPermissionId.entries
-            .filter { it.isApplicable(isTv = isTv, apiLevel = apiLevel, isFullFleet = isFullFleet) }
-            .map { id ->
-                val item = inspectSingle(
-                    context, pkg, id, apiLevel,
-                    accessibilityComponentName, notificationListenerComponentName,
-                    deviceAdminComponentName, effShizuku, effRoot,
-                )
-                when {
-                    id == AutomationPermissionId.SHIZUKU_BRIDGE && priv != null ->
-                        item.copy(detail = PrivilegeAutoDetector.shizukuDetail(priv.shizukuStatus))
-                    id == AutomationPermissionId.ROOT_SHELL && priv != null ->
-                        item.copy(detail = PrivilegeAutoDetector.rootDetail(priv))
-                    else -> item
-                }
+        val effPriv = priv ?: PrivilegeEnvironment(if (effShizuku) ShizukuDetectionStatus.GRANTED else ShizukuDetectionStatus.NOT_INSTALLED, rootSuPath = if (effRoot) "su" else null)
+        val items = AutomationPermissionId.entries.mapNotNull { id ->
+            if (!id.isApplicable(isTv = isTv, apiLevel = apiLevel, isFullFleet = isFullFleet)) return@mapNotNull null
+            val item = inspectSingle(context, pkg, id, apiLevel, accessibilityComponentName, notificationListenerComponentName, deviceAdminComponentName, effShizuku, effRoot)
+            if (!PermissionCapabilityDetector.isApplicableOnDevice(context, id, isTv, apiLevel, isFullFleet, effPriv, item.granted)) return@mapNotNull null
+            when {
+                id == AutomationPermissionId.SHIZUKU_BRIDGE && priv != null -> item.copy(detail = PrivilegeAutoDetector.shizukuDetail(priv.shizukuStatus))
+                id == AutomationPermissionId.ROOT_SHELL && priv != null -> item.copy(detail = PrivilegeAutoDetector.rootDetail(priv))
+                else -> item
             }
+        }
         return PermissionsHealthSnapshot(items = items, isFullFleet = isFullFleet)
     }
 

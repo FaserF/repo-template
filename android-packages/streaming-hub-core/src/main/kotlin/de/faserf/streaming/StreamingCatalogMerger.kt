@@ -69,20 +69,27 @@ object StreamingCatalogMerger {
     fun buildShelves(
         merged: List<StreamingTitle>,
         enabledServices: Set<StreamingService> = StreamingService.entries.toSet(),
+        includeTrending: Boolean = false,
     ): List<StreamingShelf> = buildList {
         val filtered = merged.filter { it.service in enabledServices }
         val continueWatching = filtered.filter { it.isInProgress }
         if (continueWatching.isNotEmpty()) {
             add(StreamingShelf(id = "continue_watching", title = "Continue Watching", items = continueWatching))
         }
-        val trendingAll = filtered.filter { !it.isInProgress }
-        if (trendingAll.isNotEmpty()) {
-            add(StreamingShelf(id = "trending_all", title = "Trending Across Services", items = trendingAll))
+        if (includeTrending) {
+            val trendingAll = filtered.filter { !it.isInProgress }
+            if (trendingAll.isNotEmpty()) {
+                add(StreamingShelf(id = "trending_all", title = "Trending Across Services", items = trendingAll))
+            }
         }
         for (service in StreamingService.entries) {
             if (service !in enabledServices) continue
             val items = filtered.filter { item ->
-                item.service == service || item.availabilities.any { it.service == service }
+                item.availabilities.any { it.service == service } ||
+                    (item.availabilities.isEmpty() && item.service == service &&
+                        (item.source == StreamingSource.WATCH_NEXT ||
+                            item.source == StreamingSource.PREVIEW_CHANNEL ||
+                            item.source == StreamingSource.MEDIA_SESSION))
             }
             if (items.isNotEmpty()) {
                 add(

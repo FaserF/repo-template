@@ -30,6 +30,7 @@ data class FaserfRuntimeConfig(
     val screensaverShowAppliances: Boolean = true,
     val screensaverShowTransit: Boolean = true,
     val screensaverShowCalendar: Boolean = true,
+    val allowedCalendarsCsv: String = "",
     val screensaverShowNews: Boolean = true,
     val screensaverShowMediaPicks: Boolean = true,
     val screensaverShowFleetPill: Boolean = true,

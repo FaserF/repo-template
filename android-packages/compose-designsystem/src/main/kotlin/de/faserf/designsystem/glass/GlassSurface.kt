@@ -166,8 +166,8 @@ fun FaserfSkeletonClockProvider(
     tier: FaserfGlassTier = LocalFaserfGlassTier.current,
     content: @Composable () -> Unit,
 ) {
-    // Skip lifecycle, PowerSave BroadcastReceiver, and reduced-motion observers on static/TV tiers.
-    if (tier == FaserfGlassTier.OLED_ZERO_BLUR || tier == FaserfGlassTier.TV_TONAL_GLASS) {
+    // Skip lifecycle, PowerSave BroadcastReceiver, and reduced-motion observers on pure OLED static tier.
+    if (tier == FaserfGlassTier.OLED_ZERO_BLUR) {
         CompositionLocalProvider(
             LocalSkeletonClock provides null,
             LocalSkeletonPhase provides null,
@@ -209,8 +209,8 @@ fun FaserfSkeletonClockProvider(
 fun FaserfSkeleton(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(FaserfGlass.RadiusMd),
-    baseColor: Color = FaserfDarkColors.Surface2,
-    highlightColor: Color = FaserfDarkColors.Surface3,
+    baseColor: Color = Color(0xFF161D2B),
+    highlightColor: Color = Color(0xFF253147),
 ) {
     val tier = LocalFaserfGlassTier.current
     val clock = LocalSkeletonClock.current
@@ -218,7 +218,6 @@ fun FaserfSkeleton(
     val reducedMotion = rememberIsReducedMotion()
     val staticFallback = reducedMotion ||
         tier == FaserfGlassTier.OLED_ZERO_BLUR ||
-        tier == FaserfGlassTier.TV_TONAL_GLASS ||
         sharedPhase == null
     if (staticFallback) {
         Box(modifier = modifier.clip(shape).background(baseColor, shape))

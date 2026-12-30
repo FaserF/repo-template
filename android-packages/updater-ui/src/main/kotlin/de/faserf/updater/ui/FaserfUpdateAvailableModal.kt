@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -45,6 +47,7 @@ import kotlinx.coroutines.delay
  * - Android Mobile: Expressive Material 3 bottom Glass Sheet with safe insets & spring feel.
  * Supports inline Download (wavy ring, speed, ETA) -> SHA-256 Verify -> Silent Install / PackageInstaller.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun FaserfUpdateAvailableModal(
     model: OtaUpdateUiModel,
@@ -92,7 +95,8 @@ fun FaserfUpdateAvailableModal(
             modifier = modifier
                 .fillMaxSize()
                 .background(scheme.scrim)
-                .focusProperties { canFocus = false },
+                .focusProperties { exit = { FocusRequester.Cancel } }
+                .focusGroup(),
             contentAlignment = Alignment.Center,
         ) {
             Surface(
@@ -101,12 +105,7 @@ fun FaserfUpdateAvailableModal(
                 modifier = Modifier
                     .fillMaxWidth(0.88f)
                     .fillMaxHeight(0.84f)
-                    .border(1.dp, FaserfDarkColors.Info.copy(alpha = 0.30f), RoundedCornerShape(30.dp))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {},
-                    ),
+                    .border(1.dp, FaserfDarkColors.Info.copy(alpha = 0.30f), RoundedCornerShape(30.dp)),
             ) {
                 Row(
                     modifier = Modifier.fillMaxSize().padding(28.dp),

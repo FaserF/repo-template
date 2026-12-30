@@ -194,8 +194,8 @@ fun FaserfVirtualAppShell(
 ) {
     FaserfVirtualTheme(accentColor = accentColor) {
         val hostView = LocalView.current
-        androidx.compose.runtime.LaunchedEffect(selectedTabId) {
-            if (android.os.Build.VERSION.SDK_INT >= 35) {
+        androidx.compose.runtime.LaunchedEffect(selectedTabId, isTv) {
+            if (!isTv && android.os.Build.VERSION.SDK_INT >= 35) {
                 runCatching {
                     val m = hostView.javaClass.getMethod("setRequestedFrameRate", Float::class.javaPrimitiveType)
                     m.invoke(hostView, 120f)

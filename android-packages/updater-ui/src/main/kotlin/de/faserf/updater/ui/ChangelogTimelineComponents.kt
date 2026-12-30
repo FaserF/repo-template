@@ -272,7 +272,10 @@ private fun ChangelogSectionCard(section: ChangelogSection) {
                 ChangelogItemRow(item, tint)
             }
             if (hiddenCount > 0) {
-                TextButton(onClick = { showAll = true }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                TextButton(
+                    onClick = { showAll = true },
+                    modifier = Modifier.padding(horizontal = 8.dp).faserfFocus(RoundedCornerShape(10.dp), accent = tint),
+                ) {
                     Text(stringResource(R.string.update_show_more_changes, hiddenCount))
                 }
             }

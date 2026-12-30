@@ -41,6 +41,7 @@ internal object EcosystemConfigPatch {
             screensaverShowAppliances = obj.optBoolean("show_appliances", cur.screensaverShowAppliances),
             screensaverShowTransit = obj.optBoolean("show_transit", cur.screensaverShowTransit),
             screensaverShowCalendar = obj.optBoolean("show_calendar", cur.screensaverShowCalendar),
+            allowedCalendarsCsv = if (obj.has("allowed_calendars_csv")) obj.optString("allowed_calendars_csv", cur.allowedCalendarsCsv) else cur.allowedCalendarsCsv,
             screensaverShowNews = obj.optBoolean("show_news", cur.screensaverShowNews),
             screensaverShowMediaPicks = obj.optBoolean("show_media_picks", cur.screensaverShowMediaPicks),
             screensaverShowFleetPill = obj.optBoolean("show_fleet_pill", cur.screensaverShowFleetPill),

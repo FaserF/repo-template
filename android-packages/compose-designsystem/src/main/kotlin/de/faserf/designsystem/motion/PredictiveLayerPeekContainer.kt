@@ -127,7 +127,8 @@ fun rememberPredictiveBackScrubState(
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                         view.performHapticFeedback(HapticFeedbackConstants.GESTURE_START)
                     }
-                    if (Build.VERSION.SDK_INT >= 35) {
+                    val isTvDevice = view.context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
+                    if (!isTvDevice && Build.VERSION.SDK_INT >= 35) {
                         runCatching {
                             val m = view.javaClass.getMethod("setRequestedFrameRate", Float::class.javaPrimitiveType)
                             m.invoke(view, 120f)
