@@ -46,9 +46,25 @@ class DirectYtmClient(
 
     suspend fun fetchHomeShelves(): List<MediaHubShelf> = withContext(Dispatchers.IO) {
         val (tier, strict) = currentPolicy()
-        val body = JSONObject().put("browseId", "FEmusic_home")
-        val raw = postInnerTube("browse", body) ?: return@withContext emptyList()
-        parseHomeShelves(raw, tier, strict)
+        val homeRaw = postInnerTube("browse", JSONObject().put("browseId", "FEmusic_home"))
+        val homeShelves = if (homeRaw != null) parseHomeShelves(homeRaw, tier, strict) else emptyList()
+        if (homeShelves.isNotEmpty()) return@withContext homeShelves
+
+        // Anonymous/EU guest fallback: try Explore browse, then public search shelves.
+        val exploreRaw = postInnerTube("browse", JSONObject().put("browseId", "FEmusic_explore"))
+        val exploreShelves = if (exploreRaw != null) parseHomeShelves(exploreRaw, tier, strict) else emptyList()
+        if (exploreShelves.isNotEmpty()) return@withContext exploreShelves
+
+        buildList {
+            val trending = runCatching { search("Top Hits", 15) }.getOrDefault(emptyList())
+            if (trending.isNotEmpty()) {
+                add(MediaHubShelf(id = "guest_trending", title = "Trending & Top Hits", items = trending.map(::toMediaHubTrack)))
+            }
+            val chill = runCatching { search("Chill Focus Beats", 12) }.getOrDefault(emptyList())
+            if (chill.isNotEmpty()) {
+                add(MediaHubShelf(id = "guest_chill", title = "Focus & Chill", items = chill.map(::toMediaHubTrack)))
+            }
+        }
     }
 
     suspend fun fetchLibraryTracks(): List<PlaybackTrack> = withContext(Dispatchers.IO) {

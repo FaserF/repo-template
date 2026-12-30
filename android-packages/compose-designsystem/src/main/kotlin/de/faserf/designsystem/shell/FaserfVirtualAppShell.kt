@@ -320,22 +320,36 @@ fun FaserfVirtualAppShell(
                         topBar = {},
                         bottomBar = {
                             CompositionLocalProvider(LocalFaserfBackdropHaze provides backdropHaze) {
-                                if (useScrollablePhoneBar) {
-                                    FaserfScrollablePillTabBar(
-                                        items = pillItems,
-                                        chromeState = resolvedChrome,
-                                        abovePillSlot = aboveBottomBarSlot,
-                                        hideAboveBarOnScroll = hideAboveBarOnScroll,
-                                    )
-                                } else {
-                                    FaserfFloatingGlassPillBar(
-                                        items = pillItems,
-                                        isTv = isTv,
-                                        trailingOrb = trailingActionOrb,
-                                        chromeState = resolvedChrome,
-                                        abovePillSlot = aboveBottomBarSlot,
-                                        hideAboveBarOnScroll = hideAboveBarOnScroll,
-                                    )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(
+                                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                                colors = listOf(
+                                                    Color.Transparent,
+                                                    MaterialTheme.colorScheme.background.copy(alpha = 0.88f),
+                                                    MaterialTheme.colorScheme.background.copy(alpha = 0.98f),
+                                                ),
+                                            ),
+                                        ),
+                                ) {
+                                    if (useScrollablePhoneBar) {
+                                        FaserfScrollablePillTabBar(
+                                            items = pillItems,
+                                            chromeState = resolvedChrome,
+                                            abovePillSlot = aboveBottomBarSlot,
+                                            hideAboveBarOnScroll = hideAboveBarOnScroll,
+                                        )
+                                    } else {
+                                        FaserfFloatingGlassPillBar(
+                                            items = pillItems,
+                                            isTv = isTv,
+                                            trailingOrb = trailingActionOrb,
+                                            chromeState = resolvedChrome,
+                                            abovePillSlot = aboveBottomBarSlot,
+                                            hideAboveBarOnScroll = hideAboveBarOnScroll,
+                                        )
+                                    }
                                 }
                             }
                         },
