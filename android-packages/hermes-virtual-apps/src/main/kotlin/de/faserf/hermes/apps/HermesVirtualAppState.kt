@@ -30,14 +30,14 @@ enum class HermesVirtualAppId(
     val aliases: List<String> = emptyList(),
 ) {
     CHATS("chats", "Chats", "Specialist threads & synced messages"),
-    MONITOR("monitor", "Monitor", "Fleet health, containers & schedules", aliases = listOf("control_center")),
+    MONITOR("monitor", "Monitor", "Komodo stacks, servers & alerts", aliases = listOf("control_center", "komodo_pwa")),
     AGY("agy", "Agents", "Antigravity fleet, chat, quota & Android node", requiredCapability = "home_assistant", aliases = listOf("agy_headless", "agents", "antigravity")),
     AUTOMATIONS("automations", "Automations", "Routines, scenes & timers"),
     NEWS("news", "News & Briefings", "Category feed, Reader & daily briefing", aliases = listOf("briefings_news")),
     CODING_FLEET("coding_fleet", "Code Agents", "Paseo sessions & PR checks", requiredCapability = "paseo"),
     TEAM_AGORA("team_agora", "Team Agora", "Specialists, Council & Kanban", aliases = listOf("agora")),
-    KNOWLEDGE_MEMORY("knowledge_memory", "Knowledge", "Hybrid RAG search, notes & receipts", aliases = listOf("memory")),
-    FINANCE("finance", "Wealth & Finance", "Net worth, X-Ray & cashflow", aliases = listOf("wealth_finance")),
+    KNOWLEDGE_MEMORY("knowledge_memory", "Knowledge", "Wiki.js & Paperless knowledge base", aliases = listOf("memory", "wikijs_pwa")),
+    FINANCE("finance", "Finance Hub", "Home Assistant Finance Hub (/finance-hub)", aliases = listOf("wealth_finance", "finance_hub")),
     OMNIDESK("omnidesk", "OmniDesk", "8000 Hz keyboard, Desk Glow & Ambilight", requiredCapability = "omnidesk"),
     PWA_HOST("pwa_host", "Web & PWA", "Self-hosted panels & Home Assistant views", aliases = listOf("pwa")),
     ;
@@ -93,6 +93,8 @@ data class HermesVirtualAppEnv(
     val onCopyText: ((String) -> Unit)? = null,
     val liveEventStream: HermesLiveEventStream? = null,
     val webSurfaceSlot: (@Composable (url: String, title: String) -> Unit)? = null,
+    val haPanelSlot: (@Composable (panelPath: String, title: String) -> Unit)? = null,
+    val externalAppSlot: (@Composable (appId: String, title: String) -> Unit)? = null,
     val onRunAutomationRule: (suspend (AutomationRule) -> List<ActionStepResult>)? = null,
     val initialSubTab: String? = null,
 ) {

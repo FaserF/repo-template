@@ -66,14 +66,36 @@ fun HermesVirtualAppRouter(
     }
     when (app) {
         HermesVirtualAppId.CHATS -> HermesChatsApp(env = env, modifier = modifier)
-        HermesVirtualAppId.MONITOR -> FleetMonitorApp(env = env, modifier = modifier)
+        HermesVirtualAppId.MONITOR ->
+            env.externalAppSlot?.invoke("komodo_pwa", "Komodo")
+                ?: ExternalAppDelegationScreen(
+                    title = "Komodo Monitor",
+                    detail = "Opens Komodo PWA.",
+                    env = env,
+                    modifier = modifier,
+                )
         HermesVirtualAppId.AGY -> AgentsSuperHubApp(env = env, modifier = modifier, initialTab = subTabIdx ?: 0)
         HermesVirtualAppId.AUTOMATIONS -> AutomationsApp(env = env, modifier = modifier)
         HermesVirtualAppId.NEWS -> NewsBriefingsApp(env = env, modifier = modifier)
         HermesVirtualAppId.CODING_FLEET -> AgentsSuperHubApp(env = env, modifier = modifier, initialTab = 1)
         HermesVirtualAppId.TEAM_AGORA -> AgentsSuperHubApp(env = env, modifier = modifier, initialTab = 2)
-        HermesVirtualAppId.KNOWLEDGE_MEMORY -> KnowledgeMemoryApp(env = env, modifier = modifier)
-        HermesVirtualAppId.FINANCE -> WealthFinanceApp(env = env, modifier = modifier)
+        HermesVirtualAppId.KNOWLEDGE_MEMORY ->
+            env.externalAppSlot?.invoke("wikijs_pwa", "Wiki.js")
+                ?: ExternalAppDelegationScreen(
+                    title = "Knowledge",
+                    detail = "Opens Wiki.js / Paperless PWA.",
+                    env = env,
+                    modifier = modifier,
+                )
+        HermesVirtualAppId.FINANCE ->
+            env.haPanelSlot?.invoke("finance-hub", "Finance Hub")
+                ?: env.externalAppSlot?.invoke("finance_hub", "Finance Hub")
+                ?: ExternalAppDelegationScreen(
+                    title = "Finance Hub",
+                    detail = "Opens Home Assistant /finance-hub panel.",
+                    env = env,
+                    modifier = modifier,
+                )
         HermesVirtualAppId.OMNIDESK -> OmniDeskApp(env = env, modifier = modifier)
         HermesVirtualAppId.PWA_HOST -> PwaHostApp(env = env, modifier = modifier)
     }

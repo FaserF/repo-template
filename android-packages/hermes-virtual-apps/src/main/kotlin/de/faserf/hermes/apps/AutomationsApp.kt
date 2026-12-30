@@ -2,6 +2,7 @@
 package de.faserf.hermes.apps
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -100,15 +101,17 @@ fun AutomationsApp(
     val flows = remember { mutableStateListOf<AutomationFlow>() }
     var windowsSnapshot by remember { mutableStateOf(WindowsAutomationsSnapshot()) }
 
-    LaunchedEffect(refreshTick, isFullFleet) {
+    LaunchedEffect(refreshTick, isFullFleet, env.haPanelSlot == null) {
         isRefreshing = true
         permissions = PermissionsHealthInspector.inspect(context, isFullFleet = isFullFleet)
-        val haRes = env.client.getHaAutomations()
+        val haRes = if (env.haPanelSlot == null) env.client.getHaAutomations() else null
         val cronRes = env.client.getCronJobs()
         val flowRes = env.client.getAutomationFlows()
         val winRes = env.client.getWindowsAutomations()
-        fromCache = haRes.fromCache && cronRes.fromCache && flowRes.fromCache && winRes.fromCache
-        haEntities.clear(); haEntities.addAll(haRes.data)
+        fromCache = (haRes?.fromCache ?: true) && cronRes.fromCache && flowRes.fromCache && winRes.fromCache
+        if (haRes != null) {
+            haEntities.clear(); haEntities.addAll(haRes.data)
+        }
         cronJobs.clear(); cronJobs.addAll(cronRes.data)
         flows.clear(); flows.addAll(flowRes.data)
         windowsSnapshot = winRes.data
@@ -284,16 +287,25 @@ fun AutomationsApp(
                 modifier = tabModifier,
             )
             AutomationsTab.LAUNCHER -> AutomationsLauncherTab(env = env, onFeedback = { feedback = it }, modifier = tabModifier)
-            AutomationsTab.HOME_ASSISTANT -> AutomationsHomeAssistantTab(
-                env = env,
-                entities = haEntities,
-                onUpdateEntity = { entityId, enabled ->
-                    val idx = haEntities.indexOfFirst { it.entityId == entityId }
-                    if (idx >= 0) haEntities[idx] = haEntities[idx].copy(enabled = enabled)
-                },
-                onFeedback = { feedback = it },
-                modifier = tabModifier,
-            )
+            AutomationsTab.HOME_ASSISTANT -> {
+                val haSlot = env.haPanelSlot
+                if (haSlot != null) {
+                    Box(modifier = tabModifier.fillMaxWidth()) {
+                        haSlot("config/automation", "Home Assistant Automations")
+                    }
+                } else {
+                    AutomationsHomeAssistantTab(
+                        env = env,
+                        entities = haEntities,
+                        onUpdateEntity = { entityId, enabled ->
+                            val idx = haEntities.indexOfFirst { it.entityId == entityId }
+                            if (idx >= 0) haEntities[idx] = haEntities[idx].copy(enabled = enabled)
+                        },
+                        onFeedback = { feedback = it },
+                        modifier = tabModifier,
+                    )
+                }
+            }
             AutomationsTab.HERMES_WINDOWS -> AutomationsHermesWindowsTab(
                 env = env,
                 cronJobs = cronJobs,
