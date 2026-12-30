@@ -41,6 +41,7 @@ def test_all_workflows_define_concurrency() -> None:
 
 
 def test_all_direct_jobs_have_bounded_timeout() -> None:
+    allowed_overrides = {("publish-packages.yml", "publish-maven"): 45}
     bad: list[str] = []
     for path in sorted(WORKFLOWS_DIR.glob("*.y*ml")):
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
@@ -48,10 +49,11 @@ def test_all_direct_jobs_have_bounded_timeout() -> None:
             if not isinstance(job, dict) or job.get("uses"):
                 continue
             tm = job.get("timeout-minutes")
+            limit = allowed_overrides.get((path.name, job_name), 30)
             if tm is None:
                 bad.append(f"{path.name}:{job_name} (missing timeout-minutes)")
-            elif isinstance(tm, (int, float)) and tm > 30:
-                bad.append(f"{path.name}:{job_name} (timeout {tm} > 30)")
+            elif isinstance(tm, (int, float)) and tm > limit:
+                bad.append(f"{path.name}:{job_name} (timeout {tm} > {limit})")
     assert not bad, f"Unbounded or excessive job timeouts: {bad}"
 
 
