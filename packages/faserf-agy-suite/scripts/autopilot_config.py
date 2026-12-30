@@ -46,11 +46,11 @@ _DOMAIN_ALIASES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("security", ("security", "sicherheit", "vuln", "cve", "owasp", "secrets", "auth")),
     ("bugs", ("bug", "bugs", "fix", "fixes", "fehler", "crash", "regression")),
     ("ui-ux", ("ui", "ux", "css", "a11y", "accessibility", "motion", "layout", "design")),
-    ("incomplete-todos", ("todo", "todos", "fixme", "incomplete", "unvollständig", "stub", "parity")),
+    ("incomplete-todos", ("todo", "todos", "fixme", "incomplete", "unvollständig", "stub", "parity", "fehlt", "fehlend", "missing")),
     ("optimizations", ("optim", "perf", "performance", "efficiency", "refactor", "cleanup", "speed", "memory")),
-    ("new-features", ("feature", "features", "neu", "neue", "enhancement", "epic", "idea")),
+    ("new-features", ("feature", "features", "neu", "neue", "enhancement", "epic", "idea", "funktionalität", "functionality")),
 )
-_EXACT_BOUNDARY_ALIASES = frozenset({"ui", "ux", "css", "neu", "fix", "auth", "cve"})
+_EXACT_BOUNDARY_ALIASES = frozenset({"ui", "ux", "css", "neu", "fix", "auth", "cve", "fehlt", "missing"})
 
 _FLAG_PATTERNS: tuple[tuple[str, str], ...] = (
     ("--no-deploy", "no_deploy"),
