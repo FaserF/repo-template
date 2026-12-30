@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-__version__ = "12.6.10"
+__version__ = "12.7.0"
 
 DEFAULT_PUBLIC_ALLOWLIST = (
     "/api/health",

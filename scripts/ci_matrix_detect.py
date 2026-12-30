@@ -68,7 +68,7 @@ except ImportError:
             discover_frontends,
         )
 
-__version__ = "12.6.10"
+__version__ = "12.7.0"
 
 __all__ = [
     "FRONTEND_CANDIDATES",

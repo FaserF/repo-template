@@ -39,7 +39,7 @@ except ImportError:
     from project_identity import resolve_identity  # type: ignore[import-not-found,no-redef]
     from vector_drawable_raster import parse_hex_color  # type: ignore[import-not-found,no-redef]
 
-__version__ = "12.6.10"
+__version__ = "12.7.0"
 
 ADAPTIVE_V26_XML = """<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@drawable/ic_launcher_background" />

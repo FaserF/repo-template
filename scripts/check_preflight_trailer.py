@@ -8,7 +8,7 @@ import os
 import subprocess
 from pathlib import Path
 
-__version__ = "12.6.10"
+__version__ = "12.7.0"
 
 DEFAULT_TRUSTED_ACTORS = frozenset(
     {"faserf", "faserf-hermes-agent[bot]", "github-actions[bot]"}

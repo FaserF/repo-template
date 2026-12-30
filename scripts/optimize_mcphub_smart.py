@@ -21,7 +21,7 @@ import sys
 import time
 import urllib.request
 
-__version__ = "12.6.10"
+__version__ = "12.7.0"
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 HA_TMPL_SRC = REPO_ROOT / "packages" / "faserf-ha-templates" / "src"

@@ -11,7 +11,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-__version__ = "12.6.10"
+__version__ = "12.7.0"
 
 try:
     from android_ui_crawler_lib import (

@@ -1,5 +1,45 @@
 # Changelog
 
+## 12.7.0 (2026-12-30)
+
+### ✨ New Features
+
+- **android-packages:** Unify notification channel router, media parity, cast freshness & pixel-ai cache ([3b989aed](https://github.com/FaserF/repo-template/commit/3b989aed))
+- **agy-suite:** Add cross-host live log audit mode (/log-audit) ([77c7c356](https://github.com/FaserF/repo-template/commit/77c7c356))
+- **automation,notify:** Add Morphe Photos auto-rotate default and external DND echo guard ([2a2a8158](https://github.com/FaserF/repo-template/commit/2a2a8158), [95778720](https://github.com/FaserF/repo-template/commit/95778720))
+- **tv,permissions,updater,control:** Auto-detect perms, TV changelog/control center, channel migrations, calendar allowlist ([42eb8255](https://github.com/FaserF/repo-template/commit/42eb8255))
+- **ui,e2e:** Centralize jitter-safe touch blocker, pointer hygiene guard, and dynamic button crawlers ([cbca19d0](https://github.com/FaserF/repo-template/commit/cbca19d0))
+- **wallpaper-style:** Exclude WhatsApp and Telegram packages by default ([7271d56c](https://github.com/FaserF/repo-template/commit/7271d56c))
+- **autopilot:** Enforce target duration window, domain-strict rotation, and pre-start grill-me intake ([727e0daa](https://github.com/FaserF/repo-template/commit/727e0daa))
+- **media-core,cinema-protocol-core:** Full library pagination & shared PlaybackGuardState ([bd9b6a7c](https://github.com/FaserF/repo-template/commit/bd9b6a7c))
+- **shorts-core,pwa-engine-core:** Add Shorts/Reels/TikTok PWA services, mix planner, and cross-platform taste sync ([bceb643b](https://github.com/FaserF/repo-template/commit/bceb643b))
+- **cast-core:** Add encrypted LAN PhoneStreamRelayServer ([de9b8e98](https://github.com/FaserF/repo-template/commit/de9b8e98))
+- **media,designsystem:** Add pull-down host, luminance guard, swipe row, SponsorBlock scrubber & multi-source lyrics ([e27602f7](https://github.com/FaserF/repo-template/commit/e27602f7))
+- **media-core:** Add direct Spotify/YTM clients, offline snapshot, offload safety, cache keying, smart shuffle and PCM crossfade ramp ([39ad2da8](https://github.com/FaserF/repo-template/commit/39ad2da8))
+- **config-backup:** Add full-payload AES-256-GCM envelope and GitHub Secret Gist client ([30199463](https://github.com/FaserF/repo-template/commit/30199463))
+- **media-core,pwa-engine:** Add MusicCredentialVault, FreeTierContentPolicy, PasskeyAuthTabLauncher & EmergencyMediaPwaHost ([eab506d2](https://github.com/FaserF/repo-template/commit/eab506d2))
+- **wellbeing:** Unify calm-first v2 eye care, reminders, settings UI, and fix updater click-through ([806918ea](https://github.com/FaserF/repo-template/commit/806918ea))
+- **logging,ha,android:** Centralize single-handler logging, typed errors, non-polling HA self-update, and R8 notify keep rules ([cfc436ad](https://github.com/FaserF/repo-template/commit/cfc436ad))
+- **tv-channels,streaming:** Centralize plugin shelf channels, hide 3p previews by default, fix Disney+ 404 ([169cff02](https://github.com/FaserF/repo-template/commit/169cff02))
+- **android:** Add cold-start snapshots, idle dim -15% policy, dpad guard, session memory & at-a-glance primitives ([65264f84](https://github.com/FaserF/repo-template/commit/65264f84))
+
+### 🐛 Bug Fixes
+
+- **faserf-agy-suite:** Add build tail/wait caps, worktree validation, word-boundary offload hints, CI/i18n gates & German aliases ([4113044e](https://github.com/FaserF/repo-template/commit/4113044e))
+- **autopilot:** Isolate per-conversation sessions, exact task/timer wait tracking, and telemetry/compaction fixes ([3fcb5b60](https://github.com/FaserF/repo-template/commit/3fcb5b60))
+- **autopilot:** Skip Stop hook continuation when conversationId mismatches session ([15b082c2](https://github.com/FaserF/repo-template/commit/15b082c2))
+- **designsystem,notify:** Fix stale voice search state closure and default notification contentIntent ([4a1b0231](https://github.com/FaserF/repo-template/commit/4a1b0231))
+- **media,designsystem,streaming:** YTM guest mode, opaque mini-player, single cast icon, scrim & hub proxy fallback ([ca2f4533](https://github.com/FaserF/repo-template/commit/ca2f4533))
+- **designsystem:** Prevent Hero media card scroll shift and fix D-Pad button controls ([2590d0c9](https://github.com/FaserF/repo-template/commit/2590d0c9))
+
+### ♻️ Code Improvements
+
+- **hermes-virtual-apps:** Delegate Finance, Monitor, Knowledge & HA Automations to HA panels/PWAs ([42a840da](https://github.com/FaserF/repo-template/commit/42a840da))
+
+### 🔧 Maintenance
+
+- **deps:** Bump minimatch to 11.0.31 in frontend-template (CVE-2026-162207) ([08a89cf8](https://github.com/FaserF/repo-template/commit/08a89cf8))
+
 ## 12.6.10 (2026-12-30)
 
 ### ✨ New Features
