@@ -63,6 +63,20 @@ object AssetSelector {
     private fun matchesAnyToken(assetNameLower: String, candidates: List<String>): Boolean =
         candidates.any { matchesToken(assetNameLower, it) }
 
+    private fun isExcludedFormFactor(assetNameLower: String, allowWear: Boolean, allowAuto: Boolean): Boolean {
+        val isWear = matchesToken(assetNameLower, "wear") || matchesToken(assetNameLower, "wearos") ||
+            matchesToken(assetNameLower, "watch")
+        val isAuto = matchesToken(assetNameLower, "automotive") || matchesToken(assetNameLower, "androidauto") ||
+            matchesToken(assetNameLower, "car")
+        return (!allowWear && isWear) || (!allowAuto && isAuto)
+    }
+
+    private fun explicitlyRequests(term: String?, vararg keywords: String): Boolean {
+        if (term.isNullOrBlank()) return false
+        val low = term.lowercase()
+        return keywords.any { low.contains(it) }
+    }
+
     fun selectAsset(
         release: ReleaseInfo,
         exactName: String? = null,
@@ -85,12 +99,15 @@ object AssetSelector {
             val flavorNorm = flavor?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
             val osNorm = os?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
             val archNorm = arch?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+            val allowWear = explicitlyRequests(flavorNorm, "wear", "watch")
+            val allowAuto = explicitlyRequests(flavorNorm, "automotive", "androidauto", "auto", "car")
 
             release.assets
                 .filter { !it.name.equals("SHA256SUMS.txt", ignoreCase = true) }
                 .filter { asset ->
                     val low = asset.name.lowercase()
                     regexes.any { it.matches(low) } &&
+                        !isExcludedFormFactor(low, allowWear = allowWear, allowAuto = allowAuto) &&
                         (abiNorm == null || matchesAnyToken(low, archAliases(abiNorm))) &&
                         (flavorNorm == null || low.contains(flavorNorm)) &&
                         (osNorm == null || matchesAnyToken(low, osAliases(osNorm))) &&
@@ -106,6 +123,7 @@ object AssetSelector {
 
     /**
      * Intelligent Android form-factor & ABI selector:
+     * - Excludes Wear OS and Automotive APKs unless explicitly requested via [flavor] or [assetHint].
      * - On TV: prefers `tv`/`leanback` APK, then `universal`, then matching ABI.
      * - On Phone: excludes `tv`-only APKs, prefers device ABI (`arm64-v8a`/`armv8`, etc.), then `universal`.
      */
@@ -124,12 +142,16 @@ object AssetSelector {
         val regexes = patterns.map(::globToRegex)
         val flavorNorm = flavor?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
         val hintNorm = assetHint?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+        val allowWear = explicitlyRequests(flavorNorm, "wear", "watch") || explicitlyRequests(hintNorm, "wear", "watch")
+        val allowAuto = explicitlyRequests(flavorNorm, "automotive", "androidauto", "auto", "car") ||
+            explicitlyRequests(hintNorm, "automotive", "androidauto", "auto", "car")
 
         val candidates = release.assets
             .filter { !it.name.equals("SHA256SUMS.txt", ignoreCase = true) }
             .filter { asset ->
                 val low = asset.name.lowercase()
                 regexes.any { it.matches(low) } &&
+                    !isExcludedFormFactor(low, allowWear = allowWear, allowAuto = allowAuto) &&
                     (flavorNorm == null || low.contains(flavorNorm)) &&
                     (hintNorm == null || low.contains(hintNorm))
             }
@@ -152,6 +174,10 @@ object AssetSelector {
             if (isUniversal) score += 25
             if (low.endsWith(".apk")) score += 20
             if (low.contains("release")) score += 5
+            if (flavorNorm == null) {
+                if (matchesToken(low, "full")) score += 10
+                if (low.startsWith("app-") || low.startsWith("app_")) score += 5
+            }
 
             val abiList = if (supportedAbis.isEmpty()) listOf("arm64-v8a", "armeabi-v7a") else supportedAbis
             abiList.forEachIndexed { idx, rawAbi ->

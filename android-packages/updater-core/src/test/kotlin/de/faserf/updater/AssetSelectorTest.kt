@@ -142,4 +142,38 @@ class AssetSelectorTest {
             AssetSelector.selectAssetForDevice(fleetRelease, isTv = false, supportedAbis = listOf("arm64-v8a"), flavor = "fullfleet").asset?.name,
         )
     }
+
+    @Test
+    fun excludesWearAndAutomotiveApksAndPrefersFullApp() {
+        val haRelease = ReleaseInfo(
+            tagName = "2026.12.6",
+            assets = listOf(
+                ReleaseAsset("wear-release.apk", 8_935_071L, null, "https://example.com/wear-release.apk"),
+                ReleaseAsset("app-full-release.apk", 45_126_469L, null, "https://example.com/app-full-release.apk"),
+                ReleaseAsset("app-minimal-release.apk", 57_892_052L, null, "https://example.com/app-minimal-release.apk"),
+                ReleaseAsset("automotive-full-release.apk", 96_386_220L, null, "https://example.com/automotive-full-release.apk"),
+                ReleaseAsset("automotive-minimal-release.apk", 121_472_504L, null, "https://example.com/automotive-minimal-release.apk"),
+            ),
+        )
+        assertEquals(
+            "app-full-release.apk",
+            AssetSelector.selectAsset(haRelease, patterns = listOf("*.apk")).asset?.name,
+        )
+        assertEquals(
+            "app-full-release.apk",
+            AssetSelector.selectAssetForDevice(haRelease, isTv = false, supportedAbis = listOf("arm64-v8a")).asset?.name,
+        )
+        assertEquals(
+            "app-minimal-release.apk",
+            AssetSelector.selectAssetForDevice(haRelease, isTv = false, supportedAbis = listOf("arm64-v8a"), flavor = "minimal").asset?.name,
+        )
+        assertEquals(
+            "wear-release.apk",
+            AssetSelector.selectAssetForDevice(haRelease, isTv = false, flavor = "wear").asset?.name,
+        )
+        assertEquals(
+            "automotive-full-release.apk",
+            AssetSelector.selectAssetForDevice(haRelease, isTv = false, flavor = "automotive").asset?.name,
+        )
+    }
 }

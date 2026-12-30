@@ -48,6 +48,7 @@ class UpdateRepository(
         skipVersion: String? = null,
         isTv: Boolean? = null,
         bypassCooldown: Boolean = false,
+        assetHint: String? = null,
     ): AppUpdateCheck = withContext(Dispatchers.IO) {
         val key = "$ownerRepo:${channel.wire}"
         val mutex = mutexes.getOrPut(key) { Mutex() }
@@ -71,7 +72,7 @@ class UpdateRepository(
                 (entry.releases.isNotEmpty() && age < cooldown && !(force && entry.source != UpdateSource.API && entry.releases.none { it.assets.isNotEmpty() }))
 
             if (blocked) {
-                return@withLock toResult(entry, installedVersion, channel, abi, flavor, requireAsset, skipVersion, isTv, age >= ttlSeconds, now)
+                return@withLock toResult(entry, installedVersion, channel, abi, flavor, requireAsset, skipVersion, isTv, assetHint, age >= ttlSeconds, now)
             }
 
             val req = Request.Builder()
@@ -102,7 +103,7 @@ class UpdateRepository(
             if (status == 304 && entry.releases.isNotEmpty()) {
                 entry = entry.copy(fetchedAtSec = now, nextAllowedAtSec = 0L, backoffStep = 0, source = UpdateSource.API, lastError = null)
                 cache.set(ownerRepo, entry)
-                return@withLock toResult(entry, installedVersion, channel, abi, flavor, requireAsset, skipVersion, isTv, false, now)
+                return@withLock toResult(entry, installedVersion, channel, abi, flavor, requireAsset, skipVersion, isTv, assetHint, false, now)
                     .also { if (it !is AppUpdateCheck.Failed) recentResults[key] = nowMs to it }
             }
             if (status == 200) {
@@ -110,7 +111,7 @@ class UpdateRepository(
                 if (releases != null) {
                     entry = RepoCacheEntry(newEtag, now, 0L, 0, UpdateSource.API, null, releases)
                     cache.set(ownerRepo, entry)
-                    return@withLock toResult(entry, installedVersion, channel, abi, flavor, requireAsset, skipVersion, isTv, false, now)
+                    return@withLock toResult(entry, installedVersion, channel, abi, flavor, requireAsset, skipVersion, isTv, assetHint, false, now)
                         .also { if (it !is AppUpdateCheck.Failed) recentResults[key] = nowMs to it }
                 }
             }
@@ -143,14 +144,14 @@ class UpdateRepository(
                         releases = fb.first,
                     )
                     cache.set(ownerRepo, entry)
-                    return@withLock toResult(entry, installedVersion, channel, abi, flavor, requireAsset, skipVersion, isTv, false, now)
+                    return@withLock toResult(entry, installedVersion, channel, abi, flavor, requireAsset, skipVersion, isTv, assetHint, false, now)
                 }
             }
 
             entry = entry.copy(nextAllowedAtSec = nextAllowed, backoffStep = step, lastError = reason)
             cache.set(ownerRepo, entry)
             if (entry.releases.isNotEmpty()) {
-                return@withLock toResult(entry.copy(source = UpdateSource.CACHE), installedVersion, channel, abi, flavor, requireAsset, skipVersion, isTv, true, now)
+                return@withLock toResult(entry.copy(source = UpdateSource.CACHE), installedVersion, channel, abi, flavor, requireAsset, skipVersion, isTv, assetHint, true, now)
             }
             AppUpdateCheck.Failed(reason, true, nextAllowed * 1000L, null, now * 1000L)
         }
@@ -230,6 +231,7 @@ class UpdateRepository(
         requireAsset: Boolean,
         skipVersion: String?,
         isTv: Boolean?,
+        assetHint: String?,
         stale: Boolean,
         now: Long,
     ): AppUpdateCheck {
@@ -254,6 +256,7 @@ class UpdateRepository(
                 isTv = isTv,
                 supportedAbis = abi?.let(::listOf).orEmpty(),
                 flavor = flavor,
+                assetHint = assetHint,
             )
         } else {
             AssetSelector.selectAsset(target, patterns = listOf("*.apk"), abi = abi, flavor = flavor)

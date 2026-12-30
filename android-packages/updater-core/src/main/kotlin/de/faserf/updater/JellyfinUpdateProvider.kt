@@ -97,46 +97,41 @@ class JellyfinUpdateProvider(
         version: String?,
     ): PluginUpdateActionResult = withContext(Dispatchers.IO) {
         if (item.kind == UpdateTargetKind.JELLYFIN_SERVER) {
-            return@withContext PluginUpdateActionResult(
-                ok = false,
-                error = "Jellyfin server updates must be applied on the host/container",
-            )
+            return@withContext PluginUpdateActionResult(ok = false, error = "Jellyfin server updates must be applied on the host/container")
         }
         val cfg = configProvider()
-        val server = findServer(
-            cfg.servers,
-            serverId = item.metadata["server_id"].orEmpty(),
-            serverUrl = item.metadata["server_url"].orEmpty(),
-        ) ?: return@withContext PluginUpdateActionResult(ok = false, error = "Jellyfin server configuration not found")
+        val server = findServer(cfg.servers, item.metadata["server_id"].orEmpty(), item.metadata["server_url"].orEmpty())
+            ?: return@withContext PluginUpdateActionResult(ok = false, error = "Jellyfin server configuration not found")
 
         val pluginName = item.metadata["plugin_name"].orEmpty().ifBlank { item.packageName.ifBlank { item.title } }
+        val pluginGuid = item.metadata["plugin_guid"].orEmpty()
         val targetVer = version?.takeIf { it.isNotBlank() } ?: item.latestVersion
         val repoUrl = item.metadata["repository_url"].orEmpty().ifBlank { item.sourceRef }
         val query = buildList {
+            if (pluginGuid.isNotBlank()) add("assemblyGuid=${urlEncode(pluginGuid)}")
             if (targetVer.isNotBlank()) add("version=${urlEncode(targetVer)}")
             if (repoUrl.isNotBlank()) add("repositoryUrl=${urlEncode(repoUrl)}")
         }.joinToString("&")
         val suffix = if (query.isNotEmpty()) "?$query" else ""
         val url = "${normUrl(server.baseUrl)}/Packages/Installed/${urlEncodePathSegment(pluginName)}$suffix"
 
-        val req = Request.Builder()
-            .url(url)
-            .applyAuth(server.apiKey)
-            .post(ByteArray(0).toRequestBody(null))
-            .build()
-        val installOk = runCatching {
-            http.newCall(req).execute().use { resp -> resp.isSuccessful }
-        }.getOrDefault(false)
-        if (!installOk) {
-            return@withContext PluginUpdateActionResult(ok = false, error = "Jellyfin install failed for $pluginName")
+        val req = Request.Builder().url(url).applyAuth(server.apiKey).post(ByteArray(0).toRequestBody(null)).build()
+        val failureDetail = runCatching {
+            http.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) null
+                else {
+                    val errBody = runCatching { resp.body?.string().orEmpty().trim().take(240) }.getOrDefault("")
+                    if (errBody.isNotEmpty()) "HTTP ${resp.code}: $errBody" else "HTTP ${resp.code}"
+                }
+            }
+        }.getOrElse { err -> err.message ?: err::class.java.simpleName }
+        if (failureDetail != null) {
+            val errMsg = "Jellyfin install failed for $pluginName ($failureDetail)"
+            _liveItems.tryEmit(listOf(item.copy(phase = InstallPhase.FAILED, error = errMsg, updatedAtMs = System.currentTimeMillis())))
+            return@withContext PluginUpdateActionResult(ok = false, error = errMsg)
         }
 
-        val updated = item.copy(
-            phase = InstallPhase.RESTART_REQUIRED,
-            hasUpdate = false,
-            installedVersion = targetVer.ifBlank { item.installedVersion },
-            updatedAtMs = System.currentTimeMillis(),
-        )
+        val updated = item.copy(phase = InstallPhase.RESTART_REQUIRED, hasUpdate = false, installedVersion = targetVer.ifBlank { item.installedVersion }, updatedAtMs = System.currentTimeMillis())
         _liveItems.tryEmit(listOf(updated))
 
         val restarted = if (cfg.autoRestartAfterUpdate) restartServer(server).ok else false
@@ -447,6 +442,7 @@ class JellyfinUpdateProvider(
                             "server_id" to server.serverId,
                             "server_url" to base,
                             "plugin_name" to pluginName,
+                            "plugin_guid" to pluginId,
                             "repository_url" to repoUrl,
                             "plugin_status" to status,
                         ),
