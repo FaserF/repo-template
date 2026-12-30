@@ -59,6 +59,7 @@ export function bootSuiteApp(createBridge) {
   const statsUi = typeof createStatsHelpers === "function" ? createStatsHelpers(esc) : null;
   const swarmUi = typeof createSwarmTabHelpers === "function" ? createSwarmTabHelpers(esc) : null;
   const missionUi = typeof createMissionHelpers === "function" ? createMissionHelpers(esc) : null;
+  const logAuditUi = typeof createLogAuditHelpers === "function" ? createLogAuditHelpers(esc) : null;
   const toast = (msg, isErr = false) => {
     const el = document.getElementById("toast");
     if (!el) return;
@@ -248,7 +249,7 @@ export function bootSuiteApp(createBridge) {
     const ghAuth = irSt.auth || {};
     const devBox = deviceState ? `<div class="muted" style="margin-top:6px">Open <strong>${esc(deviceState.verification_uri)}</strong> and enter code <strong>${esc(deviceState.user_code)}</strong> <button type="button" class="ghost" id="btn-gh-poll">Check Approval</button></div>` : "";
     const statusLine = logsLoading ? '<div class="muted" role="status" aria-live="polite" style="padding:4px 0">Loading logs &amp; drafts&hellip;</div>' : (logsError ? `<div class="row" role="alert"><span class="muted">${esc(logsError)}</span><span class="pill warn">ERR</span></div>` : "");
-    return `${statsUi ? statsUi.renderLogsStats(statsData, statsFilters, statsLoading) : ""}<div class="card faserf-glass-refractive">
+    return `${statsUi ? statsUi.renderLogsStats(statsData, statsFilters, statsLoading) : ""}${logAuditUi ? logAuditUi.renderCard(mods) : ""}<div class="card faserf-glass-refractive">
       <div class="row"><strong>Opt-In GitHub Issue Reporter</strong><input type="checkbox" id="ir-en" aria-label="Enable GitHub issue reporter" ${irCfg.enabled ? "checked" : ""} /></div>
       <div class="row"><span>Mode</span><select id="ir-mode" aria-label="Issue reporter mode"><option value="preview" ${irCfg.mode === "preview" ? "selected" : ""}>Preview (drafts only)</option><option value="comment_on_duplicate" ${irCfg.mode === "comment_on_duplicate" ? "selected" : ""}>Comment on Duplicate</option><option value="auto_submit" ${irCfg.mode === "auto_submit" ? "selected" : ""}>Auto Submit (leak-guard + dedup)</option></select></div>
       <div class="row"><span>Target Repo</span><input id="ir-repo" aria-label="Target GitHub repository" value="${esc(irCfg.repo)}" style="flex:1;max-width:240px" /><button type="button" class="ghost" id="btn-ir-repo">Save</button></div>
@@ -314,6 +315,7 @@ export function bootSuiteApp(createBridge) {
     }));
     on("btn-copy-sl", "click", () => { navigator.clipboard?.writeText(JSON.stringify({ statusLine: { command: "python3 ~/.gemini/config/plugins/faserf-agy-suite/scripts/suite_cli.py statusline", stack_with_default: true } })).catch(() => {}); toast("statusLine JSON copied"); });
     swarmUi?.bindSwarmHandlers(c, { on, callTool, bridge, toast, withBusy, setPlan: (p) => { lastPlan = p; }, render });
+    logAuditUi?.bindHandlers(c, { on, callTool, bridge, toast, withBusy, render });
     missionUi?.bindMissionHandlers(c, {
       on, callTool, bridge, toast, withBusy, refreshMission, stepReplay, toggleReplay,
       setSubTab: (sub) => { swarmSubTab = sub; if (!missionData) refreshMission(); else render(); },

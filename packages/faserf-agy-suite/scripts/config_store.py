@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from autopilot_config import DEFAULT_AUTOPILOT_CONFIG
+from log_audit_config import DEFAULT_LOG_AUDIT_CONFIG
 from telegram_control_config import (
     DEFAULT_TELEGRAM_CONTROL,
     merge_telegram_control_config,
@@ -33,7 +34,7 @@ DEFAULT_OIDC_CLIENT_ID = "https://raw.githubusercontent.com/FaserF/repo-template
 
 RECOMMENDED_SKILLS: frozenset[str] = frozenset({
     "suite-settings", "vector-memory", "fleet", "delegate", "paseo", "a2a",
-    "offload", "omniroute", "relay", "fswarm", "swarm-review", "autopilot", "quota-burn", "audit-docs",
+    "offload", "omniroute", "relay", "fswarm", "swarm-review", "log-audit", "autopilot", "quota-burn", "audit-docs",
     "project-setup", "simplify", "consolidate-memory", "ssh-remote",
     "prompt-playbooks", "repo-template-preflight", "quotanap",
     "python-quality", "security-and-guardrails",
@@ -41,7 +42,7 @@ RECOMMENDED_SKILLS: frozenset[str] = frozenset({
 
 ALL_KNOWN_SKILLS: tuple[str, ...] = (
     "suite-settings", "vector-memory", "fleet", "delegate", "paseo", "a2a",
-    "offload", "omniroute", "relay", "fswarm", "swarm-review", "autopilot", "quota-burn", "audit-docs",
+    "offload", "omniroute", "relay", "fswarm", "swarm-review", "log-audit", "autopilot", "quota-burn", "audit-docs",
     "project-setup", "simplify", "consolidate-memory", "benchmark",
     "ssh-remote", "prompt-playbooks", "repo-template-preflight", "quotanap",
     "python-quality", "security-and-guardrails",
@@ -167,6 +168,7 @@ def default_config() -> dict[str, Any]:
             "theme": {"enabled": True, "variant": "faserf-dark"},
             "standards": {"enabled": True},
             "logging": {"level": "info", "format": "ha", "frontend_forwarding": True},
+            "log_audit": copy.deepcopy(DEFAULT_LOG_AUDIT_CONFIG),
             "telemetry": {
                 "enabled": True,
                 "pg_sync": True,

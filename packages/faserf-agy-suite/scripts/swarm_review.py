@@ -351,6 +351,19 @@ def run_swarm_review(
 ) -> dict[str, Any]:
     """Plan and execute read-only external pillar audits via /fswarm, flagging local fallbacks honestly."""
     active_cfg = cfg or load_config()
+    if (mode or "").strip().lower() == "log-audit" or (
+        isinstance(pillars, str) and "log-audit" in pillars.lower()
+    ):
+        from log_audit import format_log_audit_markdown, run_log_audit
+
+        audit_rep = run_log_audit(mode="audit-only", dry_run=dry_run, cfg=active_cfg)
+        return {
+            "ok": audit_rep.get("ok", False),
+            "mode": "log-audit",
+            "dry_run": dry_run,
+            "log_audit": audit_rep,
+            "markdown": format_log_audit_markdown(audit_rep),
+        }
     eff_mode = "zero_host_dag" if strict_zero_host else force_fswarm_mode
     plan = plan_swarm_review(repo_path, pillars=pillars, mode=mode, force_fswarm_mode=eff_mode, cfg=active_cfg)
     fswarm_audits = [a for a in plan["phase1_audits"] if a.get("execution") == "fswarm"]

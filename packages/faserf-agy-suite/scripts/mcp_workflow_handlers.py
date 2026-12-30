@@ -177,4 +177,17 @@ def handle_workflow_mcp_tool(name: str, args: dict[str, Any]) -> dict[str, Any] 
         )
         return _ok_resp(f"Fleet review plan: {res['total_repos']} repos in {len(res['waves'])} waves", res)
 
+    if name == "suite_logs_audit":
+        from log_audit import format_log_audit_markdown, run_log_audit
+
+        rep = run_log_audit(
+            area=str(args.get("area") or "") or None,
+            hosts=str(args.get("hosts") or "") or None,
+            mode=str(args.get("mode") or ""),
+            window_hours=int(args["window_hours"]) if args.get("window_hours") is not None else None,
+            max_lines=int(args["max_lines"]) if args.get("max_lines") is not None else None,
+            dry_run=bool(args.get("dry_run", False)),
+        )
+        return _ok_resp(format_log_audit_markdown(rep), rep)
+
     return None

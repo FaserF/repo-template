@@ -1,0 +1,202 @@
+"""Tests for cross-host live runtime log audit (config, probes, analyzer, CLI, MCP)."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from unittest.mock import patch
+
+SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+import config_store  # noqa: E402
+import log_audit  # noqa: E402
+import log_audit_config  # noqa: E402
+import log_audit_probes  # noqa: E402
+import mcp_workflow_handlers  # noqa: E402
+
+
+def test_default_config_includes_log_audit_and_skill():
+    cfg = config_store.default_config()
+    la = cfg["modules"]["log_audit"]
+    assert la["enabled"] is True
+    assert la["default_mode"] == "autofix"
+    assert la["window_hours"] == 24
+    assert la["max_lines_per_source"] == 500
+    assert set(la["areas"]) == {"ha", "jellyfin", "shielddns", "aegisbot"}
+    assert "log-audit" in config_store.RECOMMENDED_SKILLS
+    assert cfg["skills"]["log-audit"] is True
+
+
+def test_resolve_areas_empty_all_and_filtered():
+    la = log_audit_config.DEFAULT_LOG_AUDIT_CONFIG
+    all_keys = [k for k, _ in log_audit_config.resolve_areas(la, None)]
+    assert all_keys == ["ha", "jellyfin", "shielddns", "aegisbot"]
+    assert [k for k, _ in log_audit_config.resolve_areas(la, "all")] == all_keys
+    assert [k for k, _ in log_audit_config.resolve_areas(la, "jellyfin,shielddns")] == ["jellyfin", "shielddns"]
+
+    custom = json.loads(json.dumps(la))
+    custom["areas"]["shielddns"]["enabled"] = False
+    assert "shielddns" not in [k for k, _ in log_audit_config.resolve_areas(custom, "")]
+    # Explicit request still targets it when user names it directly.
+    assert [k for k, _ in log_audit_config.resolve_areas(custom, "shielddns")] == ["shielddns"]
+
+
+_FAKE_TOKEN = "ghp_" + "1234567890abcdefghijklmnop"
+
+
+def _fake_ssh_exec(host: str, command: str, **kwargs):
+    if "docker inspect" in command and "jellyfin" in command and "ls -1" in command:
+        return {
+            "ok": True,
+            "transport": "ssh",
+            "output": (
+                "Jellyfin.Plugin.StreamHub\ntmdb-box-sets\n"
+                "___FASERF_LIST___\n"
+                'running|json-file|{"max-size":"20m","max-file":"2"}\n'
+                "___FASERF_LOG_META___\n"
+                "[12:00:01] [INF] Server started\n"
+                "[12:00:02] [ERR] StreamHub error: timeout 1234\n"
+                "[12:00:03] [ERR] StreamHub error: timeout 5678\n"
+                "[12:00:04] [WRN] Cache warmup slow\n"
+            ),
+        }
+    if "custom_components" in command:
+        return {
+            "ok": True,
+            "transport": "ssh",
+            "output": (
+                "aegisbot\njellyha\nshielddns\n"
+                "___FASERF_LIST___\n"
+                'running|json-file|{"max-size":"10m","max-file":"3"}\n'
+                "___FASERF_LOG_META___\n"
+                "2026-12-30 12:00:00.123 INFO (MainThread) [homeassistant.core] Started\n"
+                "2026-12-30 12:00:01.123 WARNING (MainThread) [custom_components.shielddns] Rate limit hit\n"
+                f"2026-12-30 12:00:02.123 ERROR (MainThread) [custom_components.aegisbot] API fail {_FAKE_TOKEN}\n"
+            ),
+        }
+    if "hassio_supervisor" in command:
+        return {
+            "ok": True,
+            "transport": "ssh",
+            "output": (
+                'running|journald|{}\n'
+                "___FASERF_LOG_META___\n"
+                "2026-12-30 12:00:00.000 INFO [supervisor] Healthy\n"
+            ),
+        }
+    if "grep '^app_'" in command:
+        return {"ok": True, "transport": "ssh", "output": "app_605cee21_shielddns\napp_605cee21_antigravity-headless\n"}
+    if "=== app_" in command:
+        return {
+            "ok": True,
+            "transport": "ssh",
+            "output": (
+                '/app_605cee21_shielddns|running|json-file|{"max-size":"10m","max-file":"2"}\n'
+                '/app_605cee21_antigravity-headless|running|json-file|{"max-size":"10m","max-file":"2"}\n'
+                "___FASERF_LOG_META___\n"
+                "=== app_605cee21_shielddns ===\n"
+                '{"ts":"2026-12-30T12:00:00Z","level":"info","msg":"ready"}\n'
+            ),
+        }
+    if "logs.jsonl" in command:
+        return {
+            "ok": True,
+            "transport": "local-self",
+            "output": '{"ts":"2026-12-30T12:00:00Z","level":"info","origin":"backend","source":"suite","message":"ok"}\n',
+        }
+    # Generic docker container without rotation to verify uniform_central catches it.
+    if "shielddns" in command:
+        return {
+            "ok": True,
+            "transport": "ssh",
+            "output": (
+                "running|json-file|{}\n"
+                "___FASERF_LOG_META___\n"
+                "2026-12-30T12:00:00Z INFO ShieldDNS listening\n"
+            ),
+        }
+    return {
+        "ok": True,
+        "transport": "ssh",
+        "output": (
+            'running|json-file|{"max-size":"20m","max-file":"2"}\n'
+            "___FASERF_LOG_META___\n"
+            "2026-12-30T12:00:00Z INFO Service healthy\n"
+        ),
+    }
+
+
+def test_run_log_audit_all_four_criteria_and_dedup():
+    with patch.object(log_audit_probes, "ssh_exec", side_effect=_fake_ssh_exec):
+        report = log_audit.run_log_audit(area=None, mode="autofix", window_hours=24, max_lines=200)
+
+    assert report["ok"] is False
+    assert set(report["areas"]) == {"ha", "jellyfin", "shielddns", "aegisbot"}
+    assert set(report["hosts_checked"]) == {"ha", "oracle", "dell"}
+    crit = report["criteria"]
+    assert crit["no_errors"] is False
+    assert crit["no_warnings"] is False
+    assert crit["uniform_central"] is False
+
+    # Missing rotation on shielddns-oracle should be flagged.
+    rot_hits = [f for f in report["findings"] if f["kind"] == "missing_log_rotation" and f["source_id"] == "shielddns-oracle"]
+    assert len(rot_hits) == 1
+
+    # Two StreamHub errors differing only by numeric ID deduplicate into one finding with count == 2.
+    jf_err = [f for f in report["findings"] if f["source_id"] == "jellyfin-server" and f["kind"] == "runtime_error"]
+    assert len(jf_err) == 1
+    assert jf_err[0]["count"] == 2
+
+    # Secrets must never leak in returned findings/samples.
+    assert _FAKE_TOKEN not in json.dumps(report)
+
+    # Autofix plan generated because mode == autofix.
+    assert len(report["autofix_plan"]) > 0
+    md = log_audit.format_log_audit_markdown(report)
+    assert "## Cross-Host Log Audit (`autofix`)" in md
+    assert "### Autofix Plan" in md
+
+
+def test_ignore_patterns_suppress_warnings():
+    cfg = config_store.default_config()
+    cfg["modules"]["log_audit"]["ignore_patterns"] = ["Rate limit hit", "Cache warmup slow"]
+    with patch.object(log_audit_probes, "ssh_exec", side_effect=_fake_ssh_exec):
+        report = log_audit.run_log_audit(area="jellyfin", mode="audit-only", cfg=cfg)
+    assert report["areas"]["jellyfin"]["warning_count"] == 0
+    assert report["criteria"]["no_warnings"] is True
+    assert report["autofix_plan"] == []
+
+
+def test_unreachable_host_creates_p0_for_required_and_p2_for_optional():
+    def _fail(host, command, **kwargs):
+        return {"ok": False, "error": "connection timed out"}
+
+    with patch.object(log_audit_probes, "ssh_exec", side_effect=_fail):
+        report = log_audit.run_log_audit(area="shielddns", mode="audit-only")
+    by_id = {f["source_id"]: f for f in report["findings"]}
+    assert by_id["shielddns-oracle"]["severity"] == "P0"
+    assert by_id["shielddns-ha-addon"]["severity"] == "P2"
+    assert report["criteria"]["logged_correctly"] is False
+
+
+def test_dry_run_and_mcp_handler():
+    res = mcp_workflow_handlers.handle_workflow_mcp_tool("suite_logs_audit", {"dry_run": True})
+    assert res is not None
+    sc = res["structuredContent"]
+    assert sc["ok"] is True
+    assert sc["dry_run"] is True
+    assert set(sc["areas"]) == {"ha", "jellyfin", "shielddns", "aegisbot"}
+    assert len(sc["planned_probes"]) >= 12
+    assert "Planned areas" in res["content"][0]["text"]
+
+
+def test_swarm_review_log_audit_mode():
+    import swarm_review
+
+    res = swarm_review.run_swarm_review(".", mode="log-audit", dry_run=True)
+    assert res["ok"] is True
+    assert res["mode"] == "log-audit"
+    assert res["log_audit"]["dry_run"] is True
