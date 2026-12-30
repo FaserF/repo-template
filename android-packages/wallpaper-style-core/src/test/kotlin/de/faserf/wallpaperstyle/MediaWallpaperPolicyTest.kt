@@ -62,6 +62,20 @@ class MediaWallpaperPolicyTest {
         assertNull(MediaWallpaperPolicy.selectActiveCandidate(listOf(ha), defaultPolicy.copy(enabled = false), now))
         assertNull(MediaWallpaperPolicy.selectActiveCandidate(listOf(ha), defaultPolicy.copy(includeHaRemote = false), now))
         assertEquals(ha, MediaWallpaperPolicy.selectActiveCandidate(listOf(chrome, ha), defaultPolicy, now))
+        val messengerPackages = listOf(
+            "com.whatsapp",
+            "com.whatsapp.w4b",
+            "org.telegram.messenger",
+            "org.telegram.messenger.web",
+            "org.telegram.messenger.beta",
+            "org.telegram.plus",
+            "org.thunderdog.challegram",
+            "tw.nekomimi.nekogram",
+        )
+        for (pkg in messengerPackages) {
+            val messenger = chrome.copy(packageName = pkg, title = "Voice message")
+            assertNull("Expected excluded: $pkg", MediaWallpaperPolicy.selectActiveCandidate(listOf(messenger), defaultPolicy, now))
+        }
     }
 
     @Test

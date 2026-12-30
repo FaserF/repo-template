@@ -67,6 +67,14 @@ data class MediaWallpaperPolicyConfig(
             "com.brave.browser",
             "com.google.android.dialer",
             "com.google.android.apps.recorder",
+            "com.whatsapp",
+            "com.whatsapp.w4b",
+            "org.telegram.messenger",
+            "org.telegram.messenger.web",
+            "org.telegram.messenger.beta",
+            "org.telegram.plus",
+            "org.thunderdog.challegram",
+            "tw.nekomimi.nekogram",
         )
 
         val DEFAULT_EXCLUDED_CSV: String = DEFAULT_EXCLUDED_PACKAGES.sorted().joinToString(",")
