@@ -266,7 +266,8 @@ object RichNotificationDispatcher {
             builder.setUsesChronometer(true).setWhen(req.chronometerMs).setShowWhen(true)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) builder.setChronometerCountDown(req.chronometerCountdown)
         }
-        if (req.contentIntent != null) builder.setContentIntent(req.contentIntent)
+        val resolvedContentIntent = req.contentIntent ?: Android18StyleBuilder.defaultLaunchPendingIntent(context, req.notificationId)
+        if (resolvedContentIntent != null) builder.setContentIntent(resolvedContentIntent)
         if (!req.groupKey.isNullOrBlank()) builder.setGroup(req.groupKey)
         if (req.timeoutMs > 0L) builder.setTimeoutAfter(req.timeoutMs)
         if (req.vibrationPattern != null && req.vibrationPattern.isNotEmpty()) builder.setVibrate(req.vibrationPattern)
@@ -282,7 +283,7 @@ object RichNotificationDispatcher {
             builder.setCategory(NotificationCompat.CATEGORY_PROGRESS)
             builder.setProgress(req.progressMax.coerceAtLeast(1), (req.progress ?: 0).coerceIn(0, req.progressMax.coerceAtLeast(1)), req.progressIndeterminate)
         }
-        Android18StyleBuilder.applyBubble(builder, context, req, req.contentIntent)
+        Android18StyleBuilder.applyBubble(builder, context, req, resolvedContentIntent)
         Android18StyleBuilder.applyTvExtender(builder, Android18StyleBuilder.isTelevision(context), req.suppressStockTv)
         req.actions.take(3).forEachIndexed { idx, act ->
             val requestCode = safeActionRequestCode(req.notificationId, req.tag, act.id, idx)

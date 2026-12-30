@@ -82,6 +82,34 @@ object Android18StyleBuilder {
         }
     }
 
+    /** Builds a safe default launch [PendingIntent] targeting the host app when no explicit contentIntent is supplied. */
+    fun defaultLaunchPendingIntent(
+        context: Context,
+        requestCode: Int,
+        deepLinkUri: String = "faserf-app://ai-notifications",
+    ): PendingIntent? {
+        val pm = context.packageManager
+        val deepLink = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(deepLinkUri)).apply {
+            setPackage(context.packageName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
+        val intent = if (runCatching { pm.resolveActivity(deepLink, 0) != null }.getOrDefault(false)) {
+            deepLink
+        } else {
+            pm.getLaunchIntentForPackage(context.packageName)?.apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+        } ?: return null
+        return runCatching {
+            PendingIntent.getActivity(
+                context,
+                requestCode and 0x7FFF_FFFF,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }.getOrNull()
+    }
+
     /** Builds a native Android 16–18 `Notification` with `ProgressStyle` directly (no reflection). */
     fun buildNativeProgressNotification(
         context: Context,
@@ -109,7 +137,8 @@ object Android18StyleBuilder {
                     },
                 )
             if (req.subText.isNotBlank()) nb.setSubText(req.subText)
-            if (req.contentIntent != null) nb.setContentIntent(req.contentIntent)
+            val resolvedContentIntent = req.contentIntent ?: defaultLaunchPendingIntent(context, req.notificationId)
+            if (resolvedContentIntent != null) nb.setContentIntent(resolvedContentIntent)
             if (!req.groupKey.isNullOrBlank()) nb.setGroup(req.groupKey)
             if (req.timeoutMs > 0L) nb.setTimeoutAfter(req.timeoutMs)
             req.accentColorArgb?.let(nb::setColor)
@@ -268,6 +297,7 @@ object Android18StyleBuilder {
             .setAutoCancel(true)
             .setSilent(true)
         if (summaryText.isNotBlank()) builder.setContentText(summaryText)
+        defaultLaunchPendingIntent(context, groupKey.hashCode())?.let(builder::setContentIntent)
         if (timeoutMs > 0L) builder.setTimeoutAfter(timeoutMs)
         nm.notify("group:$groupKey", groupKey.hashCode(), builder.build())
     }
