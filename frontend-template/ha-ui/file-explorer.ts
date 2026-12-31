@@ -3,7 +3,7 @@
  * Harvested from ha-rclone-backup Drive explorer with solid surfaces, fmtBytes, and 44px touch targets.
  */
 import { css, html, nothing, type TemplateResult } from "lit";
-import { fmtBytes, fmtRelative } from "@faserf/ui-core";
+import { fmtBytes, fmtRelative } from "@faserf/ui-core/format";
 import { renderSearchFilterBar, renderSegmentedControl, renderDataTableOrCards } from "./controls";
 import { renderEmptyState, renderStatusPill } from "./primitives";
 

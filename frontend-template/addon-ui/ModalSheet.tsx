@@ -64,6 +64,7 @@ export function ModalSheet({
     startX: number;
     startY: number;
     height: number;
+    captured: boolean;
     samples: DragSample[];
   } | null>(null);
 
@@ -101,27 +102,40 @@ export function ModalSheet({
 
   const handleHeaderPointerDown = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.pointerType === "mouse") return;
+    if (
+      (e.target as HTMLElement | null)?.closest?.(
+        "button, a, input, select, textarea, [role='button'], [contenteditable='true']",
+      )
+    ) {
+      return;
+    }
     const dlg = dialogRef.current;
     const height = Math.max(160, dlg?.getBoundingClientRect().height || 420);
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // Synthetic pointer events in tests may not support pointer capture
-    }
     dragRef.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
       height,
+      captured: false,
       samples: [{ y: e.clientY, t: e.timeStamp || performance.now() }],
     };
-    setDragging(true);
   }, []);
 
   const handleHeaderPointerMove = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
     const st = dragRef.current;
     if (!st || st.pointerId !== e.pointerId) return;
+    const dx = e.clientX - st.startX;
     const dy = e.clientY - st.startY;
+    if (!st.captured) {
+      if (Math.hypot(dx, dy) < 6) return;
+      st.captured = true;
+      setDragging(true);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Synthetic pointer events in tests may not support pointer capture
+      }
+    }
     const now = e.timeStamp || performance.now();
     st.samples.push({ y: e.clientY, t: now });
     if (st.samples.length > 6) st.samples.shift();
@@ -136,6 +150,7 @@ export function ModalSheet({
       const st = dragRef.current;
       if (!st || st.pointerId !== e.pointerId) return;
       dragRef.current = null;
+      if (!st.captured) return;
       setDragging(false);
       try {
         e.currentTarget.releasePointerCapture(e.pointerId);
