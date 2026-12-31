@@ -3,8 +3,10 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import sys
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -64,6 +66,32 @@ def _has_mypy_config(repo_root: Path) -> bool:
     return pyproj.is_file() and "[tool.mypy" in pyproj.read_text(
         encoding="utf-8", errors="ignore"
     )
+
+
+def _filter_mypy_excluded(repo_root: Path, py_files: list[str]) -> list[str]:
+    """Filter paths matching [tool.mypy].exclude because CLI args bypass mypy excludes."""
+    pyproj = repo_root / "pyproject.toml"
+    if not pyproj.is_file():
+        return py_files
+    try:
+        data = tomllib.loads(pyproj.read_text(encoding="utf-8", errors="ignore"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return py_files
+    raw = data.get("tool", {}).get("mypy", {}).get("exclude")
+    patterns = [raw] if isinstance(raw, str) else raw if isinstance(raw, list) else []
+    compiled: list[re.Pattern[str]] = []
+    for pat in patterns:
+        if not isinstance(pat, str) or not pat.strip():
+            continue
+        try:
+            compiled.append(re.compile(pat))
+        except re.error:
+            continue
+    if not compiled:
+        return py_files
+    return [
+        f for f in py_files if not any(p.search(f.replace("\\", "/")) for p in compiled)
+    ]
 
 
 def _has_ruff_format_cfg(repo_root: Path) -> bool:
@@ -349,15 +377,16 @@ def build_checks(
     ):
         _add("ux-compliance", ["node", str(ux_s), "--dir", str(repo_root), "--strict"])
     has_mypy = _has_mypy_config(repo_root)
+    mypy_files = _filter_mypy_excluded(repo_root, py_files) if has_mypy else []
     if (
         _check_enabled(checks_cfg, "mypy", has_mypy)
         and has_mypy
-        and py_files
+        and mypy_files
         and not run_all
         and _want("mypy")
     ):
         if shutil.which("mypy"):
-            _add("mypy", ["mypy", "--ignore-missing-imports", *py_files])
+            _add("mypy", ["mypy", "--ignore-missing-imports", *mypy_files])
         else:
             notes.append("mypy: mypy missing")
     if _check_enabled(checks_cfg, "ci_invariants", True):
