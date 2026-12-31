@@ -7,7 +7,6 @@ import android.webkit.CookieManager
 import android.webkit.PermissionRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
-import android.webkit.WebStorage
 import android.webkit.WebView
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
@@ -25,8 +24,6 @@ enum class PwaUserAgentProfile {
  * synchronization guard shared by both in-app Auth WebViews and Emergency Media PWA Fallbacks.
  */
 object PwaPrivacyAndAuthGuard {
-    private const val DESKTOP_CHROME_UA =
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36"
     private const val TV_CHROME_UA =
         "Mozilla/5.0 (SMART-TV; Linux; Tizen 7.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 TV Safari/537.36"
 
@@ -85,12 +82,18 @@ object PwaPrivacyAndAuthGuard {
         settings.allowContentAccess = false
         settings.setSupportMultipleWindows(false)
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        val rawDefaultUa = settings.userAgentString.orEmpty()
         settings.userAgentString = when (uaProfile) {
-            PwaUserAgentProfile.DESKTOP_CHROME -> DESKTOP_CHROME_UA
+            PwaUserAgentProfile.DESKTOP_CHROME -> PwaAuthBrowserHelper.buildDesktopChromeUserAgent(rawDefaultUa)
             PwaUserAgentProfile.TV_LEANBACK -> TV_CHROME_UA
-            PwaUserAgentProfile.MOBILE_CLEAN -> settings.userAgentString.orEmpty()
-                .replace("; wv", "")
-                .replace(Regex("Version/\\d+\\.\\d+\\s*"), "")
+            PwaUserAgentProfile.MOBILE_CLEAN -> PwaAuthBrowserHelper.buildMobileChromeUserAgent(rawDefaultUa)
+        }
+        if (uaProfile != PwaUserAgentProfile.TV_LEANBACK) {
+            PwaAuthBrowserHelper.applyUserAgentMetadata(
+                settings = settings,
+                rawDefaultUa = rawDefaultUa,
+                mobile = uaProfile == PwaUserAgentProfile.MOBILE_CLEAN,
+            )
         }
         if (enableMediaPlayback) {
             settings.mediaPlaybackRequiresUserGesture = false
@@ -141,23 +144,10 @@ object PwaPrivacyAndAuthGuard {
     fun extractCookiesForDomain(domainUrl: String): String =
         runCatching { CookieManager.getInstance().getCookie(domainUrl).orEmpty() }.getOrDefault("")
 
-    /** Wipes cookies, WebStorage, form data, history, and cache immediately. */
+    /** Clears domain & parent-domain cookies, form data, and history without wiping unrelated WebStorage. */
     fun wipeSessionData(webView: WebView?, domains: List<String>) {
-        val cm = CookieManager.getInstance()
-        domains.forEach { domain ->
-            val raw = cm.getCookie(domain).orEmpty()
-            raw.split(';').forEach { pair ->
-                val name = pair.substringBefore('=').trim()
-                if (name.isNotEmpty()) {
-                    cm.setCookie(domain, "$name=; Max-Age=0; Path=/; Secure")
-                    cm.setCookie(domain, "$name=; Max-Age=0; Path=/")
-                }
-            }
-        }
-        cm.flush()
-        runCatching { WebStorage.getInstance().deleteAllData() }
+        PwaAuthBrowserHelper.clearDomainCookies(CookieManager.getInstance(), domains)
         runCatching {
-            webView?.clearCache(true)
             webView?.clearFormData()
             webView?.clearHistory()
         }

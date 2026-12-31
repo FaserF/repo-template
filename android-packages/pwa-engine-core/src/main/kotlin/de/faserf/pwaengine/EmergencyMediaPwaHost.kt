@@ -4,6 +4,7 @@ package de.faserf.pwaengine
 import android.annotation.SuppressLint
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -61,21 +62,21 @@ enum class EmergencyMediaService(
         displayName = "Spotify Web",
         startUrl = "https://open.spotify.com/",
         cookieDomain = "https://open.spotify.com",
-        loginUrl = "https://accounts.spotify.com/en/login?continue=https%3A%2F%2Fopen.spotify.com%2F",
+        loginUrl = PwaAuthBrowserHelper.SPOTIFY_LOGIN_URL,
         uaProfile = PwaUserAgentProfile.DESKTOP_CHROME,
     ),
     YOUTUBE_MUSIC(
         displayName = "YT Music Web",
         startUrl = "https://music.youtube.com/",
         cookieDomain = "https://music.youtube.com",
-        loginUrl = "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F",
+        loginUrl = PwaAuthBrowserHelper.YOUTUBE_MUSIC_SIGN_IN_URL,
         uaProfile = PwaUserAgentProfile.DESKTOP_CHROME,
     ),
     YOUTUBE_MOBILE(
         displayName = "YouTube Web",
         startUrl = "https://m.youtube.com/",
         cookieDomain = "https://www.youtube.com",
-        loginUrl = "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fm.youtube.com%2F",
+        loginUrl = PwaAuthBrowserHelper.YOUTUBE_MOBILE_SIGN_IN_URL,
         uaProfile = PwaUserAgentProfile.MOBILE_CLEAN,
     ),
     YOUTUBE_TV(
@@ -89,7 +90,7 @@ enum class EmergencyMediaService(
         displayName = "YouTube Shorts Web",
         startUrl = "https://m.youtube.com/shorts",
         cookieDomain = "https://www.youtube.com",
-        loginUrl = "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fm.youtube.com%2Fshorts",
+        loginUrl = PwaAuthBrowserHelper.YOUTUBE_SHORTS_SIGN_IN_URL,
         uaProfile = PwaUserAgentProfile.MOBILE_CLEAN,
     ),
     INSTAGRAM_REELS(
@@ -249,7 +250,23 @@ fun EmergencyMediaPwaHost(
                             override fun shouldOverrideUrlLoading(
                                 view: WebView?,
                                 request: WebResourceRequest?,
-                            ): Boolean = PwaPrivacyAndAuthGuard.isBlockedUri(request?.url)
+                            ): Boolean {
+                                val uri = request?.url ?: return false
+                                if (PwaPrivacyAndAuthGuard.isBlockedUri(uri)) return true
+                                return when (val action = PwaAuthBrowserHelper.resolveNavigationAction(uri)) {
+                                    PwaAuthBrowserHelper.NavigationAction.Allow -> false
+                                    is PwaAuthBrowserHelper.NavigationAction.LoadFallback -> {
+                                        view?.loadUrl(action.url)
+                                        true
+                                    }
+                                    PwaAuthBrowserHelper.NavigationAction.Block -> true
+                                }
+                            }
+
+                            override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+                                isLoading = false
+                                return true
+                            }
 
                             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                                 isLoading = true
