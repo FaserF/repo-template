@@ -307,9 +307,9 @@ _DOMAIN_DEEP_SWEEPS: dict[str, tuple[str, str]] = {
 }
 
 
-def _discover_repo_modules(repo_root: Path, focus_areas: list[str], *, limit: int = 6) -> list[str]:
+def _discover_repo_modules(repo_root: Path, focus_areas: list[str], *, limit: int = 12) -> list[str]:
     found: list[str] = []
-    for name in ("app", "core", "web", "server", "src", "scripts"):
+    for name in ("app", "core", "desktop", "web", "server", "src", "scripts"):
         if (repo_root / name).is_dir():
             found.append(name)
     for parent in ("feature", "packages", "plugins"):

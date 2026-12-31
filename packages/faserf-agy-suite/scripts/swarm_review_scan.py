@@ -27,6 +27,7 @@ from swarm_review_profiles import (
 _IGNORE_DIRS = IGNORE_DIRS
 _UI_EXTS = frozenset({".css", ".scss", ".html", ".tsx", ".jsx", ".vue", ".svelte"})
 _CODE_EXTS = frozenset({".py", ".ts", ".tsx", ".js", ".mjs", ".jsx", ".go", ".dart", ".kt", ".java", ".cs"})
+_BINARY_EXTS = frozenset({".webp", ".png", ".jpg", ".jpeg", ".gif", ".ico", ".woff2"})
 _MAX_SCAN_FILES = 2500
 _MAX_HITS = 20
 
@@ -248,6 +249,8 @@ def scan_repo_signals(repo_path: Path, profile: dict[str, Any] | None = None) ->
                 src_count += 1
         if ext in _UI_EXTS or (ext == ".mjs" and "ui" in rel.lower()):
             ui_files += 1
+        if ext in _BINARY_EXTS:
+            continue
 
         text = _safe_read(fpath)
         if not text:
