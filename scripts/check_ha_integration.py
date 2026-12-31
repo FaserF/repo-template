@@ -11,8 +11,13 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from ha_integration_runtime_rules import check_ha_runtime_rules
-from ha_mcp_vendor_sync import check_ha_mcp_vendoring
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    from scripts.ha_integration_runtime_rules import check_ha_runtime_rules
+    from scripts.ha_mcp_vendor_sync import check_ha_mcp_vendoring
+except ImportError:
+    from ha_integration_runtime_rules import check_ha_runtime_rules  # type: ignore[import-not-found,no-redef]
+    from ha_mcp_vendor_sync import check_ha_mcp_vendoring  # type: ignore[import-not-found,no-redef]
 
 __version__ = "12.7.2"
 
