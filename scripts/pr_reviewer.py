@@ -33,8 +33,8 @@ try:
             soft_fail,
         )
 except ModuleNotFoundError:
-    _ref = os.environ.get("TPL_REF") or "v11"
-    for _mod in ("ai_omniroute.py", "ai_context_helpers.py", "pr_reviewer_gh.py"):
+    _ref = os.environ.get("TPL_REF") or "v12"
+    for _mod in ("repo_config.py", "github_api.py", "ai_omniroute.py", "ai_context_helpers.py", "pr_reviewer_gh.py"):
         urllib.request.urlretrieve(
             f"https://raw.githubusercontent.com/FaserF/repo-template/{_ref}/scripts/{_mod}",
             _HERE / _mod,

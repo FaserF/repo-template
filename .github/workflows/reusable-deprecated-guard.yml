@@ -67,7 +67,7 @@ jobs:
               else "This repository is no longer maintained."
           )
           event = os.environ["EVENT_NAME"]
-          if event == "pull_request_target":
+          if event in ("pull_request", "pull_request_target"):
               pr = os.environ["PR_NUMBER"]
               subprocess.run(
                   [

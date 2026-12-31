@@ -264,6 +264,8 @@ jobs:
             python3 "$README_RENDER" --check
           else
             curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/repo_config.py" -o /tmp/repo_config.py || true
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/ha_config_docs.py" -o /tmp/ha_config_docs.py || true
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/readme_reconcile.py" -o /tmp/readme_reconcile.py || exit 0
             curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/readme_sections_meta.py" -o /tmp/readme_sections_meta.py || exit 0
             curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/readme_sections.py" -o /tmp/readme_sections.py || exit 0
             curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/readme_ecosystem.py" -o /tmp/readme_ecosystem.py || true
@@ -278,6 +280,7 @@ jobs:
             python3 "$PARITY_CHECK" --root .
           else
             curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/repo_config.py" -o /tmp/repo_config.py || true
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/ha_config_docs.py" -o /tmp/ha_config_docs.py || true
             curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/readme_introspect.py" -o /tmp/readme_introspect.py || exit 0
             curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/check_readme_parity.py" -o /tmp/check_readme_parity.py || exit 0
             PYTHONPATH=/tmp python3 /tmp/check_readme_parity.py --root .
@@ -359,10 +362,13 @@ jobs:
           [ "$SKIP" = "true" ] && { echo "::notice::Skipping HA integration check (preflight.checks.ha_integration: false)."; exit 0; }
           HA_CHECK="scripts/check_ha_integration.py"
           if [ ! -f "$HA_CHECK" ]; then
-            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v12' }}/scripts/check_ha_integration.py" -o /tmp/check_ha_integration.py
+            BASE_RAW="https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v12' }}/scripts"
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/ha_integration_runtime_rules.py" -o /tmp/ha_integration_runtime_rules.py
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/ha_mcp_vendor_sync.py" -o /tmp/ha_mcp_vendor_sync.py
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/check_ha_integration.py" -o /tmp/check_ha_integration.py
             HA_CHECK="/tmp/check_ha_integration.py"
           fi
-          python3 "$HA_CHECK" --repo-root .
+          PYTHONPATH=/tmp python3 "$HA_CHECK" --repo-root .
           if command -v node >/dev/null 2>&1; then
             find custom_components -path '*/static/*.js' -print0 | xargs -0 -r -n1 node --check
           fi
