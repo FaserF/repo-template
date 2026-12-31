@@ -184,6 +184,9 @@ class PluginRegistry {
                 SmartHomeInterfaceProvider::class -> plugin.smartHomeFacet() ?: (plugin as? SmartHomeInterfaceProvider)
                 ConnectorInterfaceProvider::class -> plugin.connectorFacet() ?: (plugin as? ConnectorInterfaceProvider)
                 AutomationProvider::class -> plugin.automationFacet() ?: (plugin as? AutomationProvider)
+                NotificationAssistantProvider::class -> plugin.notificationAssistantFacet() ?: (plugin as? NotificationAssistantProvider)
+                NotificationSourceProvider::class -> plugin.notificationSourceFacet() ?: (plugin as? NotificationSourceProvider)
+                UpdateSourceProvider::class -> plugin.updateSourceFacet() ?: (plugin as? UpdateSourceProvider)
                 PluginSettingsProvider::class -> plugin.settingsFacet() ?: (plugin as? PluginSettingsProvider)
                 InlinePreviewProvider::class -> plugin.inlinePreviewFacet() ?: (plugin as? InlinePreviewProvider)
                 else -> plugin as? T
@@ -209,6 +212,21 @@ class PluginRegistry {
 
     fun automationProviders(configStore: PluginConfigStore, platform: PluginPlatform? = null): List<AutomationProvider> =
         providersOf(configStore, platform)
+
+    fun notificationAssistantProviders(
+        configStore: PluginConfigStore,
+        platform: PluginPlatform? = null,
+    ): List<NotificationAssistantProvider> = providersOf(configStore, platform)
+
+    fun notificationSourceProviders(
+        configStore: PluginConfigStore,
+        platform: PluginPlatform? = null,
+    ): List<NotificationSourceProvider> = providersOf(configStore, platform)
+
+    fun updateSourceProviders(
+        configStore: PluginConfigStore,
+        platform: PluginPlatform? = null,
+    ): List<UpdateSourceProvider> = providersOf(configStore, platform)
 
     fun settingsProviders(configStore: PluginConfigStore, platform: PluginPlatform? = null): List<PluginSettingsProvider> =
         providersOf(configStore, platform)

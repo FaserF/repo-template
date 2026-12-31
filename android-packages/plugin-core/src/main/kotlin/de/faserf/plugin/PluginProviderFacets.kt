@@ -300,6 +300,21 @@ class OsCapabilityRegistry(
     fun automationProviders(platform: PluginPlatform? = null): List<Pair<String, AutomationProvider>> =
         collectFacet(platform) { it.automationFacet() ?: (it as? AutomationProvider) }
 
+    fun notificationAssistants(platform: PluginPlatform? = null): List<Pair<String, NotificationAssistantProvider>> =
+        collectFacet(platform) { it.notificationAssistantFacet() ?: (it as? NotificationAssistantProvider) }
+
+    fun notificationSources(platform: PluginPlatform? = null): List<Pair<String, NotificationSourceProvider>> =
+        collectFacet(platform) { it.notificationSourceFacet() ?: (it as? NotificationSourceProvider) }
+
+    fun updateSources(platform: PluginPlatform? = null): List<Pair<String, UpdateSourceProvider>> =
+        collectFacet(platform) { it.updateSourceFacet() ?: (it as? UpdateSourceProvider) }
+
+    fun settingsProviders(platform: PluginPlatform? = null): List<Pair<String, PluginSettingsProvider>> =
+        collectFacet(platform) { it.settingsFacet() ?: (it as? PluginSettingsProvider) }
+
+    fun inlinePreviewProviders(platform: PluginPlatform? = null): List<Pair<String, InlinePreviewProvider>> =
+        collectFacet(platform) { it.inlinePreviewFacet() ?: (it as? InlinePreviewProvider) }
+
     suspend fun allWatchNext(platform: PluginPlatform? = null): List<PluginMediaItem> =
         aggregateIsolated(mediaCatalogs(platform)) { _, provider -> provider.watchNext() }
 

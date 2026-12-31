@@ -4,13 +4,18 @@ package de.faserf.minios
 import de.faserf.plugin.AudioSourceProvider
 import de.faserf.plugin.AutomationProvider
 import de.faserf.plugin.ConnectorInterfaceProvider
+import de.faserf.plugin.InlinePreviewProvider
 import de.faserf.plugin.LauncherPlugin
 import de.faserf.plugin.MediaCatalogProvider
+import de.faserf.plugin.NotificationAssistantProvider
+import de.faserf.plugin.NotificationSourceProvider
 import de.faserf.plugin.OsCapabilityRegistry
 import de.faserf.plugin.PluginConfigStore
 import de.faserf.plugin.PluginRegistry
+import de.faserf.plugin.PluginSettingsProvider
 import de.faserf.plugin.SmartHomeInterfaceProvider
 import de.faserf.plugin.StoredPluginConfig
+import de.faserf.plugin.UpdateSourceProvider
 import de.faserf.plugin.VirtualAppContribution
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -135,4 +140,9 @@ class MiniOsKernel(
     fun smartHomeInterfaces(): List<Pair<String, SmartHomeInterfaceProvider>> = capabilities.smartHomeInterfaces(platform)
     fun connectorInterfaces(): List<Pair<String, ConnectorInterfaceProvider>> = capabilities.connectorInterfaces(platform)
     fun automationProviders(): List<Pair<String, AutomationProvider>> = capabilities.automationProviders(platform)
+    fun notificationAssistants(): List<Pair<String, NotificationAssistantProvider>> = capabilities.notificationAssistants(platform)
+    fun notificationSources(): List<Pair<String, NotificationSourceProvider>> = capabilities.notificationSources(platform)
+    fun updateSources(): List<Pair<String, UpdateSourceProvider>> = capabilities.updateSources(platform)
+    fun settingsProviders(): List<Pair<String, PluginSettingsProvider>> = capabilities.settingsProviders(platform)
+    fun inlinePreviewProviders(): List<Pair<String, InlinePreviewProvider>> = capabilities.inlinePreviewProviders(platform)
 }

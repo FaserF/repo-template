@@ -266,6 +266,68 @@ class RhinoPluginSandbox(
             }
         })
         ScriptableObject.putConstProperty(scope, "storage", storageObj)
+
+        val optsHelper = cx.evaluateString(
+            scope,
+            """
+            (function() {
+              function hasValue(obj, key) {
+                return obj !== undefined && obj !== null &&
+                  obj[key] !== undefined && obj[key] !== null &&
+                  String(obj[key]).trim() !== '';
+              }
+              return {
+                all: function(ctx) {
+                  return (ctx && ctx.options && typeof ctx.options === 'object') ? ctx.options : {};
+                },
+                get: function(ctx, key, fallback) {
+                  var o = (ctx && ctx.options) ? ctx.options : {};
+                  if (hasValue(o, key)) return o[key];
+                  return fallback;
+                },
+                bool: function(ctx, key, fallback) {
+                  var v = this.get(ctx, key, undefined);
+                  if (typeof v === 'boolean') return v;
+                  if (typeof v === 'number') return v !== 0;
+                  if (typeof v === 'string') {
+                    var s = v.trim().toLowerCase();
+                    if (s === 'true' || s === '1' || s === 'yes' || s === 'on') return true;
+                    if (s === 'false' || s === '0' || s === 'no' || s === 'off') return false;
+                  }
+                  return fallback === true;
+                },
+                num: function(ctx, key, fallback, min, max) {
+                  var v = this.get(ctx, key, undefined);
+                  var n = (typeof v === 'number') ? v : (v !== undefined ? Number(String(v).trim()) : NaN);
+                  if (isNaN(n)) n = fallback;
+                  if (typeof min === 'number' && n < min) n = min;
+                  if (typeof max === 'number' && n > max) n = max;
+                  return n;
+                },
+                str: function(ctx, key, fallback) {
+                  var v = this.get(ctx, key, undefined);
+                  if (v === undefined || v === null) return fallback || '';
+                  var s = String(v).trim();
+                  return s.length > 0 ? s : (fallback || '');
+                },
+                url: function(ctx, key, fallback) {
+                  var s = this.str(ctx, key, fallback || '').replace(/\/+$/, '');
+                  return /^https?:\/\//i.test(s) ? s : (fallback || '');
+                },
+                list: function(ctx, key, fallback) {
+                  var v = this.get(ctx, key, undefined);
+                  if (Array.isArray(v)) return v.map(function(x) { return String(x).trim(); }).filter(Boolean);
+                  if (typeof v === 'string') return v.split(',').map(function(x) { return x.trim(); }).filter(Boolean);
+                  return Array.isArray(fallback) ? fallback : [];
+                }
+              };
+            })()
+            """.trimIndent(),
+            "plugin_options_runtime.js",
+            1,
+            null,
+        )
+        ScriptableObject.putConstProperty(scope, "options", optsHelper)
     }
 
     private data class FetchOptions(

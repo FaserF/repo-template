@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.plugin
 
-import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -13,21 +12,53 @@ class SandboxedLauncherPlugin(
     override val manifest: PluginManifest,
     private val source: String,
     private val runtime: SandboxedPluginRuntime = SandboxedPluginRuntime(),
+    private val contextProvider: () -> JSONObject = { JSONObject() },
+    private val isEnabledProvider: () -> Boolean = { true },
 ) : LauncherPlugin {
 
-    private fun declaresFacet(facetName: String, capability: PluginCapability): Boolean =
-        manifest.facets.any { it.equals(facetName, ignoreCase = true) } || capability in manifest.capabilities
+    private fun declaresFacet(facetName: String, capability: PluginCapability, vararg aliases: String): Boolean {
+        val names = buildList {
+            add(facetName)
+            addAll(aliases)
+        }
+        return manifest.facets.any { declared -> names.any { declared.equals(it, ignoreCase = true) } } ||
+            capability in manifest.capabilities
+    }
+
+    private fun mergeContext(extra: JSONObject = JSONObject()): JSONObject {
+        val base = runCatching { contextProvider() }.getOrDefault(JSONObject())
+        val merged = JSONObject(base.toString())
+        if (!merged.has("slug")) merged.put("slug", manifest.slug)
+        if (!merged.has("version")) merged.put("version", manifest.version)
+        if (!merged.has("enabled")) merged.put("enabled", isEnabledProvider())
+        for (key in extra.keys()) {
+            merged.put(key, extra.opt(key))
+        }
+        return merged
+    }
 
     override suspend fun checkHealth(): PluginHealthReport {
+        if (!isEnabledProvider()) {
+            return PluginHealthReport(manifest.slug, PluginHealthStatus.DISABLED, "Disabled by user")
+        }
+        if (source.isBlank()) {
+            return PluginHealthReport(manifest.slug, PluginHealthStatus.HEALTHY, "Declarative plugin ready")
+        }
         val started = System.currentTimeMillis()
-        val result = runtime.executeHook(manifest, source, PluginHook.ON_SETTINGS_CHANGED)
+        val result = runtime.executeHook(manifest, source, PluginHook.ON_SETTINGS_CHANGED, mergeContext())
         val latency = (System.currentTimeMillis() - started).coerceAtLeast(0L)
         return result.fold(
-            onSuccess = {
+            onSuccess = { json ->
+                val status = when (json.optCleanString("status")?.lowercase()) {
+                    "degraded" -> PluginHealthStatus.DEGRADED
+                    "unavailable", "error" -> PluginHealthStatus.UNAVAILABLE
+                    "disabled" -> PluginHealthStatus.DISABLED
+                    else -> PluginHealthStatus.HEALTHY
+                }
                 PluginHealthReport(
                     slug = manifest.slug,
-                    status = PluginHealthStatus.HEALTHY,
-                    message = it.optCleanString("message") ?: "ok",
+                    status = status,
+                    message = json.optCleanString("message") ?: "ok",
                     latencyMs = latency,
                 )
             },
@@ -43,12 +74,14 @@ class SandboxedLauncherPlugin(
     }
 
     override suspend fun homeShelves(): List<PluginShelf> {
-        val json = runtime.executeHook(manifest, source, PluginHook.ON_HOME_SHELVES).getOrNull() ?: return emptyList()
+        if (!isEnabledProvider() || source.isBlank()) return emptyList()
+        val json = runtime.executeHook(manifest, source, PluginHook.ON_HOME_SHELVES, mergeContext())
+            .getOrNull() ?: return emptyList()
         val arr = json.optJSONArray("shelves") ?: json.optJSONArray("items") ?: return emptyList()
         return buildList {
             for (i in 0 until arr.length()) {
                 val obj = arr.optJSONObject(i) ?: continue
-                val items = obj.optJSONArray("items").toShelfItems()
+                val items = obj.optJSONArray("items").toPluginShelfItems()
                 add(
                     PluginShelf(
                         id = obj.optCleanString("id") ?: "${manifest.slug}_shelf_$i",
@@ -62,22 +95,51 @@ class SandboxedLauncherPlugin(
     }
 
     override suspend fun search(query: String): List<PluginSearchHit> {
-        val ctx = JSONObject().put("query", query)
+        if (!isEnabledProvider() || source.isBlank() || query.isBlank()) return emptyList()
+        val ctx = mergeContext(JSONObject().put("query", query))
         val json = runtime.executeHook(manifest, source, PluginHook.ON_SEARCH, ctx).getOrNull() ?: return emptyList()
-        return json.optJSONArray("items").toSearchHits(manifest.slug)
+        val arr = json.optJSONArray("items")
+            ?: json.optJSONArray("results")
+            ?: json.optJSONArray("hits")
+            ?: json.optJSONArray("value")
+        return arr.toPluginSearchHits(manifest.slug)
     }
 
     override suspend fun executeAction(actionId: String, params: Map<String, Any?>): PluginActionResult {
-        val ctx = JSONObject()
-            .put("actionId", actionId)
-            .put("params", JSONObject().apply { params.forEach { (k, v) -> put(k, v ?: JSONObject.NULL) } })
-        val result = runtime.executeHook(manifest, source, PluginHook.ON_ACTION, ctx)
+        if (!isEnabledProvider()) {
+            return PluginActionResult(success = false, message = "Plugin '${manifest.name}' is disabled.")
+        }
+        if (source.isBlank()) {
+            return PluginActionResult(success = false, message = "Plugin '${manifest.name}' defines no script.")
+        }
+        val paramsJson = JSONObject().apply { params.forEach { (k, v) -> put(k, v ?: JSONObject.NULL) } }
+        val ctx = mergeContext(JSONObject().put("actionId", actionId).put("params", paramsJson))
+        val initial = runtime.executeHook(manifest, source, PluginHook.ON_ACTION, ctx)
+        val result = if (
+            initial.isSuccess &&
+            actionId.contains('.') &&
+            initial.getOrNull()?.optCleanString("error")?.startsWith("Unsupported action") == true
+        ) {
+            val shortId = actionId.substringAfterLast('.')
+            runtime.executeHook(manifest, source, PluginHook.ON_ACTION, mergeContext(JSONObject().put("actionId", shortId).put("params", paramsJson)))
+        } else {
+            initial
+        }
         return result.fold(
-            onSuccess = {
+            onSuccess = { json ->
+                val ok = when {
+                    json.has("success") -> json.optBoolean("success", true)
+                    json.has("ok") -> json.optBoolean("ok", true)
+                    else -> true
+                }
+                val data = json.optJSONObject("data")?.toPluginAnyMap() ?: json.toPluginAnyMap()
                 PluginActionResult(
-                    success = it.optBoolean("success", true),
-                    message = it.optCleanString("message").orEmpty(),
-                    deepLink = it.optCleanString("deep_link") ?: it.optCleanString("deepLink"),
+                    success = ok,
+                    message = json.optCleanString("message")
+                        ?: json.optCleanString("error")
+                        ?: json.optCleanString("status").orEmpty(),
+                    data = data,
+                    deepLink = json.optCleanString("deep_link") ?: json.optCleanString("deepLink"),
                 )
             },
             onFailure = { err ->
@@ -102,9 +164,7 @@ class SandboxedLauncherPlugin(
             override val deepLink: String = "faserf-app://$appId"
 
             override suspend fun renderPage(route: String, params: Map<String, String>): PluginUiPage? {
-                val ctx = JSONObject()
-                    .put("route", route)
-                    .put("params", JSONObject(params))
+                val ctx = mergeContext(JSONObject().put("route", route).put("params", JSONObject(params)))
                 val json = runtime.executeHook(manifest, source, PluginHook.ON_VIRTUAL_APP_PAGE, ctx)
                     .getOrNull() ?: return null
                 if (json.length() == 0) return null
@@ -124,14 +184,14 @@ class SandboxedLauncherPlugin(
         if (!declaresFacet(PluginFacetNames.MEDIA_CATALOG, PluginCapability.CINEMA_SOURCE)) return null
         return object : MediaCatalogProvider {
             override suspend fun browse(libraryId: String, page: Int): List<PluginMediaItem> {
-                val ctx = JSONObject().put("libraryId", libraryId).put("page", page)
+                val ctx = mergeContext(JSONObject().put("libraryId", libraryId).put("page", page))
                 val json = runtime.executeHook(manifest, source, PluginHook.ON_MEDIA_BROWSE, ctx)
                     .getOrNull() ?: return emptyList()
-                return json.optJSONArray("items").toMediaItems(libraryId)
+                return json.optJSONArray("items").toPluginMediaItems(libraryId)
             }
 
             override suspend fun resolveStream(itemId: String): PluginMediaStream? {
-                val ctx = JSONObject().put("itemId", itemId)
+                val ctx = mergeContext(JSONObject().put("itemId", itemId))
                 val json = runtime.executeHook(manifest, source, PluginHook.ON_MEDIA_RESOLVE_STREAM, ctx)
                     .getOrNull() ?: return null
                 val url = json.optCleanString("url") ?: return null
@@ -151,14 +211,14 @@ class SandboxedLauncherPlugin(
         if (!declaresFacet(PluginFacetNames.AUDIO_SOURCE, PluginCapability.AUDIO_SOURCE)) return null
         return object : AudioSourceProvider {
             override suspend fun searchTracks(query: String): List<PluginAudioTrack> {
-                val ctx = JSONObject().put("query", query)
+                val ctx = mergeContext(JSONObject().put("query", query))
                 val json = runtime.executeHook(manifest, source, PluginHook.ON_AUDIO_SEARCH, ctx)
                     .getOrNull() ?: return emptyList()
-                return json.optJSONArray("items").toAudioTracks(manifest.slug)
+                return json.optJSONArray("items").toPluginAudioTracks(manifest.slug)
             }
 
             override suspend fun resolveAudioStream(trackId: String): PluginAudioStream? {
-                val ctx = JSONObject().put("trackId", trackId)
+                val ctx = mergeContext(JSONObject().put("trackId", trackId))
                 val json = runtime.executeHook(manifest, source, PluginHook.ON_AUDIO_RESOLVE_STREAM, ctx)
                     .getOrNull() ?: return null
                 val url = json.optCleanString("url") ?: return null
@@ -179,7 +239,7 @@ class SandboxedLauncherPlugin(
         if (!declaresFacet(PluginFacetNames.SMART_HOME, PluginCapability.SMART_HOME_INTERFACE)) return null
         return object : SmartHomeInterfaceProvider {
             override suspend fun listEntities(domainFilter: String?): List<PluginSmartHomeEntity> {
-                val ctx = JSONObject().put("domainFilter", domainFilter.orEmpty())
+                val ctx = mergeContext(JSONObject().put("domainFilter", domainFilter.orEmpty()))
                 val json = runtime.executeHook(manifest, source, PluginHook.ON_SMARTHOME_ENTITIES, ctx)
                     .getOrNull() ?: return emptyList()
                 val arr = json.optJSONArray("entities") ?: json.optJSONArray("items") ?: return emptyList()
@@ -207,16 +267,16 @@ class SandboxedLauncherPlugin(
                 entityId: String?,
                 data: Map<String, Any?>,
             ): PluginActionResult {
-                val ctx = JSONObject()
+                val extra = JSONObject()
                     .put("domain", domain)
                     .put("service", service)
                     .put("entityId", entityId.orEmpty())
                     .put("data", JSONObject().apply { data.forEach { (k, v) -> put(k, v ?: JSONObject.NULL) } })
-                return runtime.executeHook(manifest, source, PluginHook.ON_SMARTHOME_CALL, ctx).fold(
+                return runtime.executeHook(manifest, source, PluginHook.ON_SMARTHOME_CALL, mergeContext(extra)).fold(
                     onSuccess = {
                         PluginActionResult(
-                            success = it.optBoolean("success", true),
-                            message = it.optCleanString("message").orEmpty(),
+                            success = if (it.has("success")) it.optBoolean("success", true) else it.optBoolean("ok", true),
+                            message = it.optCleanString("message") ?: it.optCleanString("error").orEmpty(),
                         )
                     },
                     onFailure = { err ->
@@ -228,10 +288,12 @@ class SandboxedLauncherPlugin(
     }
 
     override fun connectorFacet(): ConnectorInterfaceProvider? {
-        if (!declaresFacet(PluginFacetNames.CONNECTOR, PluginCapability.CONNECTOR_INTERFACE)) return null
+        if (!declaresFacet(PluginFacetNames.CONNECTOR, PluginCapability.CONNECTOR_INTERFACE, "connector_interface")) {
+            return null
+        }
         return object : ConnectorInterfaceProvider {
             override suspend fun summaryCards(): List<PluginConnectorCard> {
-                val json = runtime.executeHook(manifest, source, PluginHook.ON_CONNECTOR_CARDS)
+                val json = runtime.executeHook(manifest, source, PluginHook.ON_CONNECTOR_CARDS, mergeContext())
                     .getOrNull() ?: return emptyList()
                 val arr = json.optJSONArray("cards") ?: json.optJSONArray("items") ?: return emptyList()
                 return buildList {
@@ -242,9 +304,9 @@ class SandboxedLauncherPlugin(
                             PluginConnectorCard(
                                 id = id,
                                 title = obj.optCleanString("title") ?: id,
-                                subtitle = obj.optCleanString("subtitle"),
-                                value = obj.optCleanString("value"),
-                                badge = obj.optCleanString("badge"),
+                                subtitle = obj.optCleanString("subtitle") ?: obj.optCleanString("summary"),
+                                value = obj.optCleanString("value") ?: obj.optCleanString("status"),
+                                badge = obj.optCleanString("badge") ?: obj.optCleanString("status"),
                                 deepLink = obj.optCleanString("deep_link") ?: obj.optCleanString("deepLink"),
                                 accentHex = obj.optCleanString("accent_hex"),
                             ),
@@ -252,6 +314,15 @@ class SandboxedLauncherPlugin(
                     }
                 }
             }
+
+            override suspend fun connectorSearch(query: String): List<PluginSearchHit> =
+                if (PluginCapability.SEARCH_PROVIDER in manifest.capabilities ||
+                    manifest.facets.any { it.equals("search_provider", ignoreCase = true) }
+                ) {
+                    search(query)
+                } else {
+                    emptyList()
+                }
         }
     }
 
@@ -263,6 +334,16 @@ class SandboxedLauncherPlugin(
                 params: Map<String, Any?>,
             ): PluginActionResult = executeAction(actionId, params)
         }
+    }
+
+    override fun notificationAssistantFacet(): NotificationAssistantProvider? {
+        if (!declaresFacet(PluginFacetNames.NOTIFICATION_ASSISTANT, PluginCapability.NOTIFICATION_ASSISTANT)) return null
+        return buildSandboxedNotificationAssistantFacet(manifest, source, runtime, ::mergeContext)
+    }
+
+    override fun notificationSourceFacet(): NotificationSourceProvider? {
+        if (!declaresFacet(PluginFacetNames.NOTIFICATION_SOURCE, PluginCapability.NOTIFICATION_SOURCE)) return null
+        return buildSandboxedNotificationSourceFacet(manifest, source, runtime, ::mergeContext)
     }
 
     override fun settingsFacet(): PluginSettingsProvider? {
@@ -304,8 +385,12 @@ class SandboxedLauncherPlugin(
                 request.sourcePlugin.isBlank() || request.sourcePlugin.equals(manifest.slug, ignoreCase = true)
 
             override suspend fun resolvePreview(request: InlinePreviewRequest): InlinePreviewSpec? {
-                val json = runtime.executeHook(manifest, source, PluginHook.ON_INLINE_PREVIEW_RESOLVE, request.toJson())
-                    .getOrNull() ?: return null
+                val json = runtime.executeHook(
+                    manifest,
+                    source,
+                    PluginHook.ON_INLINE_PREVIEW_RESOLVE,
+                    mergeContext(request.toJson()),
+                ).getOrNull() ?: return null
                 return InlinePreviewSpec.fromJson(json, defaultProviderSlug = manifest.slug)
             }
         }
@@ -327,7 +412,7 @@ class SandboxedLauncherPlugin(
             )
 
             override suspend fun checkUpdates(contextJson: String): List<String> {
-                val ctx = runCatching { JSONObject(contextJson) }.getOrDefault(JSONObject())
+                val ctx = mergeContext(runCatching { JSONObject(contextJson) }.getOrDefault(JSONObject()))
                 val json = runtime.executeHook(manifest, source, PluginHook.ON_UPDATE_CHECK, ctx)
                     .getOrNull() ?: return emptyList()
                 val arr = json.optJSONArray("items") ?: return emptyList()
@@ -351,7 +436,7 @@ class SandboxedLauncherPlugin(
                 invokeUpdateHook(PluginHook.ON_UPDATE_CANCEL, itemId, "{}")
 
             override suspend fun fetchReleaseNotes(itemId: String): String? {
-                val ctx = JSONObject().put("item_id", itemId)
+                val ctx = mergeContext(JSONObject().put("item_id", itemId))
                 val json = runtime.executeHook(manifest, source, PluginHook.ON_UPDATE_RELEASE_NOTES, ctx)
                     .getOrNull() ?: return null
                 return json.optCleanString("markdown") ?: json.optCleanString("release_notes")
@@ -363,7 +448,7 @@ class SandboxedLauncherPlugin(
                 optionsJson: String,
             ): PluginUpdateActionResult {
                 val opts = runCatching { JSONObject(optionsJson) }.getOrDefault(JSONObject())
-                val ctx = JSONObject().put("item_id", itemId).put("options", opts)
+                val ctx = mergeContext(JSONObject().put("item_id", itemId).put("options", opts))
                 return runtime.executeHook(manifest, source, hook, ctx).fold(
                     onSuccess = {
                         PluginUpdateActionResult(
@@ -376,91 +461,6 @@ class SandboxedLauncherPlugin(
                     onFailure = { err ->
                         PluginUpdateActionResult(ok = false, error = err.message ?: "Hook execution failed")
                     },
-                )
-            }
-        }
-    }
-
-    private fun JSONArray?.toShelfItems(): List<PluginShelfItem> {
-        if (this == null) return emptyList()
-        return buildList {
-            for (i in 0 until length()) {
-                val o = optJSONObject(i) ?: continue
-                val id = o.optCleanString("id") ?: continue
-                add(
-                    PluginShelfItem(
-                        id = id,
-                        title = o.optCleanString("title") ?: id,
-                        subtitle = o.optCleanString("subtitle"),
-                        imageUrl = o.optCleanString("image_url") ?: o.optCleanString("imageUrl"),
-                        deepLink = o.optCleanString("deep_link") ?: o.optCleanString("deepLink"),
-                        badge = o.optCleanString("badge"),
-                    ),
-                )
-            }
-        }
-    }
-
-    private fun JSONArray?.toSearchHits(slug: String): List<PluginSearchHit> {
-        if (this == null) return emptyList()
-        return buildList {
-            for (i in 0 until length()) {
-                val o = optJSONObject(i) ?: continue
-                val id = o.optCleanString("id") ?: continue
-                add(
-                    PluginSearchHit(
-                        id = id,
-                        pluginSlug = slug,
-                        title = o.optCleanString("title") ?: id,
-                        subtitle = o.optCleanString("subtitle"),
-                        imageUrl = o.optCleanString("image_url") ?: o.optCleanString("imageUrl"),
-                        deepLink = o.optCleanString("deep_link") ?: o.optCleanString("deepLink"),
-                        kind = o.optCleanString("kind") ?: "item",
-                        score = o.optDouble("score", 0.0),
-                    ),
-                )
-            }
-        }
-    }
-
-    private fun JSONArray?.toMediaItems(defaultLibraryId: String): List<PluginMediaItem> {
-        if (this == null) return emptyList()
-        return buildList {
-            for (i in 0 until length()) {
-                val o = optJSONObject(i) ?: continue
-                val id = o.optCleanString("id") ?: continue
-                add(
-                    PluginMediaItem(
-                        id = id,
-                        libraryId = o.optCleanString("library_id") ?: defaultLibraryId,
-                        title = o.optCleanString("title") ?: id,
-                        subtitle = o.optCleanString("subtitle"),
-                        kind = o.optCleanString("kind") ?: "movie",
-                        imageUrl = o.optCleanString("image_url") ?: o.optCleanString("imageUrl"),
-                        deepLink = o.optCleanString("deep_link") ?: o.optCleanString("deepLink"),
-                        previewRequest = o.optJSONObject("preview_request")?.let(InlinePreviewRequest::fromJson),
-                    ),
-                )
-            }
-        }
-    }
-
-    private fun JSONArray?.toAudioTracks(slug: String): List<PluginAudioTrack> {
-        if (this == null) return emptyList()
-        return buildList {
-            for (i in 0 until length()) {
-                val o = optJSONObject(i) ?: continue
-                val id = o.optCleanString("id") ?: continue
-                add(
-                    PluginAudioTrack(
-                        id = id,
-                        title = o.optCleanString("title") ?: id,
-                        artist = o.optCleanString("artist").orEmpty(),
-                        album = o.optCleanString("album"),
-                        durationMs = o.optLong("duration_ms", 0L),
-                        artworkUrl = o.optCleanString("artwork_url") ?: o.optCleanString("artworkUrl"),
-                        sourcePlugin = slug,
-                    ),
                 )
             }
         }

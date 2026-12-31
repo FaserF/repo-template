@@ -15,6 +15,7 @@ import de.faserf.plugin.PluginSettingsPlacement
 import de.faserf.plugin.PluginSettingsTrustPolicy
 import de.faserf.plugin.PluginUiFormField
 import de.faserf.plugin.PluginUiNode
+import de.faserf.plugin.optionsReader
 
 /**
  * Tier 1 & Tier 2 mapper converting [PluginManifest.schema] and [PluginUiNode] lists
@@ -26,9 +27,9 @@ object PluginSettingsAutoMapper {
         configStore: PluginConfigStore,
         onAfterWrite: ((PluginManifest) -> Unit)? = null,
     ): List<SettingsEntry> {
-        val currentOptions = configStore.getResolvedOptions(manifest)
+        val reader = configStore.optionsReader(manifest)
         return manifest.schema.values.map { spec ->
-            mapOptionSpec(manifest, spec, currentOptions[spec.key], configStore, onAfterWrite)
+            mapOptionSpec(manifest, spec, reader.raw(spec.key), configStore, onAfterWrite)
         }
     }
 
@@ -182,7 +183,7 @@ object PluginSettingsAutoMapper {
         onAction: ((actionId: String, deepLink: String?) -> Unit)? = null,
         onAfterWrite: ((PluginManifest) -> Unit)? = null,
     ): List<SettingsEntry> = buildList {
-        val currentOptions = configStore.getResolvedOptions(manifest)
+        val reader = configStore.optionsReader(manifest)
         for ((nodeIdx, node) in nodes.withIndex()) {
             when (node) {
                 is PluginUiNode.ActionRow -> {
@@ -215,7 +216,7 @@ object PluginSettingsAutoMapper {
                 }
                 is PluginUiNode.FormSection -> {
                     for (field in node.fields) {
-                        add(mapFormField(manifest, field, currentOptions[field.key], configStore, onAfterWrite))
+                        add(mapFormField(manifest, field, reader.raw(field.key), configStore, onAfterWrite))
                     }
                 }
                 else -> Unit

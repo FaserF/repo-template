@@ -89,6 +89,8 @@ enum class PluginCapability(val wireName: String) {
     WIDGET_PROVIDER("widget_provider"),
     SYSTEM_FEATURE("system_feature"),
     PWA_HOST("pwa_host"),
+    NOTIFICATION_ASSISTANT("notification_assistant"),
+    NOTIFICATION_SOURCE("notification_source"),
     UPDATE_SOURCE("update_source"),
     INLINE_PREVIEW("inline_preview"),
     ;
@@ -294,6 +296,12 @@ data class PluginManifest(
         addAll(secrets)
         schema.values.filter { it.isSecret }.forEach { add(it.key) }
     }
+
+    /** Creates a schema-aware [PluginOptionsReader] over [options] and [secrets]. */
+    fun optionsReader(
+        options: Map<String, Any?> = this.options,
+        secrets: Map<String, String?> = emptyMap(),
+    ): PluginOptionsReader = PluginOptionsReader.fromMap(options = options, secrets = secrets, manifest = this)
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("slug", slug)

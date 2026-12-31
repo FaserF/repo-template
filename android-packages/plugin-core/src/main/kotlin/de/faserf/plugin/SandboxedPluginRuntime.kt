@@ -362,19 +362,19 @@ class SandboxedPluginRuntime(
                 manifest, source, "onNotificationTriage", listOf(context), storage, listOf("triageNotification"),
             )
             PluginHook.ON_ASSISTANT_JOB -> rhinoSandbox.invokeFunction(
-                manifest, source, "onAssistantJob", listOf(context), storage, listOf("runAssistantJob"),
+                manifest, source, "onAssistantJob", listOf(context.optJSONObject("job") ?: context, context), storage, listOf("runAssistantJob"),
             )
             PluginHook.ON_REFLEX_FEEDBACK -> rhinoSandbox.invokeFunction(
-                manifest, source, "onReflexFeedback", listOf(context), storage, listOf("reflexFeedback"),
+                manifest, source, "onReflexFeedback", listOf(context.optJSONObject("feedback") ?: context, context), storage, listOf("reflexFeedback"),
             )
             PluginHook.ON_NOTIFICATION_SOURCE_POLL -> rhinoSandbox.invokeFunction(
                 manifest, source, "onNotificationSourcePoll", listOf(context), storage, listOf("pollNotifications"),
             )
             PluginHook.ON_NOTIFICATION_SOURCE_ACT -> rhinoSandbox.invokeFunction(
-                manifest, source, "onNotificationSourceAct", listOf(context), storage, listOf("executeRemoteAction"),
+                manifest, source, "onNotificationSourceAct", listOf(context.optJSONObject("action") ?: context, context), storage, listOf("executeRemoteAction"),
             )
             PluginHook.ON_NOTIFICATION_SOURCE_DISMISS -> rhinoSandbox.invokeFunction(
-                manifest, source, "onNotificationSourceDismiss", listOf(context), storage, listOf("dismissRemote"),
+                manifest, source, "onNotificationSourceDismiss", listOf(context.optJSONObject("item") ?: context, context), storage, listOf("dismissRemote"),
             )
             PluginHook.ON_UPDATE_CHECK -> rhinoSandbox.invokeFunction(
                 manifest, source, "onUpdateCheck", listOf(context), storage, listOf("checkUpdates"),
