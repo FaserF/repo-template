@@ -36,7 +36,7 @@ except ImportError:
         write_meta_outputs,
     )
 
-__version__ = "12.7.2"
+__version__ = "12.7.3"
 
 EXT_GROUPS: dict[str, set[str]] = {
     "python": {".py"},

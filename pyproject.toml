@@ -1,6 +1,6 @@
 [project]
 name = "faserf-repo-template"
-version = "12.7.2"
+version = "12.7.3"
 requires-python = ">=3.14"
 dependencies = [
     "pyyaml>=6.0",

@@ -40,7 +40,7 @@ from docs_quality_rules import (  # noqa: E402
     should_skip_rel_path,
 )
 
-__version__ = "12.7.2"
+__version__ = "12.7.3"
 
 _INLINE_IMG_RE = re.compile(r"!\[([^\]]*)\]\(([^)\n]+)\)")
 _INLINE_LINK_RE = re.compile(r"(?<!!)\[([^\]]*)\]\(([^)\n]+)\)")

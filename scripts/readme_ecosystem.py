@@ -7,7 +7,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
-__version__ = "12.7.2"
+__version__ = "12.7.3"
 
 _LOGGER = logging.getLogger(__name__)
 
