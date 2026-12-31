@@ -129,12 +129,24 @@ jobs:
             const issueNumber = Number(process.env.TARGET_NUMBER);
             if (!issueNumber || Number.isNaN(issueNumber)) return;
             const report = fs.readFileSync('swarm-review-report.md', 'utf8').slice(0, 60000);
-            await github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: issueNumber,
-              body: `<!-- hermes-swarm-review-report -->\n${report}`
-            });
+            let postReportComment = true;
+            for (const p of ['.github/repo-config.yml', '.github/hermes-repo.yml']) {
+              if (!fs.existsSync(p)) continue;
+              const txt = fs.readFileSync(p, 'utf8');
+              const m = txt.match(/(?:^|\n)bots:\s*\n((?:[ \t]+[^\n]*\n?)*)/);
+              if (m && /^[ \t]+ci_report_comment:\s*false\b/m.test(m[1])) postReportComment = false;
+              break;
+            }
+            if (postReportComment) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issueNumber,
+                body: `<!-- hermes-swarm-review-report -->\n${report}`
+              });
+            } else {
+              core.notice('Skipping swarm-review report comment (bots.ci_report_comment: false).');
+            }
             if (process.env.SR_MODE === 'autofix') {
               try {
                 await github.rest.actions.createWorkflowDispatch({

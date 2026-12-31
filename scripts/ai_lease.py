@@ -16,6 +16,16 @@ try:
 except ImportError:
     from github_api import github_request  # type: ignore[no-redef]
 
+try:
+    from scripts.repo_config import bot_feature_enabled
+except ImportError:
+    try:
+        from repo_config import bot_feature_enabled  # type: ignore[import-not-found,no-redef]
+    except ImportError:
+        def bot_feature_enabled(key: str, root: Any = ".", *, default: bool = True) -> bool:
+            del key, root
+            return default
+
 __version__ = "12.7.2"
 
 LEASE_PREFIX = "<!-- hermes-ai-lease:"
@@ -46,27 +56,42 @@ def _parse_iso(val: str) -> dt.datetime | None:
         return None
 
 
+def _lease_comment_enabled() -> bool:
+    raw = os.environ.get("AI_LEASE_COMMENT", "").strip().lower()
+    if raw in {"false", "0", "no", "off"}:
+        return False
+    if raw in {"true", "1", "yes", "on"}:
+        return True
+    return bot_feature_enabled("ai_lease_comment", default=True)
+
+
 def _find_lease_comment(
     repo: str, number: int, token: str
 ) -> tuple[dict[str, Any] | None, dict[str, Any]]:
     try:
-        comments = (
-            _gh_request(f"repos/{repo}/issues/{number}/comments?per_page=50", token)
-            or []
-        )
+        for page in range(1, 6):
+            comments = (
+                _gh_request(
+                    f"repos/{repo}/issues/{number}/comments?per_page=100&page={page}",
+                    token,
+                )
+                or []
+            )
+            for comment in comments:
+                body = str(comment.get("body") or "")
+                match = LEASE_RE.search(body)
+                if not match:
+                    continue
+                try:
+                    lease = json.loads(match.group(1))
+                    if isinstance(lease, dict):
+                        return comment, lease
+                except json.JSONDecodeError:
+                    continue
+            if len(comments) < 100:
+                break
     except (urllib.error.URLError, json.JSONDecodeError, OSError):
         return None, {}
-    for comment in comments:
-        body = str(comment.get("body") or "")
-        match = LEASE_RE.search(body)
-        if not match:
-            continue
-        try:
-            lease = json.loads(match.group(1))
-            if isinstance(lease, dict):
-                return comment, lease
-        except json.JSONDecodeError:
-            continue
     return None, {}
 
 
@@ -85,6 +110,8 @@ def acquire_lease(
     """Acquire an exclusive AI lease on repo#number; yield if another owner holds an active lease."""
     if not repo or number <= 0 or not token:
         return True, "lease-skipped"
+    if not _lease_comment_enabled():
+        return True, "lease-comment-disabled"
     now = dt.datetime.now(dt.UTC)
     comment, current = _find_lease_comment(repo, number, token)
     if current:
@@ -125,6 +152,8 @@ def acquire_lease(
 def release_lease(repo: str, number: int, owner: str, token: str) -> None:
     """Release an active AI lease owned by `owner`."""
     if not repo or number <= 0 or not token:
+        return
+    if not _lease_comment_enabled():
         return
     comment, current = _find_lease_comment(repo, number, token)
     if not comment or not current:

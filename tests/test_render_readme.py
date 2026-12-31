@@ -352,3 +352,22 @@ def test_auto_body_escapes_table_pipes_in_code_spans(tmp_path: Path) -> None:
     assert _escape_md_cell(r"raw|pipe and pre\|escaped" + "\nline2") == (
         r"raw\|pipe and pre\|escaped line2"
     )
+
+
+def test_render_readme_emojis_opt_out(tmp_path: Path) -> None:
+    from scripts.render_readme import render_readme
+
+    gh = tmp_path / ".github"
+    gh.mkdir(parents=True)
+    (gh / "repo-config.yml").write_text(
+        "type: python\nreadme:\n  mode: auto\n  emojis: false\n  title: Clean Demo\n",
+        encoding="utf-8",
+    )
+    rendered = render_readme(tmp_path)
+    assert "## Overview" in rendered
+    assert "## Troubleshooting" in rendered
+    assert "## Contributing" in rendered
+    assert "## License" in rendered
+    assert "## Quick Links" in rendered
+    assert "## 🏗️ Overview" not in rendered
+    assert "[✨ Features]" not in rendered
