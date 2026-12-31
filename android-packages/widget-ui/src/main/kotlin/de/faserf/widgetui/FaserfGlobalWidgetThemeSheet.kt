@@ -74,6 +74,7 @@ fun FaserfGlobalWidgetThemeSheet(
                         label = {
                             Text(
                                 text = when (preset) {
+                                    GlobalWidgetThemePreset.DOMAIN_BESPOKE -> if (german) "Bespoke" else "Domain Bespoke"
                                     GlobalWidgetThemePreset.LIQUID_GLASS_MODERN -> "Liquid Glass"
                                     GlobalWidgetThemePreset.M3_EXPRESSIVE -> "M3 Expressive"
                                     GlobalWidgetThemePreset.MINIMAL_PIXEL -> "Minimal"

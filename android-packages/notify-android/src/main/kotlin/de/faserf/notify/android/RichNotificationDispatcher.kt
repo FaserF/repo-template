@@ -113,7 +113,7 @@ object RichNotificationDispatcher {
     }
 
     fun buildLiveUpdateMetadata(req: RichNotificationRequest, apiLevel: Int = 36): LiveUpdateMetadata {
-        val shortText = req.promotedShortText.trim().take(7)
+        val shortText = Android18StyleBuilder.formatLiveChipText(req.promotedShortText, 7)
         val totalSeg = req.progressSegments.filter { it.length > 0 }.sumOf { it.length }
         val max = if (totalSeg > 0) totalSeg else req.progressMax.coerceAtLeast(1)
         val clamped = req.progress?.coerceIn(0, max)

@@ -57,6 +57,10 @@ object Android18StyleBuilder {
         else -> NotificationCompat.Action.SEMANTIC_ACTION_NONE
     }
 
+    /** Formats concise Android 16+ promoted Live Update chip text (`<= maxLen` chars, no trailing punctuation). */
+    fun formatLiveChipText(raw: String, maxLen: Int = 7): String =
+        raw.trim().replace(Regex("\\s+"), " ").take(maxLen.coerceAtLeast(1)).trimEnd('·', ':', '-', ',', '.')
+
     fun resolveDefaultSmallIcon(context: Context): Int {
         val res = context.resources
         val pkg = context.packageName

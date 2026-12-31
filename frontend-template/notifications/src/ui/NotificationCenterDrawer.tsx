@@ -4,6 +4,7 @@ import type { NotificationEnvelope, NotificationSource, NotificationTab, NotifyA
 export interface NotificationCenterDrawerProps {
   open: boolean;
   items: NotificationEnvelope[];
+  aiSummaryText?: string | null;
   onClose: () => void;
   onAction?: (env: NotificationEnvelope, action: NotifyAction) => void;
   onDismiss?: (env: NotificationEnvelope) => void;
@@ -11,6 +12,15 @@ export interface NotificationCenterDrawerProps {
   onSendDraft?: (env: NotificationEnvelope, text: string) => void;
   onApproveReflex?: (env: NotificationEnvelope, approved: boolean) => void;
 }
+
+const SOURCE_ACCENT: Record<string, string> = {
+  native: '#38BDF8',
+  ha: '#22D3EE',
+  windows: '#818CF8',
+  redroid: '#34D399',
+  wellbeing: '#FBBF24',
+  mail: '#A78BFA',
+};
 
 const TABS: Array<{ id: NotificationTab; label: string }> = [
   { id: 'active', label: 'Active' },
@@ -20,7 +30,7 @@ const TABS: Array<{ id: NotificationTab; label: string }> = [
 ];
 
 export function NotificationCenterDrawer({
-  open, items, onClose, onAction, onDismiss, onRestore, onSendDraft, onApproveReflex,
+  open, items, aiSummaryText, onClose, onAction, onDismiss, onRestore, onSendDraft, onApproveReflex,
 }: NotificationCenterDrawerProps): React.ReactElement | null {
   const [tab, setTab] = useState<NotificationTab>('active');
   const [source, setSource] = useState<NotificationSource | 'all'>('all');
@@ -33,6 +43,19 @@ export function NotificationCenterDrawer({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
+
+  const tabCounts = useMemo(() => {
+    const counts: Record<NotificationTab, number> = { active: 0, digest: 0, snoozed: 0, dismissed: 0 };
+    for (const item of items) {
+      if (source !== 'all' && (item.source ?? 'native') !== source) continue;
+      const st = item.sync_state ?? 'active';
+      if (st === 'active') counts.active += 1;
+      if (st === 'ai_digest' || Boolean(item.ai_draft_reply) || Boolean(item.ai_reflex_prompt)) counts.digest += 1;
+      if (st === 'snoozed') counts.snoozed += 1;
+      if (st === 'dismissed_ai' || st === 'dismissed_user') counts.dismissed += 1;
+    }
+    return counts;
+  }, [items, source]);
 
   const visible = useMemo(() => {
     return items.filter((item) => {
@@ -48,7 +71,7 @@ export function NotificationCenterDrawer({
   if (!open) return null;
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 9990, background: 'var(--faserf-overlay)', display: 'flex', justifyContent: 'flex-end' }} onClick={onClose}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 9990, background: 'var(--faserf-overlay)', backdropFilter: 'blur(6px)', display: 'flex', justifyContent: 'flex-end' }} onClick={onClose}>
       <aside
         role="dialog"
         aria-modal="true"
@@ -56,7 +79,8 @@ export function NotificationCenterDrawer({
         onClick={(e) => e.stopPropagation()}
         style={{
           width: 'min(460px, 100vw)', height: '100%', padding: 18, overflowY: 'auto',
-          background: 'var(--faserf-surface)',
+          background: 'color-mix(in srgb, var(--faserf-surface) 90%, transparent)',
+          backdropFilter: 'blur(20px) saturate(1.18)',
           borderLeft: '1px solid var(--faserf-border)', color: 'var(--faserf-text)',
           display: 'flex', flexDirection: 'column', gap: 12,
         }}
@@ -67,13 +91,32 @@ export function NotificationCenterDrawer({
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {TABS.map((t) => (
-            <button key={t.id} type="button" onClick={() => setTab(t.id)} style={{
+            <button key={t.id} type="button" aria-label={t.label} onClick={() => setTab(t.id)} style={{
               padding: '6px 10px', borderRadius: 999, fontSize: 12, fontWeight: 600, cursor: 'pointer',
               background: tab === t.id ? 'var(--faserf-accent)' : 'var(--faserf-surface-2)',
               color: tab === t.id ? 'var(--faserf-on-accent)' : 'var(--faserf-text-muted)', border: 'none',
-            }}>{t.label}</button>
+              display: 'inline-flex', alignItems: 'center', gap: 5,
+            }}>
+              <span>{t.label}</span>
+              {tabCounts[t.id] > 0 ? (
+                <span aria-hidden="true" style={{
+                  fontSize: 10, fontWeight: 700, padding: '1px 5px', borderRadius: 999,
+                  background: tab === t.id ? 'rgba(255,255,255,0.22)' : 'var(--faserf-surface-3)',
+                }}>{tabCounts[t.id]}</span>
+              ) : null}
+            </button>
           ))}
         </div>
+        {tab === 'digest' && aiSummaryText ? (
+          <div style={{
+            padding: 12, borderRadius: 14,
+            background: 'linear-gradient(135deg, var(--faserf-accent-soft), var(--faserf-surface-2))',
+            border: '1px solid var(--faserf-accent)', fontSize: 12.5, lineHeight: 1.45,
+          }}>
+            <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--faserf-accent-text)', letterSpacing: 0.5, marginBottom: 4 }}>AI SUMMARY RECAP</div>
+            <div>{aiSummaryText}</div>
+          </div>
+        ) : null}
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {(['all', 'native', 'ha', 'windows', 'redroid', 'wellbeing'] as const).map((s) => (
             <button key={s} type="button" onClick={() => setSource(s)} style={{
@@ -91,9 +134,10 @@ export function NotificationCenterDrawer({
             const isReadOnly = env.source_capabilities?.access_mode === 'read_only';
             const canExecuteActions = !isReadOnly && env.source_capabilities?.can_execute_actions !== false;
             const canReply = !isReadOnly && env.source_capabilities?.can_inline_reply !== false;
+            const srcAccent = SOURCE_ACCENT[String(env.source ?? 'native').toLowerCase()] ?? 'var(--faserf-accent)';
             return (
-              <div key={env.mesh_dedup_key ?? env.id} style={{ padding: 14, borderRadius: 16, background: 'var(--faserf-surface-2)', border: '1px solid var(--faserf-border)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 10.5, fontWeight: 700, color: 'var(--faserf-accent-text)', letterSpacing: 0.5, marginBottom: 4 }}>
+              <div key={env.mesh_dedup_key ?? env.id} style={{ padding: 14, borderRadius: 16, background: 'var(--faserf-surface-2)', border: '1px solid var(--faserf-border)', borderLeft: `3px solid ${srcAccent}` }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 10.5, fontWeight: 700, color: srcAccent, letterSpacing: 0.5, marginBottom: 4 }}>
                   <span>{(env.source ?? 'native').toUpperCase()}{env.badge ? ` · ${env.badge}` : ''}{env.sync_state === 'dismissed_ai' ? ' · AI SOFT-DISMISSED' : ''}</span>
                   {isReadOnly ? (
                     <span style={{ padding: '1px 6px', borderRadius: 999, fontSize: 9.5, fontWeight: 700, background: 'var(--faserf-warn-soft)', color: 'var(--faserf-warn)', border: '1px solid var(--faserf-warn)' }}>READ-ONLY</span>

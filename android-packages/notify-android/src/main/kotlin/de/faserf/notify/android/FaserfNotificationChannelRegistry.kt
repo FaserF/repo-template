@@ -20,6 +20,7 @@ import android.os.Build
 object FaserfNotificationChannelRegistry {
     private const val PREFS_MIGRATIONS = "faserf_notify_channel_migrations"
     private const val KEY_MIGRATION_V2 = "migration_v2_done"
+    private const val KEY_MIGRATION_V3 = "migration_v3_done"
 
     // 6 Channel Groups
     const val GROUP_SMARTHOME = "group_smarthome"
@@ -61,7 +62,7 @@ object FaserfNotificationChannelRegistry {
     const val CH_SYS_UPDATES = "sys_updates"
     const val CH_FLEET_UPDATES = "fleet_updates"
     const val CH_REDROID_BRIDGE = "redroid_bridge"
-    const val CH_SYS_BRIDGE = "sys_bridge"
+    const val CH_SYS_BRIDGE = "sys_bridge_quiet"
 
     /** Retired ad-hoc and legacy catch-all channel IDs removed during one-time migration. */
     val LEGACY_CHANNEL_IDS: Set<String> = setOf(
@@ -87,6 +88,7 @@ object FaserfNotificationChannelRegistry {
         "faserf_ha_updates",
         "smarthome_alerts",
         "system_updates",
+        "sys_bridge",
     )
 
     data class GroupSpec(val id: String, val nameEn: String, val nameDe: String)
@@ -144,7 +146,7 @@ object FaserfNotificationChannelRegistry {
         ChannelSpec(CH_SYS_UPDATES, GROUP_SYSTEM, "App & System Updates", "App- & System-Updates", "Available launcher updates and install confirmations", "Verfügbare Launcher-Updates und Installationsbestätigungen", NotificationManager.IMPORTANCE_DEFAULT),
         ChannelSpec(CH_FLEET_UPDATES, GROUP_SYSTEM, "Fleet & Managed App Updates", "Flotten- & App-Updates", "Available Morphe, catalog, plugin, and fleet updates", "Verfügbare Morphe-, Katalog-, Plugin- und Flotten-Updates", NotificationManager.IMPORTANCE_DEFAULT),
         ChannelSpec(CH_REDROID_BRIDGE, GROUP_SYSTEM, "Cloud Phone & Redroid", "Cloud Phone & Redroid", "Translated notifications from virtual Redroid devices", "Übersetzte Benachrichtigungen aus virtuellen Redroid-Geräten", NotificationManager.IMPORTANCE_DEFAULT),
-        ChannelSpec(CH_SYS_BRIDGE, GROUP_SYSTEM, "Background Bridge & Link", "Hintergrund-Bridge & Link", "Persistent MQTT bridge and Phone Link foreground service", "Dauerhafte MQTT-Bridge und Phone-Link-Hintergrunddienst", NotificationManager.IMPORTANCE_LOW, silent = true, showBadge = false),
+        ChannelSpec(CH_SYS_BRIDGE, GROUP_SYSTEM, "Background Bridge & Link", "Hintergrund-Bridge & Link", "Silent persistent MQTT bridge and Phone Link status (hidden when healthy)", "Stiller MQTT-Bridge- & Phone-Link-Status (im Statusbalken ausgeblendet)", NotificationManager.IMPORTANCE_MIN, silent = true, showBadge = false),
     )
 
     private val channelsById: Map<String, ChannelSpec> = allChannels.associateBy { it.id }
@@ -221,12 +223,12 @@ object FaserfNotificationChannelRegistry {
     ): Int {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return 0
         val prefs = context.getSharedPreferences(PREFS_MIGRATIONS, Context.MODE_PRIVATE)
-        if (prefs.getBoolean(KEY_MIGRATION_V2, false)) return 0
+        if (prefs.getBoolean(KEY_MIGRATION_V3, false)) return 0
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return 0
         val toDelete = LinkedHashSet<String>()
         toDelete.addAll(LEGACY_CHANNEL_IDS)
         toDelete.addAll(extraLegacyIds)
-        if (pruneUnusedVirtualApps) {
+        if (pruneUnusedVirtualApps && !prefs.getBoolean(KEY_MIGRATION_V2, false)) {
             VirtualAppNotificationRegistry.defaultSpecs.forEach { toDelete.add(it.channelId) }
         }
         var deleted = 0
@@ -238,11 +240,11 @@ object FaserfNotificationChannelRegistry {
                 }
             }
         }
-        if (pruneUnusedVirtualApps) {
+        if (pruneUnusedVirtualApps && !prefs.getBoolean(KEY_MIGRATION_V2, false)) {
             runCatching { nm.deleteNotificationChannelGroup(VirtualAppNotificationRegistry.GROUP_VAPP_CORE) }
             runCatching { nm.deleteNotificationChannelGroup(VirtualAppNotificationRegistry.GROUP_VAPP_HERMES) }
         }
-        prefs.edit().putBoolean(KEY_MIGRATION_V2, true).apply()
+        prefs.edit().putBoolean(KEY_MIGRATION_V2, true).putBoolean(KEY_MIGRATION_V3, true).apply()
         return deleted
     }
 

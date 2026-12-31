@@ -280,6 +280,7 @@ internal fun ToggleRow(label: String, checked: Boolean, onCheckedChange: (Boolea
 }
 
 internal fun WidgetSurfaceStyle.label(de: Boolean): String = when (this) {
+    WidgetSurfaceStyle.AUTO_BESPOKE -> if (de) "Domain-Nativ" else "Auto Bespoke"
     WidgetSurfaceStyle.LIQUID_GLASS -> if (de) "Liquid Glas" else "Liquid Glass"
     WidgetSurfaceStyle.FROSTED -> if (de) "Milchglas" else "Frosted"
     WidgetSurfaceStyle.TONAL -> "Tonal"

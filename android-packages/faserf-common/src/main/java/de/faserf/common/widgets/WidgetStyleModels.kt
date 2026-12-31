@@ -6,11 +6,25 @@ import org.json.JSONObject
 
 /** Visual container styles supported uniformly across Phone Grid, SmartSpace, Cevlon Hub, TV Bento & Glance. */
 enum class WidgetSurfaceStyle {
+    AUTO_BESPOKE,
     LIQUID_GLASS,
     FROSTED,
     TONAL,
     SOLID,
     CLEAR,
+}
+
+/** Domain-native visual archetype allowing each widget category to render its own UI idiom. */
+enum class WidgetDomainArchetype {
+    HERO_AMBIENT,
+    WEATHER_ATMOSPHERE,
+    TRANSIT_BOARD,
+    MEDIA_ARTWORK,
+    SMART_HOME_MATRIX,
+    AI_PROMPT,
+    INFRA_TELEMETRY,
+    CALENDAR_EDITORIAL,
+    QUIET_STRIP,
 }
 
 /** M3 Expressive shape geometry presets for launcher widgets. */
@@ -48,6 +62,7 @@ enum class WidgetTapBehavior {
 
 /** Curated 1-tap global theme presets in Widget Studio. */
 enum class GlobalWidgetThemePreset {
+    DOMAIN_BESPOKE,
     LIQUID_GLASS_MODERN,
     M3_EXPRESSIVE,
     MINIMAL_PIXEL,
@@ -70,6 +85,14 @@ data class GlobalWidgetThemeConfig(
 ) {
     companion object {
         fun forPreset(preset: GlobalWidgetThemePreset): GlobalWidgetThemeConfig = when (preset) {
+            GlobalWidgetThemePreset.DOMAIN_BESPOKE -> GlobalWidgetThemeConfig(
+                preset = preset,
+                surfaceStyle = WidgetSurfaceStyle.AUTO_BESPOKE,
+                shapePreset = WidgetShapePreset.EXPRESSIVE_ROUNDED,
+                density = WidgetDensity.BALANCED,
+                accentMode = WidgetAccentMode.AUTO_HEALTH,
+                containerAlpha = 0.68f,
+            )
             GlobalWidgetThemePreset.LIQUID_GLASS_MODERN -> GlobalWidgetThemeConfig(
                 preset = preset,
                 surfaceStyle = WidgetSurfaceStyle.LIQUID_GLASS,
