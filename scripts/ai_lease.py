@@ -26,7 +26,7 @@ except ImportError:
             del key, root
             return default
 
-__version__ = "12.7.3"
+__version__ = "12.7.4"
 
 LEASE_PREFIX = "<!-- hermes-ai-lease:"
 LEASE_RE = re.compile(r"<!--\s*hermes-ai-lease:\s*(\{.*?\})\s*-->", re.DOTALL)

@@ -25,7 +25,7 @@ from version_manager import (
     is_hotfix_version,
 )
 
-__version__ = "12.7.3"
+__version__ = "12.7.4"
 
 TAG_RE = VER_RE
 

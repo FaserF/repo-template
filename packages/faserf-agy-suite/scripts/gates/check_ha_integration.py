@@ -19,7 +19,7 @@ except ImportError:
     from ha_integration_runtime_rules import check_ha_runtime_rules  # type: ignore[import-not-found,no-redef]
     from ha_mcp_vendor_sync import check_ha_mcp_vendoring  # type: ignore[import-not-found,no-redef]
 
-__version__ = "12.7.3"
+__version__ = "12.7.4"
 
 _PII_NAME_RES = (
     re.compile(r"(?i)[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}"),

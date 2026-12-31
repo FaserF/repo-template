@@ -1,5 +1,11 @@
 # Changelog
 
+## 12.7.4 (2026-12-31)
+
+### 🐛 Bug Fixes
+
+- **ci,bots,frontend:** Gate exemptions, opt-out bot switches, pointer capture & tree-shaking ([#77](https://github.com/FaserF/repo-template/issues/77)) ([2619219c](https://github.com/FaserF/repo-template/commit/2619219c))
+
 ## 12.7.3 (2026-12-31)
 
 ### ✨ New Features

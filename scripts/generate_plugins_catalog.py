@@ -19,7 +19,7 @@ except ImportError:
     from plugin_quality_score import compute_plugin_quality  # type: ignore[no-redef]
     from validate_plugins import parse_simple_yaml  # type: ignore[no-redef]
 
-__version__ = "12.7.3"
+__version__ = "12.7.4"
 
 
 def _resolve_availability(cfg: dict[str, Any], entry: dict[str, Any]) -> str:
