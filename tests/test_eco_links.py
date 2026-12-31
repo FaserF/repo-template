@@ -126,6 +126,8 @@ def test_eco001_scans_custom_component_flows(tmp_path: Path) -> None:
                 'GUIDE = "https://github.com/FaserF/hassio-addons/blob/master/traderepublic/DOCS.md"',
                 'ADDON_URL = "https://my.home-assistant.io/redirect/supervisor_addon/?addon=605cee21_traderepublic&repository_url=https://github.com/FaserF/hassio-addons"',
                 'ADDON_REPO_URL = "https://github.com/FaserF/hassio-addons/tree/master/traderepublic"',
+                'ADDON_REPOSITORY = "https://github.com/FaserF/hassio-addons"',
+                'HEADERS = {"User-Agent": "Demo/1.0 (+https://github.com/FaserF/ha-finance-hub)"}',
             ]
         )
         + "\n",
