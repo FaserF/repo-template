@@ -18,7 +18,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-__version__ = "12.7.1"
+__version__ = "12.7.2"
 
 EXIT_FALLBACK = 42
 USER_AGENT = "faserf-ha-dev-verify/7.0.0 (+https://github.com/FaserF/repo-template)"

@@ -1,5 +1,15 @@
 # Changelog
 
+## 12.7.2 (2026-12-31)
+
+### ✨ New Features
+
+- **notify:** Fix AOD promoted live updates and add HumanDurationFormatter ([4dfa37c3](https://github.com/FaserF/repo-template/commit/4dfa37c3))
+
+### 🐛 Bug Fixes
+
+- **pwa-engine:** Harden auth WebView identity, Spotify POST relay, and ProfileStore isolation ([1c5a3838](https://github.com/FaserF/repo-template/commit/1c5a3838))
+
 ## 12.7.1 (2026-12-30)
 
 ### ✨ New Features
