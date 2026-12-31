@@ -145,7 +145,13 @@ jobs:
             GL="gitleaks"
           fi
           if [ "$SCAN_MODE" = "diff" ]; then
-            "$GL" git --log-opts="HEAD~1..HEAD" --no-banner --redact --exit-code 1
+            if git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+              # Diff against the first parent only; plain HEAD~1..HEAD on a shallow
+              # PR merge commit treats the entire repo snapshot as newly added.
+              "$GL" git --log-opts="-m --first-parent HEAD~1..HEAD" --no-banner --redact --exit-code 1
+            else
+              "$GL" git --log-opts="-1" --no-banner --redact --exit-code 1
+            fi
           else
             "$GL" detect --no-banner --redact --exit-code 1
           fi

@@ -2,7 +2,7 @@
  * @faserf/ha-ui Filterable Log Viewer primitive (v6.2).
  */
 import { css, html, type TemplateResult } from "lit";
-import { fmtDateTime } from "@faserf/ui-core";
+import { fmtDateTime } from "@faserf/ui-core/format";
 import { renderEmptyState } from "./primitives";
 
 export type LogLevel = "debug" | "info" | "warning" | "error";

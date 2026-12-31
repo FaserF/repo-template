@@ -14,7 +14,14 @@
       "@faserf/pwa-core": ["./pwa-core/src/index.ts"],
       "@faserf/ui-core": ["./ui-core/src/index.ts"],
       "@faserf/ui-core/pure": ["./ui-core/src/pure.ts"],
-      "@faserf/ui-core/theme": ["./ui-core/src/theme.ts"]
+      "@faserf/ui-core/theme": ["./ui-core/src/theme.ts"],
+      "@faserf/ui-core/format": ["./ui-core/src/format.ts"],
+      "@faserf/ui-core/view-state": ["./ui-core/src/view-state.ts"],
+      "@faserf/ui-core/logger": ["./ui-core/src/logger.ts"],
+      "@faserf/ui-core/motion": ["./ui-core/src/motion.ts"],
+      "@faserf/ui-core/motion-qol": ["./ui-core/src/motion-qol.ts"],
+      "@faserf/ui-core/media-connector": ["./ui-core/src/media-connector.ts"],
+      "@faserf/ui-core/config-backup": ["./ui-core/src/config-backup.ts"]
     }
   },
   "include": [

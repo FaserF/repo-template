@@ -1,5 +1,5 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { fmtRelative, fmtValue } from "@faserf/ui-core";
+import { fmtRelative, fmtValue } from "@faserf/ui-core/format";
 
 export interface StandardPanelKpi {
   id: string;

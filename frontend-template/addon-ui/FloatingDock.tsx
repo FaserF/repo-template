@@ -106,17 +106,19 @@ export function FloatingDock<T extends string>({
     movedRef.current = false;
     startXRef.current = e.clientX;
     lastIdxRef.current = indexForClientX(e.clientX);
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // pointer capture optional on older WebViews
-    }
   };
 
   const handlePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (!draggingRef.current) return;
     if (!movedRef.current && Math.abs(e.clientX - startXRef.current) < 8) return;
-    movedRef.current = true;
+    if (!movedRef.current) {
+      movedRef.current = true;
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // pointer capture optional on older WebViews
+      }
+    }
     const idx = indexForClientX(e.clientX);
     if (idx !== lastIdxRef.current) {
       lastIdxRef.current = idx;

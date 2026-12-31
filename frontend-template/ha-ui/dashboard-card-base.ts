@@ -4,7 +4,7 @@
  */
 import { LitElement, css, type CSSResultGroup } from "lit";
 import { property, state } from "lit/decorators.js";
-import { applyTheme, getStoredThemeState, resolveTheme, type FaserfEco } from "@faserf/ui-core";
+import { applyTheme, getStoredThemeState, resolveTheme, type FaserfEco } from "@faserf/ui-core/theme";
 import { haUiTokens } from "./tokens.css";
 
 export interface DashboardHassLike {

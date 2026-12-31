@@ -103,3 +103,47 @@ def test_emit_hermes_webhook_signs_hmac_sha256() -> None:
         + hmac.new(b"top-secret", captured["data"], hashlib.sha256).hexdigest()
     )
     assert captured["sig"] == expected
+
+
+def test_ai_lease_opt_out_and_pagination() -> None:
+    # Opt-out via env var skips all API calls
+    with patch.object(ai_lease, "_gh_request") as mock_req, patch.dict(
+        "os.environ", {"AI_LEASE_COMMENT": "false"}
+    ):
+        ok, msg = ai_lease.acquire_lease("FaserF/demo", 9, "actions-ai-solver", "tok")
+        ai_lease.release_lease("FaserF/demo", 9, "actions-ai-solver", "tok")
+    assert ok is True
+    assert msg == "lease-comment-disabled"
+    mock_req.assert_not_called()
+
+    # Pagination finds lease comment on page 2 and PATCHes instead of POSTing duplicate
+    future = (dt.datetime.now(dt.UTC) + dt.timedelta(minutes=20)).isoformat()
+    page1 = [{"id": i, "body": "regular comment"} for i in range(100)]
+    page2 = [
+        {
+            "id": 201,
+            "body": f'<!-- hermes-ai-lease: {{"owner":"actions-ai-solver","run_id":"r1","state":"active","expires_at":"{future}"}} -->',
+        }
+    ]
+    with patch.object(
+        ai_lease, "_gh_request", side_effect=[page1, page2, {}]
+    ) as mock_req:
+        ok, _ = ai_lease.acquire_lease("FaserF/demo", 9, "actions-ai-solver", "tok")
+    assert ok is True
+    assert mock_req.call_args_list[-1].kwargs["method"] == "PATCH"
+    assert "comments/201" in mock_req.call_args_list[-1].args[0]
+
+
+def test_bot_feature_enabled_opt_out(tmp_path: Path) -> None:
+    from scripts.repo_config import bot_feature_enabled
+
+    assert bot_feature_enabled("issue_triage_comment", tmp_path) is True
+    gh = tmp_path / ".github"
+    gh.mkdir()
+    (gh / "repo-config.yml").write_text(
+        "bots:\n  issue_triage_comment: false\n  ai_lease_comment: true\n",
+        encoding="utf-8",
+    )
+    assert bot_feature_enabled("issue_triage_comment", tmp_path) is False
+    assert bot_feature_enabled("ai_lease_comment", tmp_path) is True
+    assert bot_feature_enabled("ci_report_comment", tmp_path) is True

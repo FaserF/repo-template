@@ -46,8 +46,24 @@ def load_repo_config(root: Path = Path(".")) -> dict[str, Any]:
     return dict(loaded) if isinstance(loaded, dict) else {}
 
 
+def bot_feature_enabled(
+    key: str, root: Path = Path("."), *, default: bool = True
+) -> bool:
+    """Return True unless `.github/repo-config.yml` explicitly sets `bots.<key>: false`."""
+    cfg = load_repo_config(root)
+    bots = cfg.get("bots")
+    if isinstance(bots, dict) and key in bots:
+        val = bots[key]
+        if isinstance(val, bool):
+            return val
+        if isinstance(val, str):
+            return val.strip().lower() not in {"false", "0", "no", "off"}
+    return default
+
+
 __all__ = [
     "REPO_CONFIG_REL_PATHS",
+    "bot_feature_enabled",
     "load_repo_config",
     "resolve_repo_config_path",
 ]

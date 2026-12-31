@@ -353,6 +353,17 @@ jobs:
               core.warning(`AI Solver skipped comment due to provider/infra unavailability (${status}): ${summary}`);
               return;
             }
+            const fs = require("fs");
+            for (const p of [".github/repo-config.yml", ".github/hermes-repo.yml"]) {
+              if (!fs.existsSync(p)) continue;
+              const txt = fs.readFileSync(p, "utf8");
+              const m = txt.match(/(?:^|\n)bots:\s*\n((?:[ \t]+[^\n]*\n?)*)/);
+              if (m && /^[ \t]+ci_report_comment:\s*false\b/m.test(m[1])) {
+                core.notice("Skipping AI Solver summary comment (bots.ci_report_comment: false).");
+                return;
+              }
+              break;
+            }
 
             const badge = status === "resolved" ? "✅ **AI Autonomous Resolution Complete**" :
                           status === "no_changes" ? "ℹ️ **AI Inspection Complete (No Changes Needed)**" :

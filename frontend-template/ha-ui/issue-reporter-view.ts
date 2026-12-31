@@ -3,7 +3,7 @@
  * Harvested from ha-sentinel/frontend/panel/src/report-issue-tab.ts.
  */
 import { css, html, nothing, type TemplateResult } from "lit";
-import { buildRedactedIssueUrl, redactSecrets } from "@faserf/ui-core";
+import { buildRedactedIssueUrl, redactSecrets } from "@faserf/ui-core/pure";
 
 /** Shared canonical diagnostic secret redactor (from @faserf/ui-core & shared/issue-reporter/redactor-rules.json). */
 export function redactDiagnosticsText(input: string): string {

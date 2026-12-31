@@ -216,24 +216,35 @@ if (isBug && !isFeature) {
   checklistItems.push(hasSteps ? `[x] **Reproduction Steps:** Included` : `[ ] **Reproduction Steps:** Incomplete or missing`);
 }
 
+// Check opt-out bots.issue_triage_comment in .github/repo-config.yml (default: true)
+let triageCommentEnabled = true;
+for (const cfgPath of [".github/repo-config.yml", ".github/hermes-repo.yml"]) {
+  try {
+    const cfgRes = await github.rest.repos.getContent({
+      owner: context.repo.owner,
+      repo: context.repo.repo,
+      path: cfgPath
+    });
+    if (cfgRes?.data?.content) {
+      const cfgText = Buffer.from(cfgRes.data.content, "base64").toString("utf8");
+      const botsBlock = cfgText.match(/(?:^|\n)bots:\s*\n((?:[ \t]+[^\n]*\n?)*)/);
+      if (botsBlock && /^[ \t]+issue_triage_comment:\s*false\b/m.test(botsBlock[1])) {
+        triageCommentEnabled = false;
+      }
+      break;
+    }
+  } catch (_) {}
+}
+
 const usedAppToken = process.env.USED_APP_TOKEN === "true";
 if (!usedAppToken) {
   console.log("::warning::BOT_APP_ID / BOT_PRIVATE_KEY unavailable (check 'secrets: inherit' in caller workflow). Falling back to github-actions[bot].");
 }
-const agentBanner = usedAppToken
-  ? "[faserf-hermes-agent[bot]](https://github.com/apps/faserf-hermes-agent)"
-  : "`github-actions[bot]` (App token unavailable — check `secrets: inherit`)";
 
 const TRIAGE_START = "<!-- hermes-issue-triage -->";
 const TRIAGE_END = "<!-- /hermes-issue-triage -->";
-let triageBody = `${TRIAGE_START}\n> [!NOTE]\n`;
-triageBody += `> 🤖 **Automated Issue Triage & Diagnostics**  \n`;
-triageBody += `> **Agent:** ${agentBanner} on behalf of repository maintainer @FaserF  \n`;
-triageBody += `> *Automated analysis to assist maintainers with triage and reproduction.*  \n\n`;
-
-triageBody += `Hi @${issue.user.login}, thanks for opening this issue! 👋\n\n`;
+let triageBody = `${TRIAGE_START}\nThanks for opening this, @${issue.user.login}.\n\n`;
 if (checklistItems.length > 0) {
-  triageBody += `### Initial Verification Checklist\n`;
   triageBody += checklistItems.map(item => `- ${item}`).join("\n") + "\n\n";
 }
 
@@ -241,33 +252,32 @@ if (isUnreleasedOrInvalid) {
   const latestSummary = latestPrerelease !== "none" && latestPrerelease !== latestRelease
     ? `\`${latestRelease}\` (pre-release: \`${latestPrerelease}\`)`
     : `\`${latestRelease}\``;
-  triageBody += `> [!WARNING]\n> **Unrecognized / Unreleased Version Reported:** You reported \`${reportedVersion}\`, which does not match any published release or tag in this repository (latest: ${latestSummary}). Please double-check your installed version and update the issue if needed.\n\n`;
+  triageBody += `**Note:** \`${reportedVersion}\` does not match any published release or tag (latest: ${latestSummary}). Please double-check your installed version.\n\n`;
 } else if (isOutdated) {
   const targetDate = (isBeta && latestPrerelease !== "none") ? latestPreDate : latestDate;
-  const dateNote = targetDate !== "n/a" ? ` (published: ${targetDate})` : "";
-  triageBody += `> [!WARNING]\n> **Outdated Version Reported:** You reported \`${reportedVersion}\`, while the latest version is \`${compareTarget}\`${dateNote}. Please update to the latest version first and verify whether the issue persists.\n\n`;
+  const dateNote = targetDate !== "n/a" ? ` (${targetDate})` : "";
+  triageBody += `**Note:** \`${reportedVersion}\` is older than latest \`${compareTarget}\`${dateNote}. Please test on the latest version if possible.\n\n`;
 }
 
 const labelsToAdd = [];
 
 if (isBug && !isFeature && !hasLogs && !hasSteps) {
-  triageBody += `⚠️ **Limited Diagnostics Detected:**  \n`;
   triageBody += autoAiSolver
-    ? `Autonomous Hermes AI Solver queued anyway; please add debug logs or repro steps if extra context is needed.\n\n`
-    : `Please add debug logs or reproduction steps so maintainers can investigate.\n\n`;
+    ? `Queued for automated triage; please add debug logs or repro steps if extra context is needed.\n\n`
+    : `Please add debug logs or reproduction steps so this can be reproduced.\n\n`;
   labelsToAdd.push("status:needs-info");
 } else if (isBug && !isFeature) {
   triageBody += autoAiSolver
-    ? `✅ **Issue Verified:** Sufficient diagnostics detected. Queued for autonomous Hermes AI Solver resolution & PR creation.\n\n`
-    : `✅ **Issue Verified:** Sufficient diagnostics detected for maintainer review.\n\n`;
+    ? `Diagnostics look sufficient; queued for automated investigation.\n\n`
+    : `Diagnostics look sufficient for review.\n\n`;
 } else if (isFeature) {
   triageBody += autoAiSolver
-    ? `💡 **Feature Proposal Received:** Queued for autonomous Hermes AI Solver evaluation & implementation.\n\n`
-    : `💡 **Feature Proposal Received:** Ready for maintainer evaluation.\n\n`;
+    ? `Feature request queued for evaluation.\n\n`
+    : `Feature request logged for review.\n\n`;
 } else {
   triageBody += autoAiSolver
-    ? `🔎 **Issue Received:** Queued for autonomous Hermes AI Solver analysis & maintainer review.\n\n`
-    : `🔎 **Issue Received:** Ready for maintainer review.\n\n`;
+    ? `Queued for automated analysis and review.\n\n`
+    : `Logged for review.\n\n`;
 }
 if (autoAiSolver) {
   labelsToAdd.push("status:ai-ready");
@@ -391,45 +401,45 @@ if (omniUrl && omniKey) {
 }
 
 triageBody += aiAnalysis;
-triageBody += `---\n`;
-triageBody += `### ⚡ Quick Actions & Interactive Controls\n`;
-triageBody += `- [ ] 🛠️ Resolve with Hermes AI Solver (\`@faserf-hermes-agent resolve\`)\n`;
-triageBody += `- [ ] 📋 Re-run diagnostic checklist\n\n`;
-triageBody += `*Please note: @FaserF maintains this project as a hobby in personal free time.*\n${TRIAGE_END}`;
+triageBody += `${TRIAGE_END}`;
 
-// Post or update triage comment in-place
-let updatedExisting = false;
-try {
-  const { data: existingComments } = await github.rest.issues.listComments({
-    owner: context.repo.owner,
-    repo: context.repo.repo,
-    issue_number: issue.number,
-    per_page: 50
-  });
-  const prevTriage = (existingComments || []).find(c =>
-    (c.body || "").includes(TRIAGE_START) || (c.body || "").includes("### Initial Verification Checklist")
-  );
-  if (prevTriage) {
-    const oldBody = prevTriage.body || "";
-    const solverMarkers = ["<!-- hermes-ai-solver-status -->", "<!-- hermes-openhands-status -->"];
-    const ohIdx = solverMarkers.map(m => oldBody.indexOf(m)).find(idx => idx !== -1) ?? -1;
-    const preservedTail = ohIdx !== -1 ? `\n\n---\n${oldBody.slice(ohIdx)}` : "";
-    await github.rest.issues.updateComment({
+// Post or update triage comment in-place (skipped when bots.issue_triage_comment: false)
+if (!triageCommentEnabled) {
+  console.log("Skipping triage comment (bots.issue_triage_comment: false).");
+} else {
+  let updatedExisting = false;
+  try {
+    const { data: existingComments } = await github.rest.issues.listComments({
       owner: context.repo.owner,
       repo: context.repo.repo,
-      comment_id: prevTriage.id,
-      body: `${triageBody}${preservedTail}`
+      issue_number: issue.number,
+      per_page: 50
     });
-    updatedExisting = true;
+    const prevTriage = (existingComments || []).find(c =>
+      (c.body || "").includes(TRIAGE_START) || (c.body || "").includes("### Initial Verification Checklist")
+    );
+    if (prevTriage) {
+      const oldBody = prevTriage.body || "";
+      const solverMarkers = ["<!-- hermes-ai-solver-status -->", "<!-- hermes-openhands-status -->"];
+      const ohIdx = solverMarkers.map(m => oldBody.indexOf(m)).find(idx => idx !== -1) ?? -1;
+      const preservedTail = ohIdx !== -1 ? `\n\n---\n${oldBody.slice(ohIdx)}` : "";
+      await github.rest.issues.updateComment({
+        owner: context.repo.owner,
+        repo: context.repo.repo,
+        comment_id: prevTriage.id,
+        body: `${triageBody}${preservedTail}`
+      });
+      updatedExisting = true;
+    }
+  } catch (_) {}
+  if (!updatedExisting) {
+    await github.rest.issues.createComment({
+      owner: context.repo.owner,
+      repo: context.repo.repo,
+      issue_number: issue.number,
+      body: triageBody
+    });
   }
-} catch (_) {}
-if (!updatedExisting) {
-  await github.rest.issues.createComment({
-    owner: context.repo.owner,
-    repo: context.repo.repo,
-    issue_number: issue.number,
-    body: triageBody
-  });
 }
 
 // Add labels

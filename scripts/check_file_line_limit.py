@@ -46,6 +46,8 @@ AUTO_EXCLUDE_BASENAMES = frozenset(
         "go.sum",
         "strings.json",
         "strings.xml",
+        "services.yaml",
+        "coverage.xml",
         "demo-data.json",
         "project_manifest.json",
         "changelog-cache.json",
@@ -173,6 +175,8 @@ def is_auto_excluded(rel_path: str) -> bool:
     if low.startswith("publish/") and low.endswith(".xml"):
         return True
     if low.endswith(AUTO_EXCLUDE_SUFFIXES):
+        return True
+    if "lock" in name and name.endswith(".json"):
         return True
     _, dot, ext = name.rpartition(".")
     return bool(dot and f".{ext}" in BINARY_EXTS)

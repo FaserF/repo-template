@@ -4,6 +4,7 @@
   "description": "Centralized Lit 3 Home Assistant Integration Panel UI kit and Vite repo-meta plugin",
   "license": "MIT",
   "type": "module",
+  "sideEffects": false,
   "main": "./dist/ha-ui/index.js",
   "types": "./dist/ha-ui/index.d.ts",
   "repository": {

@@ -372,7 +372,39 @@ def render_readme(repo_root: Path) -> str:
         + "\n\n".join(footer_parts)
         + "\n<!-- readme:footer-end -->"
     )
-    return "\n\n".join(parts) + "\n"
+    rendered = "\n\n".join(parts) + "\n"
+    if readme_cfg.get("emojis") is False:
+        rendered = _strip_managed_emojis(rendered)
+    return rendered
+
+
+_EMOJI_PREFIX_RE = re.compile(
+    r"[\U0001F300-\U0001FAFF\U00002600-\U000027BF\U0001F1E0-\U0001F1FF\uFE0F\u200D]+\s*"
+)
+
+
+def _strip_managed_emojis(md: str) -> str:
+    """Strip decorative emoji prefixes from managed README blocks (preserving custom block)."""
+    custom_re = re.compile(
+        r"(<!-- readme:custom-start -->.*?<!-- readme:custom-end -->)", re.DOTALL
+    )
+    chunks = custom_re.split(md)
+    out: list[str] = []
+    for idx, chunk in enumerate(chunks):
+        if idx % 2 == 1:
+            out.append(chunk)
+            continue
+        chunk = re.sub(
+            r"(?m)^(#{1,6}\s+)" + _EMOJI_PREFIX_RE.pattern, r"\1", chunk
+        )
+        chunk = re.sub(
+            r"\[" + _EMOJI_PREFIX_RE.pattern + r"([^\]]+)\]\(#-([a-z0-9-]+)\)",
+            r"[\1](#\2)",
+            chunk,
+        )
+        chunk = re.sub(r"\[" + _EMOJI_PREFIX_RE.pattern + r"([^\]]+)\]", r"[\1]", chunk)
+        out.append(chunk)
+    return "".join(out)
 
 
 def is_readme_managed(repo_root: Path) -> bool:
