@@ -68,6 +68,8 @@ _EXEMPT_LINE_MARKERS = (
     "issue_tracker",
     "default_user_agent",
     "user_agent",
+    "user-agent",
+    "addon_repository",
 )
 
 _CODE_SKIP_BASENAMES = frozenset({"manifest.json"})
