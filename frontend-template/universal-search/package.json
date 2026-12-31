@@ -1,6 +1,6 @@
 {
   "name": "@faserf/universal-search",
-  "version": "12.7.2",
+  "version": "12.7.3",
   "type": "module",
   "description": "Centralized Pixel-grade Universal Search engine, personalizer, instant answers, and intent router matching FaserF contracts/universal-search-v1.json.",
   "license": "MIT",

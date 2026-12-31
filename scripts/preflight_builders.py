@@ -10,7 +10,7 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
-__version__ = "12.7.2"
+__version__ = "12.7.3"
 
 PRECOMMIT_CHECKS = frozenset(
     {

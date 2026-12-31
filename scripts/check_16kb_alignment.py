@@ -10,7 +10,7 @@ import zipfile
 from pathlib import Path
 
 PAGE_SIZE_16K = 0x4000
-__version__ = "12.7.2"
+__version__ = "12.7.3"
 
 
 def find_readelf() -> str:

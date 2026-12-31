@@ -9,7 +9,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-__version__ = "12.7.2"
+__version__ = "12.7.3"
 
 
 def _detect_repo_slug(

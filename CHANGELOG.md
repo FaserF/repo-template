@@ -1,5 +1,26 @@
 # Changelog
 
+## 12.7.3 (2026-12-31)
+
+### ✨ New Features
+
+- **plugin-core:** Add PluginOptionsReader and all SandboxedLauncherPlugin facet bindings ([1ef80ab7](https://github.com/FaserF/repo-template/commit/1ef80ab7))
+- **widgets,notify:** Add AUTO_BESPOKE domain surfaces, quiet bridge channel v3, and drawer accents ([efa318d7](https://github.com/FaserF/repo-template/commit/efa318d7))
+- **contracts,android:** Sync transit subapp, 89 plugins, updater ref, and deep links ([9741e74f](https://github.com/FaserF/repo-template/commit/9741e74f))
+
+### 🐛 Bug Fixes
+
+- **pwa-core,encoding:** Add transit subapp to catalog and skip generated static bundles in encoding check ([036f9ecd](https://github.com/FaserF/repo-template/commit/036f9ecd))
+- **agy-suite:** Exclude /static/dashboard/ and /static/assets/ from line-limit guard ([370d5223](https://github.com/FaserF/repo-template/commit/370d5223))
+- **workflows:** Include transitive script imports and support pull_request trigger ([972151ea](https://github.com/FaserF/repo-template/commit/972151ea))
+- **preflight:** Honor [tool.mypy].exclude for explicit changed-file args ([3d02ef25](https://github.com/FaserF/repo-template/commit/3d02ef25))
+- **agy-suite:** Include desktop module in discovery and skip binary image scans ([88d9b3e5](https://github.com/FaserF/repo-template/commit/88d9b3e5))
+- **streaming,switch:** Add Windows streaming targets and keep audio stream open on pause/vol ([16862535](https://github.com/FaserF/repo-template/commit/16862535))
+
+### 🔧 Maintenance
+
+- **gates:** Sync check_encoding.py to faserf-agy-suite ([73ce1271](https://github.com/FaserF/repo-template/commit/73ce1271))
+
 ## 12.7.2 (2026-12-31)
 
 ### ✨ New Features

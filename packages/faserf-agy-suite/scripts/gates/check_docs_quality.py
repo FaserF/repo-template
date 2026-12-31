@@ -35,7 +35,7 @@ from docs_quality_rules import (  # noqa: E402
     should_skip_rel_path,
 )
 
-__version__ = "12.7.2"
+__version__ = "12.7.3"
 
 _LINK_RE = re.compile(r"\[[^\]]*\]\(([^)#\s]+)(?:#[^)\s]*)?\)")
 _ANCHOR_RE = re.compile(r"\[[^\]]*\]\(#([^)\s]+)\)")
