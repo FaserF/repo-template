@@ -23,7 +23,7 @@ _AUTO_EXCL_NAMES = frozenset({
 _AUTO_EXCL_PREFIXES = ("license", "notice", "third_party", "copying")
 _AUTO_EXCL_FRAGS = (
     "/translations/", "/locales/", "/i18n/", "/resources/i18n/",
-    "/vendor/", "/node_modules/", "/dist/", "/build/", "/static/panel/", "/.venv/", "/.git/",
+    "/vendor/", "/node_modules/", "/dist/", "/build/", "/static/assets/", "/static/panel/", "/static/dashboard/", "/.venv/", "/.git/",
     "/.faserf-swarm/", "/coverage/", "/target/",
 )
 _AUTO_EXCL_SUFFIXES = (".min.js", ".min.css", ".bundle.js", ".bundle.css", ".map", ".d.ts", ".lock", ".svg")
