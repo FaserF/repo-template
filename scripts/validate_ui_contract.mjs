@@ -169,7 +169,7 @@ for (const { full, rel } of htmlFiles) {
   const html = fs.readFileSync(full, "utf-8");
   const isIndex = rel === "index.html";
   const isPartial = /^assets\/html\//.test(rel);
-  const isStandaloneHub = rel === "go/index.html" || rel === "offline.html" || rel.startsWith("demo/");
+  const isStandaloneHub = rel === "go/index.html" || rel === "offline.html" || rel.startsWith("demo/") || rel.startsWith("preview/");
   const isRedirectStub = /^(?:go|docs\/plugins|docs\/addons)\//.test(rel) && /http-equiv=["']refresh["']/i.test(html);
   const label = isIndex ? "index.html" : rel;
 
