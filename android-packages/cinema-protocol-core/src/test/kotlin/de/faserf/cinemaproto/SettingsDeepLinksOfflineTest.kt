@@ -119,6 +119,14 @@ class SettingsDeepLinksOfflineTest {
             FaserfDeepLink.MusicPlay(itemId = "alb-5", mode = DeepLinkPlayMode.SHUFFLE, serverId = "s1"),
             music,
         )
+        assertEquals(
+            music,
+            FaserfDeepLinks.parse("cevlon://music/play?id=alb-5&mode=shuffle&server=s1"),
+        )
+        assertEquals(
+            music,
+            FaserfDeepLinks.parse("smarthome-launcher://music/play?id=alb-5&mode=shuffle&server=s1"),
+        )
         assertNull(FaserfDeepLinks.parse("https://example.com/not-a-deeplink"))
 
         assertEquals(FaserfDeepLink.Store(), FaserfDeepLinks.parse("faserf-app://store"))

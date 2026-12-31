@@ -129,7 +129,7 @@ object BuiltInUpdateCatalog {
             kind = UpdateTargetKind.LAUNCHER_PLUGINS,
             categoryId = UpdateCategoryIds.PLUGINS,
             sourceLabel = "Media Hub API",
-            sourceRef = "/api/extensions",
+            sourceRef = "/api/v1/plugins",
         ),
         BuiltInUpdateSpec(
             id = ID_MICROG_RE,

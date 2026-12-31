@@ -12,14 +12,21 @@ import java.net.InetAddress
 
 class Wave1KernelAndBusTest {
     @Test
-    fun officialCatalogHas70UniqueSlugs() {
-        assertEquals(70, OfficialPluginCatalog.ALL.size)
-        assertEquals(70, OfficialPluginCatalog.ALL_SLUGS.size)
+    fun officialCatalogHas89UniqueSlugs() {
+        assertEquals(89, OfficialPluginCatalog.ALL.size)
+        assertEquals(89, OfficialPluginCatalog.ALL_SLUGS.size)
         assertEquals("transit", OfficialPluginCatalog.BY_SLUG.getValue(OfficialPluginCatalog.SLUG_DBF_TRANSIT).virtualAppId)
         assertEquals("transit", OfficialPluginCatalog.BY_SLUG.getValue(OfficialPluginCatalog.SLUG_BAHNVORHERSAGE).virtualAppId)
         val appStore = OfficialPluginCatalog.BY_SLUG.getValue(OfficialPluginCatalog.SLUG_APP_STORE)
         assertTrue(appStore.coreProtected)
         assertTrue(OfficialPluginCatalog.toManifest(appStore).resolvedFacets().isNotEmpty())
+        val nexScore = OfficialPluginCatalog.BY_SLUG.getValue(OfficialPluginCatalog.SLUG_NEXSCORE)
+        assertFalse(nexScore.coreProtected)
+        assertFalse(OfficialPluginCatalog.toManifest(nexScore).removable)
+        assertFalse(OfficialPluginCatalog.normalizeManifest(OfficialPluginCatalog.toManifest(nexScore)).removable)
+        val updateSources = OfficialPluginCatalog.ALL.filter { it.slug.startsWith("update-source-") }
+        assertEquals(7, updateSources.size)
+        assertTrue(updateSources.all { it.engine?.startsWith("native:") == true })
     }
 
     @Test

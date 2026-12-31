@@ -7,7 +7,7 @@ import de.faserf.plugin.PluginManifest
 import de.faserf.plugin.PluginPlatform
 
 /**
- * Pure-JVM Single Source of Truth for all 70 official Cevlon plugins
+ * Pure-JVM Single Source of Truth for all 89 official Cevlon plugins
  * shared across Android Phone, Android TV, Windows Desktop, and Mini-OS runtime hosts.
  */
 object OfficialPluginCatalog {
@@ -81,6 +81,25 @@ object OfficialPluginCatalog {
     const val SLUG_UPDATE_MORPHE = "update-source-morphe"
     const val SLUG_UPDATE_HOME_ASSISTANT = "update-source-homeassistant"
     const val SLUG_UPDATE_JELLYFIN = "update-source-jellyfin"
+    const val SLUG_CALENDAR_SYNC = "calendar-sync"
+    const val SLUG_CHAT_WEBHOOKS = "chat-webhooks"
+    const val SLUG_CLOUDFLARE = "cloudflare"
+    const val SLUG_COMPANION_ADB = "companion-adb"
+    const val SLUG_DEVICE_MESH = "device-mesh"
+    const val SLUG_DOCKER_HOST = "docker-host"
+    const val SLUG_FOCUS_DND = "focus-dnd"
+    const val SLUG_NEXTCLOUD = "nextcloud"
+    const val SLUG_RADIO_LYRICS = "radio-lyrics"
+    const val SLUG_SCRUM_BOARD = "scrum-board"
+    const val SLUG_SEARCH_SOURCE_GOOGLE = "search-source-google"
+    const val SLUG_SEARCH_SOURCE_INSTANT_ANSWERS = "search-source-instant-answers"
+    const val SLUG_SEARCH_SOURCE_LOCAL_FILES = "search-source-local-files"
+    const val SLUG_SHARED_SESSIONS = "shared-sessions"
+    const val SLUG_SMTP_OUTBOUND = "smtp-outbound"
+    const val SLUG_TIMERS_ALARMS = "timers-alarms"
+    const val SLUG_VAULTWARDEN = "vaultwarden"
+    const val SLUG_WEBHOOK_GENERIC = "webhook-generic"
+    const val SLUG_WIKI_JS = "wiki-js"
 
     data class OfficialPluginSpec(
         val slug: String,
@@ -93,6 +112,7 @@ object OfficialPluginCatalog {
         val defaultEnabled: Boolean = true,
         val engine: String? = null,
         val allowPrivateNetwork: Boolean = false,
+        val removable: Boolean = !coreProtected,
     )
 
     private val WIN_WEB = listOf(PluginPlatform.WINDOWS, PluginPlatform.WEB)
@@ -140,7 +160,7 @@ object OfficialPluginCatalog {
         OfficialPluginSpec(SLUG_KIDS_PROFILES, "Kids Profiles", PluginKind.SYSTEM_FEATURE, "system", TV_PHONE),
         OfficialPluginSpec(SLUG_OMNIDESK_PERIPHERALS, "OmniDesk & Peripherals", PluginKind.SYSTEM_FEATURE, "peripherals", WIN_WEB, virtualAppId = "omnidesk", defaultEnabled = false, allowPrivateNetwork = true),
         OfficialPluginSpec(SLUG_SWITCHCRAFT, "SwitchCraft", PluginKind.VIRTUAL_APP, "packaging", WIN_WEB, virtualAppId = "switchcraft", defaultEnabled = false),
-        OfficialPluginSpec(SLUG_NEXSCORE, "NexScore", PluginKind.VIRTUAL_APP, "games", virtualAppId = "nexscore", defaultEnabled = true),
+        OfficialPluginSpec(SLUG_NEXSCORE, "NexScore", PluginKind.VIRTUAL_APP, "games", virtualAppId = "nexscore", defaultEnabled = true, removable = false),
         OfficialPluginSpec(SLUG_SOURCE_ANDROID_OS, "Android OS Notifications", PluginKind.NOTIFICATION_SOURCE, "system", TV_PHONE, engine = "js:$SLUG_SOURCE_ANDROID_OS"),
         OfficialPluginSpec(SLUG_SOURCE_WINDOWS_OS, "Windows OS Notifications", PluginKind.NOTIFICATION_SOURCE, "system", WIN_WEB, engine = "js:$SLUG_SOURCE_WINDOWS_OS"),
         OfficialPluginSpec(SLUG_SOURCE_REDROID, "Redroid Virtual Notifications", PluginKind.NOTIFICATION_SOURCE, "cloud", engine = "js:$SLUG_SOURCE_REDROID", allowPrivateNetwork = true),
@@ -151,13 +171,13 @@ object OfficialPluginCatalog {
         OfficialPluginSpec(SLUG_HA_FOODSHARING_ALERTS, "Foodsharing Alerts", PluginKind.NOTIFICATION_SOURCE, "community", defaultEnabled = false, engine = "js:$SLUG_HA_FOODSHARING_ALERTS", allowPrivateNetwork = true),
         OfficialPluginSpec(SLUG_HA_MAIL_HUB_NOTIFY, "Mail Hub Notifications", PluginKind.NOTIFICATION_SOURCE, "communications", defaultEnabled = false, engine = "js:$SLUG_HA_MAIL_HUB_NOTIFY", allowPrivateNetwork = true),
         OfficialPluginSpec(SLUG_HA_KADERMANAGER_EVENTS, "KaderManager Events", PluginKind.NOTIFICATION_SOURCE, "sports", defaultEnabled = false, engine = "js:$SLUG_HA_KADERMANAGER_EVENTS", allowPrivateNetwork = true),
-        OfficialPluginSpec(SLUG_UPDATE_LAUNCHER_OTA, "Launcher OTA Updates", PluginKind.UPDATE_SOURCE, "system_play", engine = "js:$SLUG_UPDATE_LAUNCHER_OTA"),
-        OfficialPluginSpec(SLUG_UPDATE_ANDROID_SYSTEM, "Android OS & Stores", PluginKind.UPDATE_SOURCE, "system_play", TV_PHONE, engine = "js:$SLUG_UPDATE_ANDROID_SYSTEM"),
-        OfficialPluginSpec(SLUG_UPDATE_LAUNCHER_PLUGINS, "Launcher & Audio Plugins", PluginKind.UPDATE_SOURCE, "plugins", engine = "js:$SLUG_UPDATE_LAUNCHER_PLUGINS"),
-        OfficialPluginSpec(SLUG_UPDATE_APPS, "Apps & Stores Updater", PluginKind.UPDATE_SOURCE, "apps", engine = "js:$SLUG_UPDATE_APPS"),
-        OfficialPluginSpec(SLUG_UPDATE_MORPHE, "Morphe Updates", PluginKind.UPDATE_SOURCE, "morphe", TV_PHONE, defaultEnabled = false, engine = "js:$SLUG_UPDATE_MORPHE"),
-        OfficialPluginSpec(SLUG_UPDATE_HOME_ASSISTANT, "Home Assistant Updates", PluginKind.UPDATE_SOURCE, "home_assistant", engine = "js:$SLUG_UPDATE_HOME_ASSISTANT", allowPrivateNetwork = true),
-        OfficialPluginSpec(SLUG_UPDATE_JELLYFIN, "Jellyfin Updates", PluginKind.UPDATE_SOURCE, "jellyfin", engine = "js:$SLUG_UPDATE_JELLYFIN", allowPrivateNetwork = true),
+        OfficialPluginSpec(SLUG_UPDATE_LAUNCHER_OTA, "Launcher OTA Updates", PluginKind.UPDATE_SOURCE, "system_play", engine = "native:$SLUG_UPDATE_LAUNCHER_OTA"),
+        OfficialPluginSpec(SLUG_UPDATE_ANDROID_SYSTEM, "Android OS & Stores", PluginKind.UPDATE_SOURCE, "system_play", TV_PHONE, engine = "native:$SLUG_UPDATE_ANDROID_SYSTEM"),
+        OfficialPluginSpec(SLUG_UPDATE_LAUNCHER_PLUGINS, "Launcher & Audio Plugins", PluginKind.UPDATE_SOURCE, "plugins", engine = "native:$SLUG_UPDATE_LAUNCHER_PLUGINS"),
+        OfficialPluginSpec(SLUG_UPDATE_APPS, "Apps & Stores Updater", PluginKind.UPDATE_SOURCE, "apps", engine = "native:$SLUG_UPDATE_APPS"),
+        OfficialPluginSpec(SLUG_UPDATE_MORPHE, "Morphe Updates", PluginKind.UPDATE_SOURCE, "morphe", TV_PHONE, defaultEnabled = false, engine = "native:$SLUG_UPDATE_MORPHE"),
+        OfficialPluginSpec(SLUG_UPDATE_HOME_ASSISTANT, "Home Assistant Updates", PluginKind.UPDATE_SOURCE, "home_assistant", engine = "native:$SLUG_UPDATE_HOME_ASSISTANT", allowPrivateNetwork = true),
+        OfficialPluginSpec(SLUG_UPDATE_JELLYFIN, "Jellyfin Updates", PluginKind.UPDATE_SOURCE, "jellyfin", engine = "native:$SLUG_UPDATE_JELLYFIN", allowPrivateNetwork = true),
         OfficialPluginSpec(SLUG_ACTION_LOOP_ASSISTANT, "Action Loop Assistant", PluginKind.AUTONOMOUS_ASSISTANT, "assistant", engine = "js:$SLUG_ACTION_LOOP_ASSISTANT"),
         OfficialPluginSpec(SLUG_NOISE_JANITOR_DIGEST, "Noise Janitor & Digest", PluginKind.AUTONOMOUS_ASSISTANT, "wellbeing", engine = "js:$SLUG_NOISE_JANITOR_DIGEST"),
         OfficialPluginSpec(SLUG_OTP_PARCEL_EXTRACTOR, "OTP & Parcel Extractor", PluginKind.AUTONOMOUS_ASSISTANT, "assistant", PHONE_WIN_WEB, engine = "js:$SLUG_OTP_PARCEL_EXTRACTOR"),
@@ -172,6 +192,25 @@ object OfficialPluginCatalog {
         OfficialPluginSpec(SLUG_PHONE_LINK, "Phone Link", PluginKind.SYSTEM_FEATURE, "connectivity", TV_PHONE_WIN, allowPrivateNetwork = true),
         OfficialPluginSpec(SLUG_OIDC_ACCOUNT_SYNC, "OIDC Account Sync", PluginKind.SYSTEM_FEATURE, "connectivity", allowPrivateNetwork = true),
         OfficialPluginSpec(SLUG_TV_STUDIO, "TV Studio", PluginKind.SYSTEM_FEATURE, "personalization", TV_WIN),
+        OfficialPluginSpec(SLUG_CALENDAR_SYNC, "Calendar Sync", PluginKind.INTERFACE, "productivity", defaultEnabled = false, engine = "js:$SLUG_CALENDAR_SYNC"),
+        OfficialPluginSpec(SLUG_CHAT_WEBHOOKS, "Chat Webhooks", PluginKind.INTERFACE, "notifications", defaultEnabled = false),
+        OfficialPluginSpec(SLUG_CLOUDFLARE, "Cloudflare", PluginKind.INTERFACE, "infrastructure", defaultEnabled = false),
+        OfficialPluginSpec(SLUG_COMPANION_ADB, "Companion & Wireless ADB Bridge", PluginKind.SYSTEM_FEATURE, "system"),
+        OfficialPluginSpec(SLUG_DEVICE_MESH, "Device Mesh & Presence", PluginKind.SYSTEM_FEATURE, "system"),
+        OfficialPluginSpec(SLUG_DOCKER_HOST, "Docker Host", PluginKind.INTERFACE, "infrastructure", defaultEnabled = false),
+        OfficialPluginSpec(SLUG_FOCUS_DND, "Focus & Do Not Disturb", PluginKind.SYSTEM_FEATURE, "wellbeing", defaultEnabled = false),
+        OfficialPluginSpec(SLUG_NEXTCLOUD, "Nextcloud", PluginKind.INTERFACE, "infrastructure", defaultEnabled = false, engine = "js:$SLUG_NEXTCLOUD"),
+        OfficialPluginSpec(SLUG_RADIO_LYRICS, "Radio & Synchronized Lyrics", PluginKind.SYSTEM_FEATURE, "media"),
+        OfficialPluginSpec(SLUG_SCRUM_BOARD, "Scrum Board & Kanban", PluginKind.SYSTEM_FEATURE, "productivity"),
+        OfficialPluginSpec(SLUG_SEARCH_SOURCE_GOOGLE, "Google Search & In-App Deep Search", PluginKind.SYSTEM_FEATURE, "system"),
+        OfficialPluginSpec(SLUG_SEARCH_SOURCE_INSTANT_ANSWERS, "Instant Answers & Converters", PluginKind.SYSTEM_FEATURE, "system"),
+        OfficialPluginSpec(SLUG_SEARCH_SOURCE_LOCAL_FILES, "Local Files, Calendar & System Settings", PluginKind.SYSTEM_FEATURE, "system", TV_PHONE_WIN),
+        OfficialPluginSpec(SLUG_SHARED_SESSIONS, "Shared Sessions & Guest Links", PluginKind.SYSTEM_FEATURE, "system"),
+        OfficialPluginSpec(SLUG_SMTP_OUTBOUND, "SMTP Outbound", PluginKind.INTERFACE, "notifications", defaultEnabled = false),
+        OfficialPluginSpec(SLUG_TIMERS_ALARMS, "Timers & Alarms", PluginKind.SYSTEM_FEATURE, "productivity"),
+        OfficialPluginSpec(SLUG_VAULTWARDEN, "Vaultwarden", PluginKind.INTERFACE, "connectivity", defaultEnabled = false, engine = "js:$SLUG_VAULTWARDEN"),
+        OfficialPluginSpec(SLUG_WEBHOOK_GENERIC, "Generic Webhook", PluginKind.INTERFACE, "automation", defaultEnabled = false),
+        OfficialPluginSpec(SLUG_WIKI_JS, "Wiki.js", PluginKind.INTERFACE, "productivity", defaultEnabled = false, engine = "js:$SLUG_WIKI_JS"),
     )
 
     val ALL_SLUGS: Set<String> = ALL.map { it.slug }.toSet()
@@ -185,7 +224,7 @@ object OfficialPluginCatalog {
             version = "1.0.0",
             schemaVersion = "2.1",
             builtin = true,
-            removable = !spec.coreProtected,
+            removable = if (spec.coreProtected) false else spec.removable,
             coreProtected = spec.coreProtected,
             defaultEnabled = spec.defaultEnabled,
             availability = if (spec.defaultEnabled) PluginAvailability.DEFAULT_ON else PluginAvailability.OPT_IN,
@@ -206,7 +245,7 @@ object OfficialPluginCatalog {
         return manifest.copy(
             builtin = true,
             coreProtected = isCore,
-            removable = !isCore,
+            removable = if (isCore) false else manifest.removable,
             defaultEnabled = resolvedDefault,
             availability = if (resolvedDefault) PluginAvailability.DEFAULT_ON else PluginAvailability.OPT_IN,
             engine = manifest.engine.ifBlank { spec.engine ?: "native:${spec.slug}" },

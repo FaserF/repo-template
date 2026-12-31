@@ -934,6 +934,42 @@
       ],
       "shareTargetMimeTypes": [],
       "enabledByDefault": true
+    },
+    {
+      "id": "transit",
+      "virtualPackage": "de.faserf.virtual.transit",
+      "title": "Transit",
+      "shortTitle": "Transit",
+      "subtitle": "Live departures, delays & commute buffer",
+      "category": "HERMES_LIFESTYLE",
+      "iconKey": "transit",
+      "accentColorHex": "#0284C7",
+      "backgroundColorHex": "#041524",
+      "pwaSubdomainSlug": "transit",
+      "webRoute": "apps",
+      "webTab": "integrations",
+      "hasSystemAlias": false,
+      "supportsPhone": true,
+      "supportsTv": true,
+      "supportsOffline": false,
+      "defaultAliasOnPhone": false,
+      "defaultAliasOnTv": false,
+      "notificationChannel": {
+        "channelId": "vapp_transit",
+        "groupId": "group_vapp_hermes",
+        "importance": "default",
+        "supportsLiveUpdates": true,
+        "supportsBubbles": false,
+        "supportsBadge": true
+      },
+      "shortcuts": [
+        {
+          "id": "transit_departures",
+          "label": "Live Departures",
+          "deepLinkUri": "faserf-app://transit"
+        }
+      ],
+      "shareTargetMimeTypes": []
     }
   ],
   "pluginSubApps": [

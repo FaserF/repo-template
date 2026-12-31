@@ -102,6 +102,7 @@ data class ExternalJellyfinIntentSpec(
  */
 object FaserfDeepLinks {
     const val SCHEME = "faserf-app"
+    val ACCEPTED_SCHEMES: Set<String> = setOf(SCHEME, "cevlon", "smarthome-launcher")
 
     fun parse(rawUri: String?): FaserfDeepLink? {
         if (rawUri.isNullOrBlank()) return null
@@ -110,7 +111,8 @@ object FaserfDeepLinks {
         } catch (_: IllegalArgumentException) {
             return null
         }
-        if (!SCHEME.equals(uri.scheme, ignoreCase = true)) return null
+        val scheme = uri.scheme?.lowercase() ?: return null
+        if (scheme !in ACCEPTED_SCHEMES) return null
         val host = uri.host?.lowercase() ?: return null
         val segments = uri.path.orEmpty().trim('/').split('/').filter { it.isNotEmpty() }
         val params = parseQuery(uri.rawQuery)
