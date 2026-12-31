@@ -10,7 +10,7 @@ import sys
 
 import yaml
 
-__version__ = "12.7.3"
+__version__ = "12.7.4"
 
 VALID_LEVEL_TOKENS = {"trace", "debug", "info", "notice", "warning", "error", "fatal"}
 RAW_ECHO_RE = re.compile(r"^\s*echo(?:\s+-[enE]+)?\s+(.*)$")

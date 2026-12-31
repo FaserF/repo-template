@@ -24,7 +24,7 @@ except ImportError:
         return bool(m and int(m.group(1)) > 0)
 
 
-__version__ = "12.7.3"
+__version__ = "12.7.4"
 
 
 def _parse_ver_tuple(ver: str) -> tuple[int, int, int, int]:
