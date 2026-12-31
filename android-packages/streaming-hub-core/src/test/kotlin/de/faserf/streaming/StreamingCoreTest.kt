@@ -42,7 +42,7 @@ class StreamingCoreTest {
 
         val desktopTarget = StreamingDeepLinkBuilder.buildForTitle(netflixTitle, StreamingPlatform.WINDOWS_DESKTOP)
         assertEquals("https://www.netflix.com/title/80057281", desktopTarget.primaryUri)
-        assertTrue(desktopTarget.preferredPackages.isEmpty())
+        assertEquals(listOf("netflix://", "https://www.netflix.com/browse"), desktopTarget.preferredPackages)
         assertNull(desktopTarget.storeUri)
 
         val searchUrl = StreamingDeepLinkBuilder.buildSearchUrl(StreamingService.PRIME_VIDEO, "The Boys")

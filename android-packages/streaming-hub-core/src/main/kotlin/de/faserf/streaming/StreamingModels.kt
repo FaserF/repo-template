@@ -12,6 +12,7 @@ enum class StreamingService(
     val phonePackages: List<String>,
     val webHomeUrl: String,
     val accentHex: Long,
+    val windowsTargets: List<String> = listOf(webHomeUrl),
 ) {
     DISNEY_PLUS(
         id = "disney_plus",
@@ -21,6 +22,7 @@ enum class StreamingService(
         phonePackages = listOf("com.disney.disneyplus"),
         webHomeUrl = "https://www.disneyplus.com/home",
         accentHex = 0xFF113CCFL,
+        windowsTargets = listOf("disneyplus://", "https://www.disneyplus.com/home"),
     ),
     PRIME_VIDEO(
         id = "prime_video",
@@ -30,6 +32,7 @@ enum class StreamingService(
         phonePackages = listOf("com.amazon.avod.thirdpartyclient", "com.amazon.amazonvideo.livingroom"),
         webHomeUrl = "https://www.primevideo.com/",
         accentHex = 0xFF00A8E1L,
+        windowsTargets = listOf("primevideo://", "https://www.primevideo.com/"),
     ),
     NETFLIX(
         id = "netflix",
@@ -39,6 +42,7 @@ enum class StreamingService(
         phonePackages = listOf("com.netflix.mediaclient", "com.netflix.ninja"),
         webHomeUrl = "https://www.netflix.com/browse",
         accentHex = 0xFFE50914L,
+        windowsTargets = listOf("netflix://", "https://www.netflix.com/browse"),
     ),
     ;
 
@@ -48,7 +52,7 @@ enum class StreamingService(
     fun packagesFor(platform: StreamingPlatform): List<String> = when (platform) {
         StreamingPlatform.ANDROID_TV -> tvPackages
         StreamingPlatform.ANDROID_PHONE -> phonePackages
-        StreamingPlatform.WINDOWS_DESKTOP -> emptyList()
+        StreamingPlatform.WINDOWS_DESKTOP -> windowsTargets
     }
 
     companion object {

@@ -66,7 +66,7 @@ object StreamingDeepLinkBuilder {
             primaryUri = primaryUri,
             fallbackUri = fallbackUri,
             preferredPackages = pkgs,
-            storeUri = pkgs.firstOrNull()?.let { "market://details?id=$it" },
+            storeUri = if (platform == StreamingPlatform.WINDOWS_DESKTOP) null else pkgs.firstOrNull()?.let { "market://details?id=$it" },
             searchQuery = title.title.trim(),
         )
     }
@@ -82,7 +82,7 @@ object StreamingDeepLinkBuilder {
             primaryUri = service.webHomeUrl,
             fallbackUri = service.webHomeUrl,
             preferredPackages = pkgs,
-            storeUri = pkgs.firstOrNull()?.let { "market://details?id=$it" },
+            storeUri = if (platform == StreamingPlatform.WINDOWS_DESKTOP) null else pkgs.firstOrNull()?.let { "market://details?id=$it" },
         )
     }
 
@@ -99,7 +99,7 @@ object StreamingDeepLinkBuilder {
             primaryUri = searchUrl,
             fallbackUri = searchUrl,
             preferredPackages = pkgs,
-            storeUri = pkgs.firstOrNull()?.let { "market://details?id=$it" },
+            storeUri = if (platform == StreamingPlatform.WINDOWS_DESKTOP) null else pkgs.firstOrNull()?.let { "market://details?id=$it" },
         )
     }
 

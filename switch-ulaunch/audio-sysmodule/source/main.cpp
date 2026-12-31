@@ -205,15 +205,22 @@ int main(int argc, char** argv) {
     int stream_fd = -1;
 
     while (true) {
+        const std::string prev_url = st.url;
+        const std::string prev_token = !st.token.empty() ? st.token : cfg.device_token;
+        const bool prev_playing = st.playing;
         if (read_and_consume_cmd(st, cfg)) {
             cevlon::config::load_config(kConfigPath, cfg);
-            if (stream_fd >= 0) { close(stream_fd); stream_fd = -1; }
-            if (st.playing && !st.paused && !st.url.empty()) {
-                const std::string tok = !st.token.empty() ? st.token : cfg.device_token;
-                stream_fd = open_pcm_stream(st.url, tok);
-                if (stream_fd < 0) {
-                    st.playing = false;
-                    write_state_atomic(st);
+            const std::string tok = !st.token.empty() ? st.token : cfg.device_token;
+            if (!st.playing) {
+                if (stream_fd >= 0) { close(stream_fd); stream_fd = -1; }
+            } else if (st.url != prev_url || tok != prev_token || !prev_playing || stream_fd < 0) {
+                if (stream_fd >= 0) { close(stream_fd); stream_fd = -1; }
+                if (!st.paused && !st.url.empty()) {
+                    stream_fd = open_pcm_stream(st.url, tok);
+                    if (stream_fd < 0) {
+                        st.playing = false;
+                        write_state_atomic(st);
+                    }
                 }
             }
         }
