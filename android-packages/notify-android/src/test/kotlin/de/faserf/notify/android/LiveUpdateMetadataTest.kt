@@ -52,4 +52,26 @@ class LiveUpdateMetadataTest {
         assertEquals(80, meta.totalSegmentLength)
         assertEquals(80, meta.clampedProgress)
     }
+
+    @Test
+    fun refusesPromotionForSensitiveOrBlankTitleNotifications() {
+        val sensitive = RichNotificationRequest(
+            notificationId = 44,
+            title = "OTP Code",
+            body = "123456",
+            ongoing = true,
+            sensitive = true,
+            promotedShortText = "OTP",
+        )
+        assertFalse(RichNotificationDispatcher.buildLiveUpdateMetadata(sensitive, apiLevel = 36).isPromoted)
+
+        val blankTitle = RichNotificationRequest(
+            notificationId = 45,
+            title = "   ",
+            body = "Running",
+            ongoing = true,
+            promotedShortText = "1h",
+        )
+        assertFalse(RichNotificationDispatcher.buildLiveUpdateMetadata(blankTitle, apiLevel = 36).isPromoted)
+    }
 }

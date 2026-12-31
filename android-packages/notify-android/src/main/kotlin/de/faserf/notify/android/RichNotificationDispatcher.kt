@@ -76,6 +76,7 @@ data class RichNotificationRequest(
     val smallIconRes: Int = 0,
     val subText: String = "",
     val groupSummaryTitle: String = "",
+    val category: String = "",
 ) {
     companion object {
         const val ACTION_NOTIFY_BUTTON = "de.faserf.notify.ACTION_BUTTON"
@@ -116,7 +117,11 @@ object RichNotificationDispatcher {
         val totalSeg = req.progressSegments.filter { it.length > 0 }.sumOf { it.length }
         val max = if (totalSeg > 0) totalSeg else req.progressMax.coerceAtLeast(1)
         val clamped = req.progress?.coerceIn(0, max)
-        val promoted = apiLevel >= 36 && req.ongoing && shortText.isNotEmpty()
+        val promoted = apiLevel >= 36 &&
+            req.ongoing &&
+            !req.sensitive &&
+            req.title.isNotBlank() &&
+            shortText.isNotEmpty()
         return LiveUpdateMetadata(
             isPromoted = promoted,
             shortCriticalText = if (promoted) shortText else "",
@@ -222,11 +227,15 @@ object RichNotificationDispatcher {
         val meta = buildLiveUpdateMetadata(req, if (canPromote) Build.VERSION.SDK_INT else 35)
         val smallIcon = if (req.smallIconRes != 0) req.smallIconRes else Android18StyleBuilder.resolveDefaultSmallIcon(context)
         val summaryTitle = Android18StyleBuilder.resolveGroupSummaryTitle(req.groupKey.orEmpty(), req.groupSummaryTitle)
-        if (req.style == NotificationStyle.PROGRESS && Build.VERSION.SDK_INT >= 36 && req.imageBitmap == null) {
+        val shouldUseNativeProgress = Build.VERSION.SDK_INT >= 36 &&
+            req.imageBitmap == null &&
+            (req.style == NotificationStyle.PROGRESS || (meta.isPromoted && (req.progress != null || req.progressIndeterminate)))
+        if (shouldUseNativeProgress) {
             val native = Android18StyleBuilder.buildNativeProgressNotification(context, channelId, req, meta, smallIcon)
             if (native != null) {
                 if (!req.tag.isNullOrBlank()) nm.notify(req.tag, req.notificationId, native) else nm.notify(req.notificationId, native)
-                if (!req.groupKey.isNullOrBlank()) {
+                // Do not wrap promoted Live Updates in a group summary; Pixel AOD/chip promotion can be suppressed.
+                if (!meta.isPromoted && !req.groupKey.isNullOrBlank()) {
                     Android18StyleBuilder.postGroupSummary(context, channelId, req.groupKey, summaryTitle, req.title, req.timeoutMs)
                 }
                 return
@@ -252,7 +261,11 @@ object RichNotificationDispatcher {
             )
         req.accentColorArgb?.let(builder::setColor)
         if (req.subText.isNotBlank()) builder.setSubText(req.subText)
-        if (req.sensitive) builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+        if (req.sensitive) {
+            builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+        } else if (req.ongoing || meta.isPromoted) {
+            builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+        }
         if (req.ongoing && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             builder.setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
         }
@@ -305,7 +318,7 @@ object RichNotificationDispatcher {
             builder.addAction(ab.build())
         }
         if (!req.tag.isNullOrBlank()) nm.notify(req.tag, req.notificationId, builder.build()) else nm.notify(req.notificationId, builder.build())
-        if (!req.groupKey.isNullOrBlank()) {
+        if (!meta.isPromoted && !req.groupKey.isNullOrBlank()) {
             Android18StyleBuilder.postGroupSummary(context, channelId, req.groupKey, summaryTitle, req.title, req.timeoutMs)
         }
     }

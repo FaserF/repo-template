@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.notify.eyecare
 
+import de.faserf.notify.HumanDurationFormatter
 import de.faserf.notify.NotificationEnvelope
 import de.faserf.notify.NotifyAction
 import de.faserf.notify.TriageTier
@@ -197,10 +198,20 @@ class MindfulSessionTracker(
             german -> tipsDe[tipCursor++ % tipsDe.size]
             else -> tipsEn[tipCursor++ % tipsEn.size]
         }
+        val dur = HumanDurationFormatter.formatMinutes(sessionMin, german)
+        val hasSession = sessionMin > 0
         val title = if (isTv) {
-            if (german) "Kurze TV-Pause?" else "Time for a quick TV break?"
+            if (german) {
+                if (hasSession) "Kurze TV-Pause? Nach $dur" else "Kurze TV-Pause?"
+            } else {
+                if (hasSession) "Quick TV break? After $dur" else "Time for a quick TV break?"
+            }
         } else {
-            if (german) "Kurze Augenpause?" else "Time for an eye break?"
+            if (german) {
+                if (hasSession) "Augenpause? Nach $dur" else "Kurze Augenpause?"
+            } else {
+                if (hasSession) "Eye break? After $dur" else "Time for an eye break?"
+            }
         }
         return NotificationEnvelope(
             id = idOverride.ifBlank { "wellbeing_break_unified" },

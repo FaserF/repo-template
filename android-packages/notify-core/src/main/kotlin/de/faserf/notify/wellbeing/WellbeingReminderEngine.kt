@@ -5,6 +5,7 @@ import de.faserf.notify.AndroidNotificationExtras
 import de.faserf.notify.EscalationPreset
 import de.faserf.notify.EscalationSpec
 import de.faserf.notify.EscalationTier
+import de.faserf.notify.HumanDurationFormatter
 import de.faserf.notify.NotificationEnvelope
 import de.faserf.notify.NotificationSource
 import de.faserf.notify.NotificationStyle
@@ -328,10 +329,11 @@ object WellbeingReminderEngine {
                 ),
             )
             if (distinct.any { EscalationEngine.canSnooze(it.escalation) }) {
+                val snoozeLabel = HumanDurationFormatter.formatMinutes(snoozeMins, isGerman)
                 add(
                     NotifyAction(
                         id = "wb:snooze:$kindsWire:$snoozeMins",
-                        label = if (isGerman) "$snoozeMins Min" else "$snoozeMins min",
+                        label = snoozeLabel,
                         semanticAction = "snooze",
                     ),
                 )
@@ -395,26 +397,70 @@ object WellbeingReminderEngine {
         }
     }
 
-    private fun copyFor(kind: WellbeingKind, elapsedMin: Int, de: Boolean): Triple<String, String, String> = when (kind) {
-        WellbeingKind.STAND_UP -> if (de) {
-            Triple("Zeit aufzustehen", "Kurz aufstehen, strecken und Haltung lockern.", "Wohlbefinden")
-        } else {
-            Triple("Time to stand up", "Stand up briefly, stretch, and reset your posture.", "Wellbeing")
-        }
-        WellbeingKind.EYE_CARE_20_20_20 -> if (de) {
-            Triple("20-20-20 Augenpause", "20 Sek. entspannt ca. 6 m in die Ferne schauen.", "Augenpause")
-        } else {
-            Triple("20-20-20 eye break", "Rest your eyes for 20 s — look about 6 m away.", "Eye care")
-        }
-        WellbeingKind.HYDRATION_STRETCH -> if (de) {
-            Triple("Wasser & Dehnen", "Ein Glas Wasser trinken und kurz die Schultern lockern.", "Wohlbefinden")
-        } else {
-            Triple("Hydrate & stretch", "Drink a glass of water and loosen your shoulders.", "Wellbeing")
-        }
-        WellbeingKind.SHORTS_LIMIT -> if (de) {
-            Triple("Shorts-Limit erreicht", "$elapsedMin Min. Kurzvideos — Zeit für eine kurze Pause.", "Shorts")
-        } else {
-            Triple("Shorts limit reached", "$elapsedMin min of short video — time for a quick break.", "Shorts")
+    private fun copyFor(kind: WellbeingKind, elapsedMin: Int, de: Boolean): Triple<String, String, String> {
+        val dur = HumanDurationFormatter.formatMinutes(elapsedMin, de)
+        val hasElapsed = elapsedMin > 0
+        return when (kind) {
+            WellbeingKind.STAND_UP -> if (de) {
+                val body = if (hasElapsed) {
+                    "Du bist seit $dur aktiv. Kurz aufstehen, strecken und Haltung lockern."
+                } else {
+                    "Kurz aufstehen, strecken und Haltung lockern."
+                }
+                Triple("Zeit aufzustehen", body, "Wohlbefinden")
+            } else {
+                val body = if (hasElapsed) {
+                    "Active for $dur. Stand up briefly, stretch, and reset your posture."
+                } else {
+                    "Stand up briefly, stretch, and reset your posture."
+                }
+                Triple("Time to stand up", body, "Wellbeing")
+            }
+            WellbeingKind.EYE_CARE_20_20_20 -> if (de) {
+                val body = if (hasElapsed) {
+                    "Nach $dur Bildschirmzeit: 20 Sek. entspannt ca. 6 m in die Ferne schauen."
+                } else {
+                    "20 Sek. entspannt ca. 6 m in die Ferne schauen."
+                }
+                Triple("20-20-20 Augenpause", body, "Augenpause")
+            } else {
+                val body = if (hasElapsed) {
+                    "After $dur of screen time: rest your eyes for 20 s — look about 6 m away."
+                } else {
+                    "Rest your eyes for 20 s — look about 6 m away."
+                }
+                Triple("20-20-20 eye break", body, "Eye care")
+            }
+            WellbeingKind.HYDRATION_STRETCH -> if (de) {
+                val body = if (hasElapsed) {
+                    "Seit $dur am Bildschirm: Ein Glas Wasser trinken und kurz die Schultern lockern."
+                } else {
+                    "Ein Glas Wasser trinken und kurz die Schultern lockern."
+                }
+                Triple("Wasser & Dehnen", body, "Wohlbefinden")
+            } else {
+                val body = if (hasElapsed) {
+                    "On screen for $dur: drink a glass of water and loosen your shoulders."
+                } else {
+                    "Drink a glass of water and loosen your shoulders."
+                }
+                Triple("Hydrate & stretch", body, "Wellbeing")
+            }
+            WellbeingKind.SHORTS_LIMIT -> if (de) {
+                val body = if (hasElapsed) {
+                    "Du schaust seit $dur Kurzvideos — Zeit für eine bewusste Pause."
+                } else {
+                    "Zeit für eine bewusste Pause von Kurzvideos."
+                }
+                Triple("Shorts-Limit erreicht", body, "Shorts")
+            } else {
+                val body = if (hasElapsed) {
+                    "Watching short video for $dur — time for a mindful break."
+                } else {
+                    "Time for a mindful break from short video."
+                }
+                Triple("Shorts limit reached", body, "Shorts")
+            }
         }
     }
 }

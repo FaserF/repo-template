@@ -128,6 +128,8 @@ object Android18StyleBuilder {
                 .setOngoing(req.ongoing)
                 .setAutoCancel(!req.ongoing)
                 .setOnlyAlertOnce(req.ongoing)
+                .setColorized(false) // Android 16+ silently rejects promotion if colorized is true.
+                .setVisibility(if (req.sensitive) Notification.VISIBILITY_PRIVATE else Notification.VISIBILITY_PUBLIC)
                 .setExtras(
                     Bundle().apply {
                         if (meta.isPromoted) {
@@ -139,12 +141,14 @@ object Android18StyleBuilder {
             if (req.subText.isNotBlank()) nb.setSubText(req.subText)
             val resolvedContentIntent = req.contentIntent ?: defaultLaunchPendingIntent(context, req.notificationId)
             if (resolvedContentIntent != null) nb.setContentIntent(resolvedContentIntent)
-            if (!req.groupKey.isNullOrBlank()) nb.setGroup(req.groupKey)
+            if (!req.groupKey.isNullOrBlank() && !meta.isPromoted) nb.setGroup(req.groupKey)
             if (req.timeoutMs > 0L) nb.setTimeoutAfter(req.timeoutMs)
             req.accentColorArgb?.let(nb::setColor)
             if (req.chronometerMs != null) {
                 nb.setUsesChronometer(true).setWhen(req.chronometerMs).setShowWhen(true)
                 nb.setChronometerCountDown(req.chronometerCountdown)
+            } else {
+                nb.setWhen(System.currentTimeMillis()).setShowWhen(true)
             }
             val style = Notification.ProgressStyle()
             val segs = req.progressSegments.filter { it.length > 0 }
@@ -159,6 +163,16 @@ object Android18StyleBuilder {
             } else {
                 style.setProgressSegments(listOf(Notification.ProgressStyle.Segment(meta.totalSegmentLength)))
             }
+            val pts = req.progressPoints.filter { it.position in 0..meta.totalSegmentLength }
+            if (pts.isNotEmpty()) {
+                style.setProgressPoints(
+                    pts.map { p ->
+                        Notification.ProgressStyle.Point(p.position).apply {
+                            p.colorArgb?.let { runCatching { setColor(it) } }
+                        }
+                    },
+                )
+            }
             if (meta.clampedProgress != null && !req.progressIndeterminate) {
                 style.setProgress(meta.clampedProgress)
             } else {
@@ -171,9 +185,12 @@ object Android18StyleBuilder {
                 }
             }
             nb.setStyle(style)
-            if (meta.isPromoted) nb.setShortCriticalText(meta.shortCriticalText)
-            if (req.sensitive) nb.setVisibility(Notification.VISIBILITY_PRIVATE)
-            if (!req.silent) nb.setCategory(Notification.CATEGORY_REMINDER)
+            if (meta.isPromoted) {
+                nb.setRequestPromotedOngoing(true)
+                nb.setShortCriticalText(meta.shortCriticalText)
+            }
+            val resolvedCategory = req.category.ifBlank { Notification.CATEGORY_PROGRESS }
+            nb.setCategory(resolvedCategory)
             req.actions.take(3).forEachIndexed { idx, act ->
                 val intent = Intent(req.actionBroadcastAction).apply {
                     val pkg = req.actionReceiverPackage?.takeIf(String::isNotBlank) ?: context.packageName
