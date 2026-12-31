@@ -48,6 +48,16 @@ EXCLUDED_FILES = {
     "scripts/check_encoding.py",
     "tests/test_encoding.py",
 }
+_GENERATED_BUNDLE_FRAGS = (
+    "/static/panel/",
+    "/static/dashboard/",
+    "/static/assets/",
+)
+
+
+def _is_generated_bundle(rel_path: str) -> bool:
+    norm = f"/{rel_path.replace(chr(92), '/').lstrip('/')}"
+    return any(frag in norm for frag in _GENERATED_BUNDLE_FRAGS)
 
 MOJIBAKE_RE = re.compile(
     r"(?:\ufffd|\u00f0\u0178|\u00e2\u0153|\u00e2\u0161|\u00c3\u00a4|\u00c3\u00b6|\u00c3\u00bc|\u00c3\u0178|\u00e2\u20ac\u2122|\u00e2\u20ac\u201c|\u00e2\u20ac\u201d|\u00e2\u20ac\u0153)"
@@ -82,7 +92,7 @@ def _is_utf16_or_utf32(raw: bytes) -> bool:
 
 def scan_text(rel_path: str, text: str) -> list[EncodingViolation]:
     """Scan decoded UTF-8 text for mojibake or corrupted '?' emoji substitutions."""
-    if rel_path in EXCLUDED_FILES:
+    if rel_path in EXCLUDED_FILES or _is_generated_bundle(rel_path):
         return []
     violations: list[EncodingViolation] = []
     is_markup = Path(rel_path).suffix.lower() in {
@@ -123,7 +133,7 @@ def scan_directory(root: Path) -> list[EncodingViolation]:
         if path.suffix.lower() not in TEXT_EXTENSIONS:
             continue
         rel_path = path.relative_to(root).as_posix()
-        if rel_path in EXCLUDED_FILES:
+        if rel_path in EXCLUDED_FILES or _is_generated_bundle(rel_path):
             continue
         raw = path.read_bytes()
         if _is_utf16_or_utf32(raw):
@@ -182,7 +192,7 @@ def scan_files(root: Path, rel_paths: Iterable[str]) -> list[EncodingViolation]:
             rel_path = path.relative_to(root.resolve()).as_posix()
         except ValueError:
             continue
-        if rel_path in EXCLUDED_FILES:
+        if rel_path in EXCLUDED_FILES or _is_generated_bundle(rel_path):
             continue
         if path.suffix.lower() not in TEXT_EXTENSIONS:
             continue

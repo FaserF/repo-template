@@ -293,6 +293,15 @@ export const VIRTUAL_SUBAPP_APPS: readonly VirtualSubAppSpec[] = [
     ],
     shareTargetMimeTypes: [],
   },
+  {
+    id: "transit", virtualPackage: "de.faserf.virtual.transit", title: "Transit", shortTitle: "Transit",
+    subtitle: "Live departures, delays & commute buffer", category: "HERMES_LIFESTYLE", iconKey: "transit",
+    accentColorHex: "#0284C7", backgroundColorHex: "#041524", pwaSubdomainSlug: "transit",
+    webRoute: "apps", webTab: "integrations", hasSystemAlias: false, supportsPhone: true, supportsTv: true, supportsOffline: false,
+    notificationChannel: nc("transit", "group_vapp_hermes", "default", true, false, true),
+    shortcuts: [sc("transit_departures", "Live Departures", "faserf-app://transit")],
+    shareTargetMimeTypes: [],
+  },
 ];
 
 export const PLUGIN_SUBAPP_APPS: readonly VirtualSubAppSpec[] = [
