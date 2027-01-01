@@ -92,7 +92,7 @@ internal fun MiniPlayerTopContextRow(
                     append(cleanAppLabel)
                 }
                 if (envelope.targetDeviceKind != TargetDeviceKind.LOCAL && !envelope.isPlaying) {
-                    append(" · Paused")
+                    append(if (envelope.title.isNotBlank()) " · Paused" else " · Idle")
                 }
             }
             Surface(
