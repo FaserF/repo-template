@@ -91,6 +91,9 @@ def main() -> int:
                 payload = parsed
     except (OSError, ValueError) as exc:
         logger.debug("Ignoring stdin read error in SessionStart hook: %s", exc)
+    from hook_mascot_tracker import notify_mascot_event
+
+    notify_mascot_event("SessionStart", payload)
     msg = "\n".join(build_session_notices(payload))
     print(json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": msg}}]}, ensure_ascii=False))
     return 0

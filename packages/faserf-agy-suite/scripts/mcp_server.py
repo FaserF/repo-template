@@ -395,10 +395,11 @@ def _call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
     if wf_res is not None:
         return wf_res
     from mcp_control_handlers import handle_control_mcp_tool
+    from mcp_mascot_handlers import handle_mascot_mcp_tool
 
-    ctrl_res = handle_control_mcp_tool(name, args)
-    if ctrl_res is not None:
-        return ctrl_res
+    extra_res = handle_mascot_mcp_tool(name, args) or handle_control_mcp_tool(name, args)
+    if extra_res is not None:
+        return extra_res
     raise ValueError(f"Unknown tool: {name}")
 
 
@@ -471,6 +472,9 @@ def _handle_and_reply(req: dict[str, Any]) -> None:
 
 
 def main() -> int:
+    from mascot_wallpaper import start_wallpaper_clock
+
+    start_wallpaper_clock()
     try:
         with ThreadPoolExecutor(max_workers=8) as pool:
             for line in sys.stdin:

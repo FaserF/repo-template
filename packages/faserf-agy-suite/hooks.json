@@ -68,5 +68,32 @@
         "timeout": 15
       }
     ]
+  },
+  "faserf-agy-suite-mascot-tracker": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./scripts/hook_mascot_tracker.py PreToolUse",
+            "timeout": 2
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./scripts/hook_mascot_tracker.py PostToolUse",
+            "timeout": 2
+          }
+        ]
+      }
+    ]
   }
 }

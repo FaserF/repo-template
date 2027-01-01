@@ -60,6 +60,7 @@ export function bootSuiteApp(createBridge) {
   const swarmUi = typeof createSwarmTabHelpers === "function" ? createSwarmTabHelpers(esc) : null;
   const missionUi = typeof createMissionHelpers === "function" ? createMissionHelpers(esc) : null;
   const logAuditUi = typeof createLogAuditHelpers === "function" ? createLogAuditHelpers(esc) : null;
+  const mascotUi = typeof createMascotHelpers === "function" ? createMascotHelpers(esc) : null;
   const toast = (msg, isErr = false) => {
     const el = document.getElementById("toast");
     if (!el) return;
@@ -285,7 +286,7 @@ export function bootSuiteApp(createBridge) {
   function renderTheme(mods) {
     const rs = mods.repo_scaffold || { enabled: true, template_repo: "FaserF/repo-template", default_visibility: "private" };
     return `<div class="card faserf-glass-refractive"><div class="row"><strong>Auto Repo-Template Scaffolding (opt-out)</strong><input type="checkbox" id="rs-en" aria-label="Enable auto repo-template scaffolding" ${rs.enabled !== false ? "checked" : ""} /></div><div class="row"><span>Template Repository</span><input id="rs-tpl" aria-label="Template repository" value="${esc(rs.template_repo || "FaserF/repo-template")}" style="width:220px" /></div><div class="row"><span>Default Visibility</span><select id="rs-vis" aria-label="Default repository visibility"><option value="private" ${rs.default_visibility !== "public" && rs.default_visibility !== "internal" ? "selected" : ""}>private</option><option value="internal" ${rs.default_visibility === "internal" ? "selected" : ""}>internal</option><option value="public" ${rs.default_visibility === "public" ? "selected" : ""}>public</option></select></div><div class="muted">When enabled, new repositories created inside AGY use this template by default (soft rule + CLI/MCP).</div></div>
-      <div class="card faserf-glass-refractive"><div class="row"><span>Enable FaserF Themes (opt-out)</span><input type="checkbox" id="th-en" aria-label="Enable FaserF themes" ${mods.theme.enabled ? "checked" : ""} /></div><div class="row"><span>Variant</span><select id="th-var" aria-label="Theme variant"><option value="faserf-dark" ${mods.theme.variant === "faserf-dark" ? "selected" : ""}>FaserF Dark</option><option value="faserf-light" ${mods.theme.variant === "faserf-light" ? "selected" : ""}>FaserF Light</option><option value="faserf-oled" ${mods.theme.variant === "faserf-oled" ? "selected" : ""}>FaserF OLED</option></select></div><div class="row"><span>Mascot Scene</span><button type="button" class="ghost" id="btn-scene">Refresh Scene</button></div></div>`;
+      <div class="card faserf-glass-refractive"><div class="row"><span>Enable FaserF Themes (opt-out)</span><input type="checkbox" id="th-en" aria-label="Enable FaserF themes" ${mods.theme.enabled ? "checked" : ""} /></div><div class="row"><span>Variant</span><select id="th-var" aria-label="Theme variant"><option value="faserf-dark" ${mods.theme.variant === "faserf-dark" ? "selected" : ""}>FaserF Dark</option><option value="faserf-light" ${mods.theme.variant === "faserf-light" ? "selected" : ""}>FaserF Light</option><option value="faserf-oled" ${mods.theme.variant === "faserf-oled" ? "selected" : ""}>FaserF OLED</option></select></div><div class="row"><span>Mascot Scene</span><button type="button" class="ghost" id="btn-scene">Refresh Scene</button></div></div>${mascotUi ? mascotUi.renderCard(mods) : ""}`;
   }
 
   const runDoctorUi = (e) => withBusy(e?.currentTarget, async () => {
@@ -316,6 +317,7 @@ export function bootSuiteApp(createBridge) {
     on("btn-copy-sl", "click", () => { navigator.clipboard?.writeText(JSON.stringify({ statusLine: { command: "python3 ~/.gemini/config/plugins/faserf-agy-suite/scripts/suite_cli.py statusline", stack_with_default: true } })).catch(() => {}); toast("statusLine JSON copied"); });
     swarmUi?.bindSwarmHandlers(c, { on, callTool, bridge, toast, withBusy, setPlan: (p) => { lastPlan = p; }, render });
     logAuditUi?.bindHandlers(c, { on, callTool, bridge, toast, withBusy, render });
+    mascotUi?.bindHandlers(c, { on, callTool, bridge, toast, withBusy, render });
     missionUi?.bindMissionHandlers(c, {
       on, callTool, bridge, toast, withBusy, refreshMission, stepReplay, toggleReplay,
       setSubTab: (sub) => { swarmSubTab = sub; if (!missionData) refreshMission(); else render(); },

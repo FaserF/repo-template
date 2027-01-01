@@ -165,7 +165,14 @@ def default_config() -> dict[str, Any]:
                 "timeout_seconds": 1.5,
             },
             "relay": {"mode": "off", "omniroute_model": "auto/smart", "paseo_repo": ""},
-            "theme": {"enabled": True, "variant": "faserf-dark"},
+            "theme": {
+                "enabled": True,
+                "variant": "faserf-dark",
+                "live_mascot": True,
+                "mascot_hat": "seasonal_auto",
+                "mascot_perch": "auto",
+                "mascot_glint_eyes": True,
+            },
             "standards": {"enabled": True},
             "logging": {"level": "info", "format": "ha", "frontend_forwarding": True},
             "log_audit": copy.deepcopy(DEFAULT_LOG_AUDIT_CONFIG),
@@ -305,6 +312,7 @@ def _parse_bool(raw: str | None) -> bool | None:
 def _apply_env_overrides(cfg: dict[str, Any]) -> dict[str, Any]:
     env_bool_map = (
         ("AGY_FASERF_THEME", ("modules", "theme", "enabled")),
+        ("AGY_FASERF_LIVE_MASCOT", ("modules", "theme", "live_mascot")),
         ("AGY_VECTOR_QUERY_ENABLED", ("modules", "memory", "enabled")),
         ("AGY_VECTOR_SYNC_ENABLED", ("modules", "memory", "sync_enabled")),
         ("AGY_VECTOR_LEARN_LESSONS", ("modules", "memory", "learn_lessons")),

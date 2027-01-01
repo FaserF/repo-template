@@ -20,4 +20,6 @@ Selected workflow patterns, lifecycle guardrail concepts (PreToolUse command saf
 
 Autonomous `/autopilot` & `/quota-burn` loop patterns (circuit breaker, stagnation detection, dual-condition exit gates, and PR/CI remediation loop) were inspired by **[`frankbria/ralph-claude-code`](https://github.com/frankbria/ralph-claude-code)** (MIT License), **[`AnandChowdhary/continuous-claude`](https://github.com/AnandChowdhary/continuous-claude)** (MIT License), and **[`oranmcclintock/quotanap`](https://github.com/oranmcclintock/quotanap)** (MIT License). Lightweight static security-guidance and silent-failure / comment-drift review criteria were inspired by **[`anthropics/claude-plugins-official`](https://github.com/anthropics/claude-plugins-official)** (`security-guidance`, `pr-review-toolkit`, MIT/Apache-2.0).
 
+Live activity mascot architecture (flicker-free hashed SVG wallpaper swapping with invisible `chat` preload and owner lease, 25 tool-activity animation concepts, perch positions, and tool-to-action mapping) was inspired by **[`SaadBelal/busy-agy`](https://github.com/SaadBelal/busy-agy)** (MIT License © 2027 Saad).
+
 All other code, rules, themes, MCP server, UI, and documentation are © FaserF (MIT).

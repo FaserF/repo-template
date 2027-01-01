@@ -195,7 +195,15 @@
           "type": "object",
           "properties": {
             "enabled": { "type": "boolean", "default": true },
-            "variant": { "type": "string", "enum": ["faserf-dark", "faserf-light", "faserf-oled"], "default": "faserf-dark" }
+            "variant": { "type": "string", "enum": ["faserf-dark", "faserf-light", "faserf-oled"], "default": "faserf-dark" },
+            "live_mascot": { "type": "boolean", "default": true },
+            "mascot_hat": {
+              "type": "string",
+              "enum": ["seasonal_auto", "none", "propeller_cap", "cyber_visor", "dj_headphones", "wizard_hat", "pirate_bandana", "astronaut_helmet", "halo_crown", "pixel_shades", "royal_crown"],
+              "default": "seasonal_auto"
+            },
+            "mascot_perch": { "type": "string", "enum": ["auto", "box", "above-queue", "top-right"], "default": "auto" },
+            "mascot_glint_eyes": { "type": "boolean", "default": true }
           }
         },
         "standards": {

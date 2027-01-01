@@ -161,6 +161,9 @@ def evaluate_compaction_watch(payload: dict[str, Any], *, cfg: dict[str, Any] | 
         "payload-only block starting with `Preserve: <goal, modified files, active .faserf-swarm/manifest.json, ADRs, next step>` "
         "(never put `/compact` inside the copyable block)."
     )
+    from hook_mascot_tracker import notify_mascot_event
+
+    notify_mascot_event("Compacting", payload)
     return {"injectSteps": [{"systemMessage": {"systemMessage": msg}}]}
 
 

@@ -144,6 +144,9 @@ def main() -> int:
         print('{"terminationBehavior": ""}')
         return 0
 
+    from hook_mascot_tracker import notify_mascot_event
+
+    notify_mascot_event("PreInvocation", payload)
     cfg = load_config()
     prompt = _extract_prompt(payload)
     messages: list[str] = []

@@ -195,7 +195,10 @@ def main() -> int:
     if not isinstance(payload, dict):
         print('{"decision": "allow"}')
         return 0
+    from hook_mascot_tracker import notify_mascot_event
+
     if str(payload.get("terminationReason") or "") not in ("NO_TOOL_CALL", ""):
+        notify_mascot_event("Stop", payload)
         print('{"decision": "allow"}')
         return 0
 
@@ -214,6 +217,7 @@ def main() -> int:
         print(json.dumps(gate, ensure_ascii=False))
         return 0
 
+    notify_mascot_event("Stop", payload)
     if not payload.get("continuationActive"):
         _spawn_background_syncs(payload, suite_cfg)
     print('{"decision": "allow"}')
