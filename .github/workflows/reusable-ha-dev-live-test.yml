@@ -134,11 +134,19 @@ jobs:
           TPL_REF: ${{ inputs.template_ref || 'v12' }}
         run: |
           if [ "$TARGET_TYPE" = "addon" ]; then
+            validate_addon_manifests() {
+              local raw_slugs="${ADDON_SLUG:-}"
+              if [ -n "$raw_slugs" ]; then
+                for slug in ${raw_slugs//,/ }; do
+                  if [ -f "$slug/config.yaml" ]; then
+                    python3 -c "import sys, yaml; d = yaml.safe_load(open('${slug}/config.yaml', encoding='utf-8')); assert d and d.get('name') and d.get('version'), 'invalid ${slug}/config.yaml'"
+                  fi
+                done
+              fi
+            }
             if [ "$IS_FORK_PR" = "true" ] || [ -z "$HA_DEV_URL" ] || [ -z "$HA_DEV_TOKEN" ]; then
               echo "::notice::HA Dev secrets unavailable or fork PR; running local add-on manifest/Dockerfile validation (${ADDON_SLUG:-all})."
-              if [ -n "$ADDON_SLUG" ] && [ -f "$ADDON_SLUG/config.yaml" ]; then
-                python3 -c "import sys, yaml; d = yaml.safe_load(open('${ADDON_SLUG}/config.yaml', encoding='utf-8')); assert d and d.get('name') and d.get('version'), 'invalid config.yaml'"
-              fi
+              validate_addon_manifests
               echo "needs_fallback=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
@@ -146,6 +154,10 @@ jobs:
             HTTP_CODE=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 60 -H "Authorization: Bearer $HA_DEV_TOKEN" "$BASE_URL/api/" || echo "000")
             if [ "$HTTP_CODE" = "200" ]; then
               echo "### Primary: HA Dev Add-on Check (${ADDON_SLUG:-all}) — \`PASS\` (HTTP $HTTP_CODE)" >> "$GITHUB_STEP_SUMMARY"
+            elif [ "${{ inputs.allow_docker_fallback }}" = "true" ]; then
+              echo "::warning::HA Dev instance unreachable for add-on check (HTTP=$HTTP_CODE); falling back to local add-on manifest validation (${ADDON_SLUG:-all})."
+              validate_addon_manifests
+              echo "### Primary: HA Dev Add-on Check (${ADDON_SLUG:-all}) — \`FALLBACK PASS\` (HA Dev HTTP $HTTP_CODE)" >> "$GITHUB_STEP_SUMMARY"
             elif [ "${{ inputs.blocking }}" = "true" ]; then
               echo "::error::HA Dev instance unreachable for add-on check (HTTP=$HTTP_CODE)."
               exit 1

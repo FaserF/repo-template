@@ -25,8 +25,9 @@ on:
         default: "v12"
 
 permissions:
-  contents: read
+  contents: write
   pull-requests: write
+  issues: write
 
 concurrency:
   group: reusable-pr-reviewer-${{ github.workflow }}-${{ github.ref }}
