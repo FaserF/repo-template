@@ -166,7 +166,9 @@ class UnifiedNotificationInbox(
     }
 
     fun activeForSharedScreen(livingRoomPrivacy: Boolean = true, nowMs: Long = clockMs()): List<NotificationEnvelope> =
-        snapshot(nowMs).map { it.redactedForSharedScreen(livingRoomPrivacy) }
+        snapshot(nowMs)
+            .filterNot { it.isSensitiveFinanceNotice }
+            .map { it.redactedForSharedScreen(livingRoomPrivacy) }
 
     fun snapshot(nowMs: Long = clockMs()): List<NotificationEnvelope> = synchronized(lock) {
         itemsById.values

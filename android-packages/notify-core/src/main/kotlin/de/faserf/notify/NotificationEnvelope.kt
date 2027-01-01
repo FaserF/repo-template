@@ -135,6 +135,14 @@ data class NotificationEnvelope(
     val isMessagingTopic: Boolean
         get() = topic.equals("comms", true) || topic.equals("messaging", true) || topic.equals("chat", true) ||
             channel.contains("chat", true) || channel.contains("message", true)
+    val isSensitiveFinanceNotice: Boolean
+        get() {
+            val meta = "$topic $badge $sourcePackage $sourcePluginId $channel".lowercase()
+            if (FINANCE_META_TOKENS.any { it in meta }) return true
+            val text = "$id $replaceTag $title $message $expandableDetails $privacyRedactedSummary $url"
+            if (text.isBlank()) return false
+            return IBAN_RE.containsMatchIn(text.uppercase()) || FINANCE_TEXT_RE.containsMatchIn(text)
+        }
     val allowSnooze: Boolean get() = !isSilentHud && (triageTier == TriageTier.AMBIENT || triageTier == TriageTier.NORMAL || triageTier == TriageTier.DIGEST)
 
     fun isExpired(nowMs: Long): Boolean = expiresAtMs > 0L && expiresAtMs <= nowMs
@@ -334,6 +342,17 @@ data class ScreensaverLivePayload(
         )
     }
 }
+
+private val FINANCE_META_TOKENS = listOf(
+    "finance", "banking", "bank", "money", "payment", "wallet", "crypto", "depot",
+    "portfolio", "moneymanager", "trade_republic", "traderepublic", "finanz", "konto",
+    "rechnung", "budget", "transaction", "transaktion", "steuer", "salary", "gehalt",
+)
+private val IBAN_RE = Regex("""\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){2,7}(?:\s?[A-Z0-9]{1,4})?\b""")
+private val FINANCE_TEXT_RE = Regex(
+    """\b(?:iban|bic|swift|sepa|giro(?:konto)?|tagesgeld|festgeld|sparkasse|volksbank|raiffeisenbank|commerzbank|deutsche\s+bank|postbank|dkb|n26|revolut|ing-?diba|consorsbank|comdirect|trade\s?republic|scalable\s?capital|moneymanager|paypal|klarna|visa|mastercard|amex|kreditkarte|kontostand|saldo|depotwert|depot|aktien?|etfs?|dividende|umsatz|umsätze|umsaetze|abbuchung|lastschrift|überweisung|ueberweisung|gutschrift|einzahlung|auszahlung|gehalt|kontoauszug|bankdaten|bankverbindung|banktermin|bankkonto|bank\s+account|credit\s+card|bank\s+transfer|finanz\w*|bank(?:ing|en|s)?|payment|transaction|transaktion)\b""",
+    RegexOption.IGNORE_CASE,
+)
 
 private fun JSONObject.str(vararg keys: String): String = keys.firstNotNullOfOrNull { optString(it).trim().takeIf(String::isNotEmpty) }.orEmpty()
 private fun JSONObject.optIntOrNull(key: String): Int? = if (has(key) && !isNull(key)) optInt(key) else null

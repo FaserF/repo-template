@@ -86,9 +86,10 @@ object SmartHomeAlertAnalyzer {
     private val DONE_STATES = setOf("done", "finished", "complete", "completed", "fertig", "fertig (ausleeren)", "beendet")
     private const val DONE_RECENCY_MS = 45L * 60_000L
     private val HEX_HASH_RE = Regex("""\b[0-9a-fA-F]{12,}\b""")
+    private val WINDOW_WORD_RE = Regex("""\b(?:window|fenster)\b""", RegexOption.IGNORE_CASE)
     private val TRIVIAL_DETAILS = setOf("on", "off", "problem", "unavailable", "unknown", "none", "null")
     private val DETAIL_ATTR_KEYS = listOf(
-        "message", "reason", "summary", "detail", "description", "warning", "warnings", "error", "last_error", "status_text",
+        "messages", "message", "reason", "summary", "detail", "description", "warning", "warnings", "error", "last_error", "status_text",
     )
 
     fun fromHaStatesJson(
@@ -207,6 +208,7 @@ object SmartHomeAlertAnalyzer {
         german: Boolean = false,
         maxFavorites: Int = 6,
         nowMs: Long = System.currentTimeMillis(),
+        includeWindowAlerts: Boolean = true,
     ): SmartHomeInsightSnapshot {
         val alerts = mutableListOf<SmartHomeAlert>()
         val activeLights = mutableListOf<String>()
@@ -266,7 +268,7 @@ object SmartHomeAlertAnalyzer {
                                     ),
                                 )
                             }
-                            dc == "window" || text.contains("fenster") || text.contains("window") -> alerts.add(
+                            dc == "window" || WINDOW_WORD_RE.containsMatchIn(text) -> if (includeWindowAlerts) alerts.add(
                                 SmartHomeAlert(
                                     id = "win_${e.entityId}",
                                     severity = SmartHomeAlertSeverity.WARNING,
@@ -392,20 +394,55 @@ object SmartHomeAlertAnalyzer {
         sanitizeDetail(entity.detail).takeIf { it.isNotBlank() }?.let { return it }
         val siblings = sensorsByPrefix[entityPrefix(entity.entityId)].orEmpty()
         val parts = mutableListOf<String>()
+        var diskFree = ""
+        var diskTotal = ""
+        var diskPct = ""
+        var ramPct = ""
+        var queueInfo = ""
+        var statusVal = ""
+        var diagVal = ""
+        var backoffVal = ""
+        var serverVal = ""
         for (sib in siblings) {
             val idLow = sib.entityId.lowercase(Locale.ROOT)
             val valStr = sanitizeDetail(sib.state)
             if (valStr.isBlank()) continue
+            val unitSuffix = if (sib.unit.isNotBlank()) " ${sib.unit}" else ""
             when {
+                "last_failure_diagnosis" in idLow && !valStr.equals("none", true) -> diagVal = valStr
+                "backoff_state" in idLow && valStr.lowercase(Locale.ROOT) !in setOf("active", "ok", "none", "idle") -> backoffVal = "Backoff: $valStr"
+                "server_status" in idLow && !valStr.equals("ok", true) -> serverVal = "Server: $valStr"
+                ("warteschlange" in idLow || "queue" in idLow) && (valStr.replace(',', '.').toDoubleOrNull() ?: 0.0) > 0.0 ->
+                    queueInfo = if (german) "Warteschlange: $valStr$unitSuffix" else "Queue: $valStr$unitSuffix"
                 "freier_speicherplatz" in idLow || "free_space" in idLow || "disk_free" in idLow ->
-                    parts += if (german) "Freier Speicher: $valStr${if (sib.unit.isNotBlank()) " ${sib.unit}" else ""}"
-                    else "Free disk: $valStr${if (sib.unit.isNotBlank()) " ${sib.unit}" else ""}"
-                idLow.endsWith("_status") -> parts += "Status: $valStr"
-                "last_failure_diagnosis" in idLow && !valStr.equals("none", true) -> parts += valStr
+                    diskFree = "$valStr$unitSuffix"
+                "speicherplatz_frei" in idLow && diskFree.isBlank() ->
+                    diskFree = "$valStr$unitSuffix"
+                "festplattenplatz_insgesamt" in idLow || "speicherplatz_gesamt" in idLow ->
+                    diskTotal = "$valStr$unitSuffix"
+                "speicherplatz_auslastung" in idLow ->
+                    diskPct = "${Math.round(valStr.replace(',', '.').toDoubleOrNull() ?: 0.0)}%"
+                "arbeitsspeicher_auslastung" in idLow ->
+                    valStr.replace(',', '.').toDoubleOrNull()?.takeIf { it >= 60.0 }?.let { ramPct = "RAM ${Math.round(it)}%" }
+                idLow.endsWith("_status") && "server_status" !in idLow ->
+                    statusVal = "Status: $valStr"
             }
-            if (parts.size >= 2) break
         }
-        if (parts.isNotEmpty()) return parts.joinToString(" · ")
+        if (diagVal.isNotBlank()) parts += diagVal
+        if (backoffVal.isNotBlank()) parts += backoffVal
+        if (serverVal.isNotBlank()) parts += serverVal
+        if (queueInfo.isNotBlank()) parts += queueInfo
+        if (diskFree.isNotBlank()) {
+            val diskSeg = if (diskTotal.isNotBlank() && diskPct.isNotBlank()) {
+                if (german) "Freier Speicher: $diskFree / $diskTotal ($diskPct)" else "Free disk: $diskFree / $diskTotal ($diskPct)"
+            } else {
+                if (german) "Freier Speicher: $diskFree" else "Free disk: $diskFree"
+            }
+            parts += diskSeg
+        }
+        if (ramPct.isNotBlank()) parts += ramPct
+        if (statusVal.isNotBlank()) parts += statusVal
+        if (parts.isNotEmpty()) return parts.take(4).joinToString(" · ")
         return when (deviceClass) {
             "problem" -> ""
             "smoke" -> if (german) "Rauchmelder ausgelöst" else "Smoke alarm triggered"

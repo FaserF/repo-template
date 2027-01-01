@@ -150,4 +150,19 @@ class SmartHomeAlertAnalyzerTest {
         assertEquals(1, result.lightsOnCount)
         assertEquals(listOf("light.floor_lamp"), result.recommendedEntityIds.filterNot { it.endsWith("_all") })
     }
+
+    @Test
+    fun respectsIncludeWindowAlertsAndWordBoundary() {
+        val entities = listOf(
+            HaEntitySnapshot("binary_sensor.mcp_windows_mcp_online", "binary_sensor", "MCP Windows Mcp Online", "on"),
+            HaEntitySnapshot("binary_sensor.kitchen_window", "binary_sensor", "Kitchen Window", "on", deviceClass = "window"),
+            HaEntitySnapshot("lock.front_door", "lock", "Front Door", "unlocked"),
+        )
+        val tv = SmartHomeAlertAnalyzer.analyze(entities, german = true, includeWindowAlerts = false)
+        assertEquals(1, tv.alerts.size)
+        assertTrue(tv.alerts[0].title.contains("Front Door"))
+
+        val phone = SmartHomeAlertAnalyzer.analyze(entities, german = true, includeWindowAlerts = true)
+        assertEquals(2, phone.alerts.size)
+    }
 }
