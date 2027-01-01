@@ -69,4 +69,14 @@ class TvHardwareColorDriverTest {
         assertTrue(TvHardwareColorDriver.isSensitivePackage("com.android.tv.settings"))
         assertFalse(TvHardwareColorDriver.isSensitivePackage("org.jellyfin.androidtv"))
     }
+
+    @Test
+    fun `tv overlay omits hw accel flag and double alpha plane blend below api 31`() {
+        val base = 0x18
+        val hw = 0x01000000
+        assertEquals(base, HybridEyeCareDriver.resolveOverlayWindowFlags(isTvDevice = true, baseFlags = base, hwAccelFlag = hw))
+        assertEquals(base or hw, HybridEyeCareDriver.resolveOverlayWindowFlags(isTvDevice = false, baseFlags = base, hwAccelFlag = hw))
+        assertEquals(1.0f, HybridEyeCareDriver.resolveOverlayWindowAlpha(sdkInt = 30, maxSafeAlpha = 0.78f), 0.001f)
+        assertEquals(0.74f, HybridEyeCareDriver.resolveOverlayWindowAlpha(sdkInt = 31, maxSafeAlpha = 0.74f), 0.001f)
+    }
 }

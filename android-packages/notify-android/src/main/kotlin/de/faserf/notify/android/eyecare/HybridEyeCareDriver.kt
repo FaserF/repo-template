@@ -346,7 +346,13 @@ class HybridEyeCareDriver(
             if (existing != null) {
                 existing.visibility = View.VISIBLE
                 if (lastAppliedArgb != argb) {
-                    animateOverlayColor(existing, lastAppliedArgb, argb)
+                    if (isTvDevice) {
+                        overlayAnimator?.cancel()
+                        overlayAnimator = null
+                        existing.setBackgroundColor(argb)
+                    } else {
+                        animateOverlayColor(existing, lastAppliedArgb, argb)
+                    }
                     lastAppliedArgb = argb
                 }
                 return@runOnMain
@@ -358,12 +364,7 @@ class HybridEyeCareDriver(
                 isFocusable = false
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
-            val flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
+            val flags = resolveOverlayWindowFlags(isTvDevice)
             val params = WindowManager.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -372,7 +373,7 @@ class HybridEyeCareDriver(
                 PixelFormat.TRANSLUCENT,
             ).apply {
                 title = "FaserF EyeCare Filter"
-                alpha = maxSafeOverlayAlpha()
+                alpha = resolveOverlayWindowAlpha(Build.VERSION.SDK_INT, maxSafeOverlayAlpha())
             }
             runCatching {
                 windowManager.addView(view, params)
@@ -395,6 +396,7 @@ class HybridEyeCareDriver(
     }
 
     private fun removeOverlay() {
+        if (overlayView == null && overlayAnimator == null) return
         runOnMain {
             overlayAnimator?.cancel()
             overlayAnimator = null
@@ -424,6 +426,21 @@ class HybridEyeCareDriver(
         private const val CH_NIGHT_DISPLAY = "night_display"
         private const val CH_EXTRA_DIM = "extra_dim"
         private const val CH_GRAYSCALE = "grayscale"
+        private const val BASE_OVERLAY_FLAGS =
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+
+        internal fun resolveOverlayWindowFlags(
+            isTvDevice: Boolean,
+            baseFlags: Int = BASE_OVERLAY_FLAGS,
+            hwAccelFlag: Int = WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+        ): Int = if (isTvDevice) baseFlags else (baseFlags or hwAccelFlag)
+
+        internal fun resolveOverlayWindowAlpha(sdkInt: Int, maxSafeAlpha: Float): Float =
+            if (sdkInt >= 31) maxSafeAlpha else 1.0f
 
         fun formatArgbHex(argb: Int): String = String.format("#%08X", argb)
         fun isTransparent(argb: Int): Boolean = Color.alpha(argb) == 0
