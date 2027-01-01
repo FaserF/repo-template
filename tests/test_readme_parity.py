@@ -79,3 +79,31 @@ def test_check_readme_links_ignores_jinja_and_catches_broken(tmp_path: Path) -> 
     errs = check_readme_links(tmp_path, text)
     assert len(errs) == 1
     assert "missing.md" in errs[0]
+
+
+def test_jellyfin_plugin_detects_dotnet_major_from_csproj(tmp_path: Path) -> None:
+    gh = tmp_path / ".github"
+    gh.mkdir(parents=True)
+    (gh / "repo-config.yml").write_text(
+        "type: jellyfin-plugin\n"
+        "readme:\n"
+        "  managed: true\n"
+        "  mode: auto\n"
+        "  owner: FaserF\n"
+        "  repo_name: jellyfin-demo\n"
+        "  title: jellyfin-demo\n"
+        "  tagline: Demo plugin.\n",
+        encoding="utf-8",
+    )
+    proj = tmp_path / "Jellyfin.Plugin.Demo"
+    proj.mkdir()
+    (proj / "Jellyfin.Plugin.Demo.csproj").write_text(
+        "<Project><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "LICENSE").write_text("MIT\n", encoding="utf-8")
+    (tmp_path / "SECURITY.md").write_text("# Security\n", encoding="utf-8")
+
+    rendered = render_readme(tmp_path)
+    assert ".NET 10 SDK (only when building from source)" in rendered
+    assert ".NET 8 SDK" not in rendered

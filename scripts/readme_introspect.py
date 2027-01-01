@@ -323,9 +323,10 @@ def introspect_repo(repo_root: Path, cfg: dict[str, Any]) -> dict[str, Any]:
             "Supervisor Add-on Repository access",
         ]
     elif repo_type == "jellyfin-plugin":
+        dotnet_major = _detect_dotnet_major(repo_root)
         prereqs = [
             "Jellyfin Server 10.9+ (or compatible fork)",
-            ".NET 8 SDK (only when building from source)",
+            f".NET {dotnet_major} SDK (only when building from source)",
         ]
     elif repo_type == "go":
         prereqs = ["Go 1.22+ (when building from source)"]
@@ -347,6 +348,26 @@ def introspect_repo(repo_root: Path, cfg: dict[str, Any]) -> dict[str, Any]:
         "connectors": connectors,
         "prerequisites": prereqs,
     }
+
+
+_TFM_NET_RE = re.compile(r"<TargetFrameworks?>[^<]*?\bnet(\d+)(?:\.\d+)?\b", re.IGNORECASE)
+
+
+def _detect_dotnet_major(repo_root: Path) -> int:
+    """Detect target .NET major version from non-test *.csproj files (fallback 8)."""
+    versions: list[int] = []
+    for csproj in sorted(repo_root.rglob("*.csproj")):
+        if any(part.lower() in ("bin", "obj", ".git") for part in csproj.parts):
+            continue
+        if csproj.stem.lower().endswith(".tests"):
+            continue
+        try:
+            text = csproj.read_text(encoding="utf-8-sig")
+        except OSError:
+            continue
+        for m in _TFM_NET_RE.finditer(text):
+            versions.append(int(m.group(1)))
+    return max(versions) if versions else 8
 
 
 __all__ = ["detect_version", "introspect_repo"]
