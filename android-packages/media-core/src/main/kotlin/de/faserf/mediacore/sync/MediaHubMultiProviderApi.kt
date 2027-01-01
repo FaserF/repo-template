@@ -224,8 +224,11 @@ class MediaHubMultiProviderApi(
         }
         headers.putAll(MediaHubProviderParsers.parseStringMap(resultObj.optJSONObject("headers")))
         val normalizedUrl = if (streamUrl.startsWith("/") && base.isNotBlank()) "$base$streamUrl" else streamUrl
-        val isHls = normalizedUrl.contains(".m3u8", ignoreCase = true) ||
-            normalizedUrl.contains("format=hls", ignoreCase = true)
+        val isHubProxy = normalizedUrl.contains("/api/v1/stream/proxy", ignoreCase = true)
+        val isHls = !isHubProxy && (
+            normalizedUrl.substringBefore("?").endsWith(".m3u8", ignoreCase = true) ||
+                normalizedUrl.contains("format=hls", ignoreCase = true)
+            )
         val proxyUrl = if (base.isNotBlank()) api.proxyStreamUrl(normalizedUrl) else ""
         val mime = resultObj.optString("mime_type", "").ifBlank {
             if (isHls) "application/x-mpegURL" else "audio/mpeg"

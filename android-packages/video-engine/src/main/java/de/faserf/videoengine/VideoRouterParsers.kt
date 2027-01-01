@@ -20,15 +20,42 @@ internal object VideoRouterParsers {
         else -> browseId.trim().lowercase().removePrefix("fe").ifBlank { "home" }
     }
 
-    fun parseMediaHubPlayback(json: JSONObject, fallbackVideoId: String): VideoPlaybackBundle {
+    private fun resolveHubRelative(raw: String, hubBaseUrl: String): String {
+        val clean = raw.trim()
+        if (clean.isEmpty() || hubBaseUrl.isBlank()) return clean
+        return if (clean.startsWith("/")) "${hubBaseUrl.trimEnd('/')}$clean" else clean
+    }
+
+    private fun proxyIfIpBound(raw: String, hubBaseUrl: String, forceProxy: Boolean): String {
+        val clean = resolveHubRelative(raw, hubBaseUrl)
+        if (clean.isEmpty() || hubBaseUrl.isBlank()) return clean
+        if (clean.contains("/api/v1/video/proxy", ignoreCase = true)) return clean
+        val lower = clean.lowercase()
+        val ipBound = forceProxy || ("googlevideo.com" in lower && ("&ip=" in lower || "?ip=" in lower))
+        if (!ipBound) return clean
+        val encoded = java.net.URLEncoder.encode(clean, "UTF-8")
+        return "${hubBaseUrl.trimEnd('/')}/api/v1/video/proxy?url=$encoded"
+    }
+
+    fun parseMediaHubPlayback(json: JSONObject, fallbackVideoId: String, hubBaseUrl: String = ""): VideoPlaybackBundle {
         val videoId = json.optStr("videoId", "video_id").ifBlank { json.optString("id", fallbackVideoId) }
-        val hlsUrl = json.optStr("hlsManifestUrl", "hls_manifest_url", "hls_url").ifBlank { json.optString("hls") }
+        val forceProxy = json.optBool("is_ip_bound", "isIpBound", false)
+        val rawHlsUrl = json.optStr("hlsManifestUrl", "hls_manifest_url", "hls_url").ifBlank { json.optString("hls") }
+        val hlsUrl = resolveHubRelative(rawHlsUrl, hubBaseUrl)
         val parsedStreams = parseSidecarStreams(
             json.optJSONArray("videoStreams")
                 ?: json.optJSONArray("video_streams")
                 ?: json.optJSONArray("formats"),
+        ).map { fmt ->
+            fmt.copy(url = proxyIfIpBound(fmt.url, hubBaseUrl, forceProxy))
+        }
+        val recommendedStream = resolveHubRelative(
+            json.optStr("recommended_stream_url", "recommendedStreamUrl"),
+            hubBaseUrl,
         )
-        val directStreamUrl = json.optStr("streamUrl", "stream_url")
+        val directStreamUrl = recommendedStream.ifBlank {
+            proxyIfIpBound(json.optStr("streamUrl", "stream_url"), hubBaseUrl, forceProxy)
+        }
         val videoStreams = if (parsedStreams.isNotEmpty() || directStreamUrl.isBlank() || directStreamUrl == hlsUrl) {
             parsedStreams
         } else {
@@ -43,6 +70,7 @@ internal object VideoRouterParsers {
             )
         }
         val audioTracks = parseSidecarAudioTracks(json.optJSONArray("audioTracks") ?: json.optJSONArray("audio_tracks"))
+            .map { tr -> tr.copy(url = proxyIfIpBound(tr.url, hubBaseUrl, forceProxy)) }
         val captions = parseSidecarCaptions(json.optJSONArray("captions") ?: json.optJSONArray("subtitles"))
         val chapters = parseSidecarChapters(json.optJSONArray("chapters"))
         val rawDashXml = json.optStr("dashManifestXml", "dash_manifest_xml")

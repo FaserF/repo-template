@@ -289,7 +289,7 @@ class VideoExtractorRouter(
         val json = getJson("$hub/api/v1/video/playback/${enc(videoId)}", token)
             ?: getJson("$hub/api/v1/video/resolve?id=${enc(videoId)}", token)
             ?: return null
-        return VideoRouterParsers.parseMediaHubPlayback(json, videoId)
+        return VideoRouterParsers.parseMediaHubPlayback(json, videoId, hubBaseUrl = hub)
     }
 
     private suspend fun fetchMediaHubComments(videoId: String, continuation: String): Pair<List<VideoComment>, String> {
