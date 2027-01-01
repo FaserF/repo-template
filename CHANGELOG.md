@@ -1,5 +1,13 @@
 # Changelog
 
+## 12.7.5 (2027-01-01)
+
+### 🐛 Bug Fixes
+
+- **build-runners:** Sync JDK 25 android builder headless libs, JAVA_25_HOME, and 8g memory default ([20e50812](https://github.com/FaserF/repo-template/commit/20e50812))
+- **eco001:** Exempt user-agent headers and addon_repository constants ([#78](https://github.com/FaserF/repo-template/issues/78)) ([1172cf72](https://github.com/FaserF/repo-template/commit/1172cf72))
+- **ui-contract:** Skip standalone page checks for preview iframe sandboxes ([9e38bb17](https://github.com/FaserF/repo-template/commit/9e38bb17))
+
 ## 12.7.4 (2026-12-31)
 
 ### 🐛 Bug Fixes

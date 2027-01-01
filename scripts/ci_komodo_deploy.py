@@ -13,7 +13,7 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-__version__ = "12.7.4"
+__version__ = "12.7.5"
 
 
 def _kcall(base: str, path: str, payload: dict[str, Any], headers: dict[str, str]) -> Any:
