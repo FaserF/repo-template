@@ -29,7 +29,7 @@ except ImportError:
         fetch_self_hosted_capacity,
     )
 
-__version__ = "12.7.5"
+__version__ = "12.7.6"
 
 UBUNTU_LATEST = "ubuntu-latest"
 SELF_HOSTED_LINUX = ["self-hosted", "linux"]

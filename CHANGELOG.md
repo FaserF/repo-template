@@ -1,5 +1,30 @@
 # Changelog
 
+## 12.7.6 (2027-01-02)
+
+### ✨ New Features
+
+- **agy-suite:** Integrate busy-agy live mascot animations and swapper ([3fb6bf09](https://github.com/FaserF/repo-template/commit/3fb6bf09))
+- **android-packages:** Block finance notices on shared screens, word-boundary window alerts, and enrich problem details ([a9dc15e9](https://github.com/FaserF/repo-template/commit/a9dc15e9))
+
+### 🐛 Bug Fixes
+
+- **video-engine,media-core:** Proxy ip-bound googlevideo urls and fix stream proxy mime detection ([ac307f28](https://github.com/FaserF/repo-template/commit/ac307f28))
+- **designsystem:** Show Idle instead of Paused for blank remote media targets ([8a89b946](https://github.com/FaserF/repo-template/commit/8a89b946))
+
+### ⚡ Performance
+
+- **eyecare:** Remove TV HW-accel overlay flag, double-alpha plane blend, and no-op main-thread posts ([cbd6b861](https://github.com/FaserF/repo-template/commit/cbd6b861))
+
+### 🎨 UI / Translations
+
+- **ui:** Rebuild agy-suite settings.html for OLED tokens and add forceMobile/tablet bottomBar to ResponsiveAppShell ([155043ee](https://github.com/FaserF/repo-template/commit/155043ee))
+- **ui:** Fix ResponsiveAppShell double nav, theme KeyboardShortcutsModal, OLED blur, TV focus/panel, and hero FlowRow ([e8000a27](https://github.com/FaserF/repo-template/commit/e8000a27))
+
+### 📚 Documentation
+
+- **readme:** Detect.NET target framework major version from csproj for jellyfin-plugin prereqs ([71b50c47](https://github.com/FaserF/repo-template/commit/71b50c47))
+
 ## 12.7.5 (2027-01-01)
 
 ### 🐛 Bug Fixes

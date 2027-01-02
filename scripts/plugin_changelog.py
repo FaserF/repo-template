@@ -15,7 +15,7 @@ from urllib.parse import quote
 from plugin_defaults import ISO_DATE_RE
 
 SCHEMA_VERSION = "2.1"
-__version__ = "12.7.5"
+__version__ = "12.7.6"
 DEFAULT_APP_SCHEME = "faserf-app"
 MAX_COMMITS = 15
 
