@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -177,6 +179,7 @@ fun FaserfGlassCard(
 /**
  * Rich hero banner with subtle accent gradient and explicit high-contrast text/actions.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FaserfHeroBanner(
     title: String,
@@ -274,9 +277,10 @@ fun FaserfHeroBanner(
                 )
                 if (actions != null) {
                     Spacer(Modifier.height(4.dp))
-                    Row(
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
                         content = actions,
                     )
                 }

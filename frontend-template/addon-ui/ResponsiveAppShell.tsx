@@ -239,7 +239,7 @@ export function ResponsiveAppShell<T extends string>({
             className="sticky top-0 z-20 flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1,var(--faserf-glass-bg))] px-3 backdrop-blur-2xl sm:min-h-16 sm:px-5"
           >
             <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <div className="flex items-center gap-2 lg:hidden">
+              <div className="flex items-center gap-2 min-[641px]:hidden">
                 {brandIcon && (
                   <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[color-mix(in_oklch,var(--faserf-accent)_18%,transparent)] text-[var(--faserf-accent)]">
                     {brandIcon}
@@ -255,31 +255,6 @@ export function ResponsiveAppShell<T extends string>({
                 </div>
               )}
             </div>
-            {/* Tablet/Desktop Top Pill Nav (641px..1023px before sidebar appears) */}
-            <nav
-              aria-label="Primary navigation"
-              className="hidden items-center gap-1 rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2,var(--faserf-surface-2))] p-1 min-[641px]:flex lg:hidden"
-            >
-              {navItems.map((item) => {
-                const isActive = item.active ?? item.id === activeTab;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => (item.onClick ? item.onClick() : onSelectTab(item.id))}
-                    aria-current={isActive ? "page" : undefined}
-                    className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--faserf-focus-ring)] ${
-                      isActive
-                        ? "bg-[var(--faserf-accent-soft)] text-[var(--faserf-accent-text)]"
-                        : "text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
-                    }`}
-                  >
-                    <span className="shrink-0">{item.icon}</span>
-                    <span className="truncate">{item.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
             {headerActions && <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">{headerActions}</div>}
           </header>
 

@@ -209,12 +209,15 @@ ${oledVars}
   [data-faserf-oled] .faserf-glass,
   [data-faserf-oled] .faserf-glass-elevated,
   [data-faserf-oled] .faserf-glass-refractive,
+  [data-faserf-oled] [class*="backdrop-blur"],
   [data-faserf-theme="oled"] .faserf-glass,
   [data-faserf-theme="oled"] .faserf-glass-elevated,
   [data-faserf-theme="oled"] .faserf-glass-refractive,
+  [data-faserf-theme="oled"] [class*="backdrop-blur"],
   [data-theme="oled"] .faserf-glass,
   [data-theme="oled"] .faserf-glass-elevated,
-  [data-theme="oled"] .faserf-glass-refractive {
+  [data-theme="oled"] .faserf-glass-refractive,
+  [data-theme="oled"] [class*="backdrop-blur"] {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }

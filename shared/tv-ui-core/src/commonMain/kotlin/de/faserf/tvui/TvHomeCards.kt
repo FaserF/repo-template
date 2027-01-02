@@ -21,8 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -89,7 +87,7 @@ fun TvAppCard(
                 Text(badge, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.SemiBold), color = TvColors.Accent)
             }
         }
-        if (isFocused && artworkUrl.isNullOrBlank()) {
+        if (isFocused && !artworkUrl.isNullOrBlank()) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
@@ -230,15 +228,23 @@ fun TvHeroBannerCard(
         )
         Spacer(Modifier.height(4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(
+            TvFocusSurface(
                 onClick = onPrimaryClick,
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF0A0E17)),
                 shape = RoundedCornerShape(999.dp),
-                contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
+                containerColor = Color.White,
+                focusedContainerColor = TvColors.Accent,
+                focusedContentColor = Color(0xFF0A0E17),
+                unfocusedContentColor = Color(0xFF0A0E17),
+                focusedScale = 1.05f,
             ) {
-                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(ctaLabel, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(ctaLabel, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                }
             }
             if (!secondaryLabel.isNullOrBlank() && onSecondaryClick != null) {
                 TvFocusSurface(

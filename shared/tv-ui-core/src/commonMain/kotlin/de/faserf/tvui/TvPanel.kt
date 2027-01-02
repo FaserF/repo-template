@@ -114,7 +114,7 @@ private fun TvPanelShell(
         modifier = modifier
             .width(TvLayout.PanelWidth)
             .fillMaxHeight()
-            .background(Color(0xF50B1019))
+            .background(TvColors.Background.copy(alpha = 0.96f))
             .padding(horizontal = TvLayout.PanelPadding, vertical = TvLayout.SafeVertical)
             .focusRequester(initialFocus)
             .focusGroup(),
