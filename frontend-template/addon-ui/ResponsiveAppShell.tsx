@@ -52,6 +52,8 @@ export interface ResponsiveAppShellProps<T extends string = string> {
   };
   density?: "comfortable" | "compact";
   amoled?: boolean;
+  /** Force mobile FloatingDock chrome even on wide desktop preview viewports. */
+  forceMobile?: boolean;
   /** Must be ≤ 4 primary tabs; each requires visible text label */
   maxTabs?: number;
   className?: string;
@@ -91,6 +93,7 @@ export function ResponsiveAppShell<T extends string>({
   dockActionButton,
   density = "comfortable",
   amoled = false,
+  forceMobile = false,
   className = "",
   children,
 }: ResponsiveAppShellProps<T>) {
@@ -110,7 +113,7 @@ export function ResponsiveAppShell<T extends string>({
       <div className="relative z-10 flex min-h-0 flex-1 overflow-hidden">
         {/* Desktop & Tablet (>=641px) Collapsible Glass Sidebar */}
         <aside
-          className={`hidden shrink-0 flex-col border-e border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1,var(--faserf-glass-bg))] backdrop-blur-2xl transition-[width] duration-200 motion-reduce:transition-none motion-reduce:backdrop-blur-none min-[641px]:flex ${
+          className={`hidden shrink-0 flex-col border-e border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1,var(--faserf-glass-bg))] backdrop-blur-2xl transition-[width] duration-200 motion-reduce:transition-none motion-reduce:backdrop-blur-none ${forceMobile ? "" : "min-[641px]:flex"} ${
             sidebarCollapsed ? "w-[74px]" : "w-60 xl:w-64"
           }`}
         >
@@ -239,7 +242,7 @@ export function ResponsiveAppShell<T extends string>({
             className="sticky top-0 z-20 flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1,var(--faserf-glass-bg))] px-3 backdrop-blur-2xl sm:min-h-16 sm:px-5"
           >
             <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <div className="flex items-center gap-2 min-[641px]:hidden">
+              <div className={`flex items-center gap-2 ${forceMobile ? "" : "min-[641px]:hidden"}`}>
                 {brandIcon && (
                   <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[color-mix(in_oklch,var(--faserf-accent)_18%,transparent)] text-[var(--faserf-accent)]">
                     {brandIcon}
@@ -261,7 +264,9 @@ export function ResponsiveAppShell<T extends string>({
           <main
             ref={mainRef}
             className={`faserf-touch-scroll flex-1 overflow-y-auto px-3 pt-4 sm:px-5 lg:px-6 ${
-              mobileMiniBar ? "pb-40 lg:pb-6" : "pb-28 lg:pb-6"
+              mobileMiniBar
+                ? (forceMobile ? "pb-40" : "pb-40 min-[641px]:pb-6")
+                : (forceMobile ? "pb-28" : "pb-28 min-[641px]:pb-6")
             }`}
           >
             {banners && <div className="mb-4 space-y-2.5">{banners}</div>}
@@ -289,7 +294,7 @@ export function ResponsiveAppShell<T extends string>({
               animate={{ width: "auto", opacity: 1 }}
               exit={{ width: 0, opacity: 0 }}
               transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-              className="hidden shrink-0 overflow-hidden border-l border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1,var(--faserf-glass-bg))] backdrop-blur-2xl lg:flex lg:flex-col"
+              className={`hidden shrink-0 overflow-hidden border-l border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1,var(--faserf-glass-bg))] backdrop-blur-2xl ${forceMobile ? "" : "lg:flex lg:flex-col"}`}
             >
               <div className={`flex h-full flex-col overflow-hidden ${rightDrawerWidthClass}`}>{rightDrawer}</div>
             </motion.aside>
@@ -297,15 +302,15 @@ export function ResponsiveAppShell<T extends string>({
         </AnimatePresence>
       </div>
 
-      {/* Desktop Persistent Bottom Player / Status Bar */}
-      {bottomBar && (
-        <div className="relative z-30 hidden shrink-0 border-t border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-3,var(--faserf-glass-elevated))] backdrop-blur-2xl lg:block">
+      {/* Desktop & Tablet Persistent Bottom Player / Status Bar */}
+      {bottomBar && !forceMobile && (
+        <div className="relative z-30 hidden shrink-0 border-t border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-3,var(--faserf-glass-elevated))] backdrop-blur-2xl min-[641px]:block">
           {bottomBar}
         </div>
       )}
 
-      {/* Mobile FloatingDock with docked Liquid Glass miniPlayerSlot (<=640px) */}
-      <div className="min-[641px]:hidden">
+      {/* Mobile FloatingDock with docked Liquid Glass miniPlayerSlot (<=640px or forceMobile) */}
+      <div className={forceMobile ? undefined : "min-[641px]:hidden"}>
         <FloatingDock
           tabs={dockTabs}
           activeTab={activeTab}
