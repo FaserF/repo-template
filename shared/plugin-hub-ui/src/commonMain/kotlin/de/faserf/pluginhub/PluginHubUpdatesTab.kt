@@ -170,13 +170,17 @@ internal fun PluginHubUpdatesTab(
                                         }
                                     }
                                     if (entry.sections.isEmpty() && entry.rawContent.isNotBlank()) {
-                                        Text(entry.rawContent.take(500), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                                        Text(
+                                            formatCompactChangelogText(entry.rawContent).take(500),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = scheme.onSurfaceVariant,
+                                        )
                                     }
                                 }
                             }
                         } else {
                             Text(
-                                text = uc.changelogMarkdown.orEmpty(),
+                                text = formatCompactChangelogText(uc.changelogMarkdown.orEmpty()),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = scheme.onSurfaceVariant,
                             )
@@ -348,7 +352,7 @@ private fun UpdateRowWithNotes(
         val notes = loadedNotes ?: row.changelogMarkdown.takeIf { it.isNotBlank() }
         if (!notes.isNullOrBlank()) {
             Text(
-                text = notes.take(400),
+                text = formatCompactChangelogText(notes).take(400),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
@@ -397,3 +401,27 @@ private fun PluginUpdateRowCard(
         }
     }
 }
+
+private val MD_HEADING_RE = Regex("""^\s*#{1,6}\s+""")
+private val MD_BULLET_RE = Regex("""^\s*[-*+]\s+""")
+private val MD_LINK_RE = Regex("""\[([^\]]+)]\([^)\s]+\)""")
+private val MD_NOISE_RE = Regex("""^\s*(?:```.*|[-*_]{3,}|</?(?:details|summary)(?:\s[^>]*)?>)\s*$""", RegexOption.IGNORE_CASE)
+private val MD_MULTI_NL_RE = Regex("""\n{3,}""")
+
+private fun formatCompactChangelogText(raw: String): String =
+    raw.replace("\r\n", "\n")
+        .lineSequence()
+        .filterNot { MD_NOISE_RE.matches(it) }
+        .map { line ->
+            val cleaned = line
+                .let { MD_HEADING_RE.replace(it, "") }
+                .let { MD_BULLET_RE.replace(it, "• ") }
+                .let { MD_LINK_RE.replace(it) { m -> m.groupValues[1] } }
+                .replace("`", "")
+                .replace("**", "")
+                .replace("__", "")
+            cleaned.trimEnd()
+        }
+        .joinToString("\n")
+        .replace(MD_MULTI_NL_RE, "\n\n")
+        .trim()

@@ -92,25 +92,7 @@ internal fun ChangelogTvColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .then(
-                    if (canScrollForward) {
-                        Modifier
-                            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-                            .drawWithContent {
-                                drawContent()
-                                drawRect(
-                                    brush = Brush.verticalGradient(
-                                        0f to Color.Black,
-                                        0.84f to Color.Black,
-                                        1f to Color.Transparent,
-                                    ),
-                                    blendMode = BlendMode.DstIn,
-                                )
-                            }
-                    } else {
-                        Modifier
-                    },
-                ),
+                .tvBottomScrollFade(canScrollForward),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(top = 2.dp, bottom = 28.dp),
         ) {
@@ -198,21 +180,29 @@ internal fun ChangelogTvColumn(
         }
         }
         if (canScrollForward) {
-            Surface(
-                shape = CircleShape,
-                color = TV_CARD_BG.copy(alpha = 0.90f),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 2.dp),
-            ) {
-                Icon(
-                    Icons.Rounded.ExpandMore,
-                    contentDescription = null,
-                    tint = TV_TEXT_SECONDARY,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp).size(16.dp),
-                )
-            }
+            TvScrollMorePill(Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp))
         }
+    }
+}
+
+internal fun Modifier.tvBottomScrollFade(enabled: Boolean): Modifier =
+    if (!enabled) this else graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
+        drawContent()
+        drawRect(
+            brush = Brush.verticalGradient(0f to Color.Black, 0.84f to Color.Black, 1f to Color.Transparent),
+            blendMode = BlendMode.DstIn,
+        )
+    }
+
+@Composable
+internal fun TvScrollMorePill(modifier: Modifier = Modifier) {
+    Surface(shape = CircleShape, color = TV_CARD_BG.copy(alpha = 0.90f), modifier = modifier) {
+        Icon(
+            Icons.Rounded.ExpandMore,
+            contentDescription = null,
+            tint = TV_TEXT_SECONDARY,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp).size(16.dp),
+        )
     }
 }
 

@@ -41,6 +41,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -128,54 +130,52 @@ fun FaserfAppUpdatedModal(
             ) {
                 Column(modifier = Modifier.fillMaxSize().padding(26.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     UpdatedModalHeader(previousVersion, currentVersion, formattedDate, isTv = true)
+                    val rightPaneFocus = remember { FocusRequester() }
+                    val rightScroll = rememberScrollState()
+                    val rightCanScrollDown by remember { derivedStateOf { rightScroll.canScrollForward } }
                     Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
                         Box(
-                            modifier = Modifier
-                                .weight(0.46f)
-                                .fillMaxHeight()
-                                .clip(RoundedCornerShape(22.dp))
-                                .background(Color(0x66020617))
-                                .padding(14.dp),
+                            modifier = Modifier.weight(0.46f).fillMaxHeight()
+                                .clip(RoundedCornerShape(22.dp)).background(Color(0x66020617))
+                                .padding(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 6.dp)
+                                .focusProperties { right = rightPaneFocus },
                         ) {
                             val currentNorm = VersionPrecedence.normalize(currentVersion)
                             ChangelogTvColumn(
-                                fromVersion = previousVersion,
-                                toVersion = currentVersion,
-                                entries = changelogEntries,
-                                expanded = expanded,
+                                fromVersion = previousVersion, toVersion = currentVersion,
+                                entries = changelogEntries, expanded = expanded,
                                 badgeFor = { _, entry ->
                                     val isInstalled = currentNorm.isNotEmpty() &&
                                         VersionPrecedence.normalize(entry.version).equals(currentNorm, ignoreCase = true)
                                     if (isInstalled) ChangelogBadge.INSTALLED else null
                                 },
-                                fallbackSummary = fallbackSummary,
-                                maxEntries = 3,
+                                fallbackSummary = fallbackSummary, maxEntries = 3,
                             )
                         }
-                        Column(
-                            modifier = Modifier
-                                .weight(0.54f)
-                                .fillMaxHeight()
-                                .clip(RoundedCornerShape(22.dp))
-                                .background(Color(0x66020617))
-                                .padding(16.dp)
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        Box(
+                            modifier = Modifier.weight(0.54f).fillMaxHeight()
+                                .clip(RoundedCornerShape(22.dp)).background(Color(0x66020617))
+                                .focusRequester(rightPaneFocus).focusGroup(),
                         ) {
-                            PermissionDeltaSection(
-                                deltaReport = deltaReport,
-                                packageName = packageName,
-                                isTv = true,
-                                onGrantPermission = onGrantPermission,
-                                onAutoGrantAll = onAutoGrantAll,
-                                autoGrantBusy = autoGrantBusy,
-                                autoGrantEnabled = autoGrantEnabled,
-                                autoGrantDisabledReason = autoGrantDisabledReason,
-                                autoGrantError = autoGrantError,
-                                autoGrantStatus = autoGrantStatus,
-                                accessibilityComponent = accessibilityComponent,
-                                notificationListenerComponent = notificationListenerComponent,
-                            )
+                            Column(
+                                modifier = Modifier.fillMaxSize().tvBottomScrollFade(rightCanScrollDown)
+                                    .verticalScroll(rightScroll)
+                                    .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 28.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                PermissionDeltaSection(
+                                    deltaReport = deltaReport, packageName = packageName, isTv = true,
+                                    onGrantPermission = onGrantPermission, onAutoGrantAll = onAutoGrantAll,
+                                    autoGrantBusy = autoGrantBusy, autoGrantEnabled = autoGrantEnabled,
+                                    autoGrantDisabledReason = autoGrantDisabledReason,
+                                    autoGrantError = autoGrantError, autoGrantStatus = autoGrantStatus,
+                                    accessibilityComponent = accessibilityComponent,
+                                    notificationListenerComponent = notificationListenerComponent,
+                                )
+                            }
+                            if (rightCanScrollDown) {
+                                TvScrollMorePill(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp))
+                            }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {

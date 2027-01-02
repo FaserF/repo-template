@@ -39,6 +39,7 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -149,8 +150,9 @@ fun FaserfVirtualTheme(
         colorScheme = scheme,
         typography = FaserfTypography,
         shapes = FaserfShapes,
-        content = content,
-    )
+    ) {
+        CompositionLocalProvider(LocalContentColor provides scheme.onSurface, content = content)
+    }
 }
 
 /**
