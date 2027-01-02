@@ -164,13 +164,17 @@ object PluginHubFilters {
         }
     }
 
+    private val CATEGORY_ACRONYMS = setOf("ai", "tv", "ha", "api", "ui", "ota", "mcp", "dns", "vpn", "iot", "adb")
+
     fun categoryLabel(category: String): String =
         category.replace('_', ' ')
             .replace('-', ' ')
             .split(' ')
             .filter { it.isNotBlank() }
             .joinToString(" ") { part ->
-                part.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+                val lower = part.lowercase()
+                if (lower in CATEGORY_ACRONYMS) lower.uppercase()
+                else part.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
             }
             .ifEmpty { "Other" }
 }

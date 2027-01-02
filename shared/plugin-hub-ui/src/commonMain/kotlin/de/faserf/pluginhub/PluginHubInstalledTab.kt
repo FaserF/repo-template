@@ -266,12 +266,12 @@ private fun InstalledPluginRowCard(
                     }
                 }
                 if (!plugin.coreProtected) {
-                    if (plugin.installed) {
+                    if (plugin.installed && !plugin.builtin) {
                         TextButton(
                             onClick = onUninstall,
                             modifier = Modifier.padding(start = 6.dp).updateFocusRing(isTv, CircleShape),
                         ) { Text("Uninstall", maxLines = 1, softWrap = false) }
-                    } else {
+                    } else if (!plugin.installed) {
                         OutlinedButton(
                             onClick = onReinstall,
                             modifier = Modifier.updateFocusRing(isTv, CircleShape),
