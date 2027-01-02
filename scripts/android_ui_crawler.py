@@ -251,6 +251,7 @@ def run_crawl(
     report = CrawlReport(profile=profile, mode=mode, package=adb.package, started_at=time.time())
     backup_path = f"/sdcard/cevlon_crawl_backup_{int(time.time())}.json"
     backup_ok = False
+    consecutive_crashes = 0
     deferred: list[tuple[str, str | None, UiNode]] = []
     deadline = time.time() + max(15, budget_sec)
     try:
@@ -297,14 +298,22 @@ def run_crawl(
                 report.controls_tested += 1
                 tested_here += 1
                 if crashed:
+                    consecutive_crashes += 1
                     break
+                consecutive_crashes = 0
+                if idx + 1 >= len(controls) or time.time() >= deadline:
+                    continue
                 adb.shell("input", "keyevent", "KEYCODE_BACK")
                 adb.control("navigate", {"route": route, "sub": sub or ""})
                 time.sleep(0.25)
                 if profile == "tv":
-                    for _ in range(idx + 1):
+                    for _ in range(min(idx + 1, 12)):
+                        if time.time() >= deadline:
+                            break
                         adb.shell("input", "keyevent", "KEYCODE_DPAD_RIGHT")
             report.route_summaries.append({"route": route_label, "controls_tested": tested_here})
+            if consecutive_crashes >= 3:
+                break
         if profile == "phone" and time.time() < deadline:
             lp_tested = _crawl_phone_home_long_press_menu(
                 adb=adb, allowlist=allowlist, out_dir=out_dir, report=report,
