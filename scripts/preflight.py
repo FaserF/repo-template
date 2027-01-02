@@ -28,6 +28,15 @@ def _run(label: str, cmd: list[str], cwd: Path) -> bool:
     return True
 
 
+def _has_mypy_config(repo_root: Path) -> bool:
+    if (repo_root / "mypy.ini").is_file():
+        return True
+    pyproj = repo_root / "pyproject.toml"
+    return pyproj.is_file() and "[tool.mypy" in pyproj.read_text(
+        encoding="utf-8", errors="ignore"
+    )
+
+
 def build_preflight_plan(
     repo_root: Path, tier: str, *, release: bool = False
 ) -> list[tuple[str, list[str], Path]]:
@@ -81,7 +90,12 @@ def build_preflight_plan(
                 repo_root,
             )
         )
-    if matrix["is_python"] and shutil.which("mypy") and (release or tier == "full"):
+    if (
+        matrix["is_python"]
+        and _has_mypy_config(repo_root)
+        and shutil.which("mypy")
+        and (release or tier == "full")
+    ):
         targets = [d for d in ("custom_components", "scripts", "src") if (repo_root / d).is_dir()]
         if targets:
             steps.append(("Mypy Type Check", ["mypy", *targets], repo_root))
