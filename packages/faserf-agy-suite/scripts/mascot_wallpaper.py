@@ -136,7 +136,7 @@ def picture_for(state: dict[str, Any], svg_root: Path) -> str | None:
     """Return relative assets/live/<act>-<hash>.svg path, rendering only on cache miss."""
     season, weather = _read_scene_meta(svg_root)
     key = _state_cache_key(state, season, weather)
-    digest = hashlib.sha1(key.encode("utf-8")).hexdigest()[:10]
+    digest = hashlib.sha1(key.encode("utf-8"), usedforsecurity=False).hexdigest()[:10]
     act = str(state.get("act") or "idle")
     rel = f"assets/live/{act}-{digest}.svg"
     target = svg_root / rel
