@@ -148,6 +148,14 @@ function extractVisibleText(html) {
     .replace(/&nbsp;/gi, " ");
 }
 
+/** Strip comments, embedded non-markup tags, and quoted attribute values before counting structural tags. */
+function stripNonStructuralHtml(html) {
+  return html
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<(script|style|pre|code|noscript|template)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
+    .replace(/\s+[a-zA-Z_:][\w:.-]*\s*=\s*(?:"[^"]*"|'[^']*')/g, " ");
+}
+
 const RAW_UNDEFINED_PATTERNS = [
   { label: "literal undefined", regex: /(?:^|[\s:,(>])undefined(?:$|[\s.,;!?)\]<])/ },
   { label: "literal NaN", regex: /(?:^|[\s:,(>])NaN(?:$|[\s.,;!?)\]<])/ },
@@ -213,11 +221,12 @@ for (const { full, rel } of htmlFiles) {
 
   // Structural & v6 contract checks (skip minimal meta-refresh redirect stubs and standalone link hubs)
   if (!isRedirectStub && !isStandaloneHub) {
-    const h1Count = (html.match(/<h1\b/gi) || []).length;
+    const structuralHtml = stripNonStructuralHtml(html);
+    const h1Count = (structuralHtml.match(/<h1\b/gi) || []).length;
     if (h1Count > 1) {
       errors.push(`[${label}] Expected at most 1 <h1> element, found ${h1Count}`);
     }
-    const footerCount = (html.match(/<footer\b/gi) || []).length;
+    const footerCount = (structuralHtml.match(/<footer\b/gi) || []).length;
     if (footerCount > 1) {
       errors.push(`[${label}] Expected at most 1 <footer> element, found ${footerCount}`);
     }

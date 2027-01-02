@@ -115,10 +115,28 @@ function bundleVendorFaserf(sourceDir, appOut) {
     path.join(sourceDir, 'frontend', 'src', 'vendor', 'faserf'),
     path.join(sourceDir, 'web', 'src', 'vendor', 'faserf'),
     path.join(sourceDir, 'admin', 'vendor', 'faserf'),
+    path.join(sourceDir, 'admin', 'www', 'vendor', 'faserf'),
   ];
+  const vendorOut = path.join(appOut, 'vendor', 'faserf');
   const foundVendor = vendorCandidates.find((p) => fs.existsSync(p) && fs.statSync(p).isDirectory());
   if (foundVendor) {
-    copyDirRecursive(foundVendor, path.join(appOut, 'vendor', 'faserf'));
+    copyDirRecursive(foundVendor, vendorOut);
+  }
+  const sharedTokensDir = path.resolve(__dirname, '../../frontend-template/shared-tokens');
+  if (fs.existsSync(sharedTokensDir)) {
+    fs.mkdirSync(vendorOut, { recursive: true });
+    for (const cssFile of ['faserf-tokens.css', 'faserf-themes.css', 'faserf-base.css']) {
+      const srcCss = path.join(sharedTokensDir, cssFile);
+      const dstCss = path.join(vendorOut, cssFile);
+      if (!fs.existsSync(dstCss) && fs.existsSync(srcCss)) {
+        fs.copyFileSync(srcCss, dstCss);
+      }
+    }
+    const srcFonts = path.join(sharedTokensDir, 'fonts');
+    const dstFonts = path.join(vendorOut, 'fonts');
+    if (fs.existsSync(srcFonts) && !fs.existsSync(dstFonts)) {
+      copyDirRecursive(srcFonts, dstFonts);
+    }
   }
   const html = fs.readFileSync(htmlPath, 'utf-8');
   if (html.includes('../vendor/')) {
