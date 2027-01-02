@@ -287,7 +287,7 @@ jobs:
             GFX_SUMMARY="$(grep -E 'Total frames rendered|95th percentile' .e2e-out/gfxinfo.txt | tr '\r\n' ' ' | sed 's/  */ /g' || true)"
             [ -z "$GFX_SUMMARY" ] && GFX_SUMMARY="no frame stats"
           fi
-          adb -s "$ADB_TARGET" exec-out screencap -p > .e2e-out/e2e-screen.png || true
+          adb -s "$ADB_TARGET" exec-out screencap -p | python3 -c 'import sys; d = sys.stdin.buffer.read(); i = d.find(b"\x89PNG\r\n\x1a\n"); sys.stdout.buffer.write(d[i:]) if i >= 0 else sys.exit(1)' > .e2e-out/e2e-screen.png || rm -f .e2e-out/e2e-screen.png
           adb -s "$ADB_TARGET" logcat -d -t 500 > .e2e-out/logcat.txt || true
           CRASH_STATUS="clean"
           grep -Eq "FATAL EXCEPTION|ANR in " .e2e-out/logcat.txt && CRASH_STATUS="crash/ANR detected"

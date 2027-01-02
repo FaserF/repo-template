@@ -5,6 +5,7 @@ import base64
 import hashlib
 import json
 import re
+import shlex
 import subprocess
 import time
 import xml.etree.ElementTree as ET
@@ -29,6 +30,63 @@ ERROR_LOG_RE = re.compile(r"(\bE/|\bERROR\b|Exception:|SETTING_ERROR)", re.IGNOR
 BOUNDS_RE = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
 DATA_RE = re.compile(r'data="(.*)"\s*$', re.DOTALL)
 FOCUSED_PKG_RE = re.compile(r"(?:mCurrentFocus|mFocusedApp)=.*?\s+([A-Za-z0-9._]+)/")
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+PLAYING_STATE_RE = re.compile(r"state=PlaybackState\s*\{[^}]*\bstate=(?:PLAYING\(3\)|3)\b|\bstate=(?:PLAYING\(3\)|3)\b")
+SESSION_PKG_RE = re.compile(r"\bpackage=([A-Za-z0-9._]+)")
+SESSION_DESC_RE = re.compile(r"\bdescription=([^\r\n]+)")
+MUSIC_ACTIVE_RE = re.compile(r"\bisMusicActive\s*[:=]\s*(true|false)\b", re.IGNORECASE)
+
+
+def extract_png_bytes(data: bytes) -> bytes:
+    """Strip any vendor stdout preamble preceding the PNG magic signature."""
+    idx = data.find(PNG_MAGIC)
+    if idx < 0:
+        raise ValueError("PNG magic header not found in screencap output")
+    return data[idx:]
+
+
+def probe_media_playback(adb: Any) -> dict[str, Any]:
+    """Probe dumpsys media_session and dumpsys audio for active media playback."""
+    media_out = adb.shell("dumpsys", "media_session", timeout=10.0)
+    audio_out = adb.shell("dumpsys", "audio", timeout=10.0)
+    music_match = MUSIC_ACTIVE_RE.search(audio_out)
+    music_active = bool(music_match and music_match.group(1).lower() == "true")
+
+    sessions: list[dict[str, Any]] = []
+    current: dict[str, Any] | None = None
+    for line in media_out.splitlines():
+        pkg_m = SESSION_PKG_RE.search(line)
+        if pkg_m:
+            if current is not None and (current["package"] or current["playing"] or current["title"]):
+                sessions.append(current)
+            current = {"package": pkg_m.group(1), "playing": False, "title": ""}
+            continue
+        if PLAYING_STATE_RE.search(line):
+            if current is None:
+                current = {"package": "", "playing": True, "title": ""}
+            else:
+                current["playing"] = True
+        if current is None:
+            continue
+        desc_m = SESSION_DESC_RE.search(line)
+        if desc_m:
+            desc = desc_m.group(1).strip()
+            if desc and desc.lower() != "null":
+                current["title"] = desc
+    if current is not None and (current["package"] or current["playing"] or current["title"]):
+        sessions.append(current)
+
+    active = next((s for s in sessions if s["playing"]), None)
+    if active is None and sessions:
+        active = next((s for s in sessions if s["title"]), sessions[0])
+    session_playing = bool(active and active["playing"])
+    return {
+        "playing": session_playing or music_active,
+        "session_playing": session_playing,
+        "music_active": music_active,
+        "package": active["package"] if active else "",
+        "title": active["title"] if active else "",
+    }
 
 
 @dataclass
@@ -116,10 +174,10 @@ class AdbClient:
         return str(self.run("shell", *args, timeout=timeout).stdout or "")
 
     def broadcast(self, cmd: str, extras: dict[str, str] | None = None, timeout: float = 20.0) -> tuple[bool, dict[str, Any]]:
-        argv = ["shell", "am", "broadcast", "-n", f"{self.package}/{self.receiver}", "-a", f"{self.package}.CONFIG_CMD", "--es", "cmd", cmd]
+        parts = ["am", "broadcast", "-n", f"{self.package}/{self.receiver}", "-a", f"{self.package}.CONFIG_CMD", "--es", "cmd", cmd]
         for k, v in (extras or {}).items():
-            argv.extend(["--es", k, v])
-        out = str(self.run(*argv, timeout=timeout).stdout or "")
+            parts.extend(["--es", k, str(v)])
+        out = str(self.run("shell", shlex.join(parts), timeout=timeout).stdout or "")
         match = DATA_RE.search(out.strip())
         if not match:
             return False, {"ok": False, "raw": out[:300]}
@@ -143,7 +201,11 @@ class AdbClient:
         dest.parent.mkdir(parents=True, exist_ok=True)
         res = self.run("exec-out", "screencap", "-p", timeout=15.0, text=False)
         if res.returncode == 0 and res.stdout:
-            dest.write_bytes(res.stdout)
+            try:
+                png = extract_png_bytes(res.stdout)
+            except ValueError:
+                return ""
+            dest.write_bytes(png)
             return str(dest)
         return ""
 

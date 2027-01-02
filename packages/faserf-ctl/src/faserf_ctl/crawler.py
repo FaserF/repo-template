@@ -29,6 +29,15 @@ ERROR_LOG_RE = re.compile(r"(\bE/|\bERROR\b|Exception:|SETTING_ERROR)", re.IGNOR
 BOUNDS_RE = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
 DATA_RE = re.compile(r'data="(.*)"\s*$', re.DOTALL)
 FOCUSED_PKG_RE = re.compile(r"(?:mCurrentFocus|mFocusedApp)=.*?\s+([A-Za-z0-9._]+)/")
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+
+
+def extract_png_bytes(data: bytes) -> bytes:
+    """Strip any vendor stdout preamble preceding the PNG magic signature."""
+    idx = data.find(PNG_MAGIC)
+    if idx < 0:
+        raise ValueError("PNG magic header not found in screencap output")
+    return data[idx:]
 
 
 @dataclass
@@ -152,7 +161,11 @@ class CrawlAdbClient:
         dest.parent.mkdir(parents=True, exist_ok=True)
         res = self.run("exec-out", "screencap", "-p", timeout=15.0, text=False)
         if res.returncode == 0 and res.stdout:
-            dest.write_bytes(res.stdout)
+            try:
+                png = extract_png_bytes(res.stdout)
+            except ValueError:
+                return ""
+            dest.write_bytes(png)
             return str(dest)
         return ""
 

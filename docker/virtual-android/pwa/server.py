@@ -39,6 +39,7 @@ _ALLOWED_KEYS = {
 }
 
 _SIZE_RE = re.compile(r"(\d{3,5})x(\d{3,5})")
+_PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
 _state: dict[str, Any] = {
     "adb_connected": False,
@@ -155,9 +156,13 @@ async def _adb_keepalive_loop() -> None:
 
 async def _capture_jpeg(max_width: int = 720, quality: int = 66) -> bytes | None:
     async with _frame_lock:
-        rc, png_bytes, _ = await _run_adb("-s", ADB_TARGET, "exec-out", "screencap", "-p", timeout=6.0)
-    if rc != 0 or not png_bytes or not png_bytes.startswith(b"\x89PNG"):
+        rc, raw_bytes, _ = await _run_adb("-s", ADB_TARGET, "exec-out", "screencap", "-p", timeout=6.0)
+    if rc != 0 or not raw_bytes:
         return None
+    idx = raw_bytes.find(_PNG_MAGIC)
+    if idx < 0:
+        return None
+    png_bytes = raw_bytes[idx:]
     try:
         with Image.open(io.BytesIO(png_bytes)) as img:
             rgb = img.convert("RGB")
