@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.updater.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -189,14 +190,19 @@ internal fun Modifier.tvBottomScrollFade(enabled: Boolean): Modifier =
     if (!enabled) this else graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
         drawContent()
         drawRect(
-            brush = Brush.verticalGradient(0f to Color.Black, 0.84f to Color.Black, 1f to Color.Transparent),
+            brush = Brush.verticalGradient(0f to Color.Black, 0.72f to Color.Black, 0.96f to Color.Transparent, 1f to Color.Transparent),
             blendMode = BlendMode.DstIn,
         )
     }
 
 @Composable
 internal fun TvScrollMorePill(modifier: Modifier = Modifier) {
-    Surface(shape = CircleShape, color = TV_CARD_BG.copy(alpha = 0.90f), modifier = modifier) {
+    Surface(
+        shape = CircleShape,
+        color = Color(0xFF0F172A),
+        border = BorderStroke(1.dp, Color(0x40FFFFFF)),
+        modifier = modifier,
+    ) {
         Icon(
             Icons.Rounded.ExpandMore,
             contentDescription = null,
