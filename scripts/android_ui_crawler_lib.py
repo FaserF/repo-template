@@ -31,8 +31,8 @@ BOUNDS_RE = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
 DATA_RE = re.compile(r'data="(.*)"\s*$', re.DOTALL)
 FOCUSED_PKG_RE = re.compile(r"(?:mCurrentFocus|mFocusedApp)=.*?\s+([A-Za-z0-9._]+)/")
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
-PLAYING_STATE_RE = re.compile(r"state=PlaybackState\s*\{[^}]*\bstate=(?:PLAYING\(3\)|3)\b|\bstate=(?:PLAYING\(3\)|3)\b")
-SESSION_PKG_RE = re.compile(r"\bpackage=([A-Za-z0-9._]+)")
+PLAYING_STATE_RE = re.compile(r"\bPlaybackState\s*\{[^}]*\bstate=(?:PLAYING\(3\)|3)\b")
+SESSION_PKG_RE = re.compile(r"^\s*(?:Media session:\s*([A-Za-z0-9._]+)/|package=([A-Za-z0-9._]+)\s*$)")
 SESSION_DESC_RE = re.compile(r"\bdescription=([^\r\n]+)")
 MUSIC_ACTIVE_RE = re.compile(r"\bisMusicActive\s*[:=]\s*(true|false)\b", re.IGNORECASE)
 
@@ -55,11 +55,16 @@ def probe_media_playback(adb: Any) -> dict[str, Any]:
     sessions: list[dict[str, Any]] = []
     current: dict[str, Any] | None = None
     for line in media_out.splitlines():
-        pkg_m = SESSION_PKG_RE.search(line)
+        pkg_m = SESSION_PKG_RE.match(line)
         if pkg_m:
-            if current is not None and (current["package"] or current["playing"] or current["title"]):
-                sessions.append(current)
-            current = {"package": pkg_m.group(1), "playing": False, "title": ""}
+            is_header = pkg_m.group(1) is not None
+            pkg = pkg_m.group(1) or pkg_m.group(2)
+            if current is None or is_header or current["playing"] or current["title"] or (current["package"] and current["package"] != pkg):
+                if current is not None and (current["package"] or current["playing"] or current["title"]):
+                    sessions.append(current)
+                current = {"package": pkg, "playing": False, "title": ""}
+            elif not current["package"]:
+                current["package"] = pkg
             continue
         if PLAYING_STATE_RE.search(line):
             if current is None:

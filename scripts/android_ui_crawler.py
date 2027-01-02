@@ -87,6 +87,11 @@ def ping_telemetry(adb: AdbClient) -> dict[str, Any]:
     return data if ok and isinstance(data, dict) else {}
 
 
+def _is_meaningful_log_line(line: str) -> bool:
+    s = line.strip()
+    return len(s) >= 8 and not s.startswith("--------- beginning of")
+
+
 def _diff_log_tail(before: str, after: str) -> str:
     if after.startswith(before):
         return after[len(before):]
@@ -97,11 +102,15 @@ def _diff_log_tail(before: str, after: str) -> str:
     max_ov = min(len(b_lines), len(a_lines))
     for ov in range(max_ov, 0, -1):
         if b_lines[-ov:] == a_lines[:ov]:
+            if ov == 1 and not _is_meaningful_log_line(b_lines[-1]):
+                continue
             return "\n".join(a_lines[ov:])
-    # Rolling buffer wrapped completely; anchor from last matching line if present
-    for idx in range(len(a_lines) - 1, -1, -1):
-        if a_lines[idx] == b_lines[-1]:
-            return "\n".join(a_lines[idx + 1:])
+    # Rolling buffer wrapped completely; anchor from last meaningful line if present
+    anchor = next((ln for ln in reversed(b_lines) if _is_meaningful_log_line(ln)), "")
+    if anchor:
+        for idx in range(len(a_lines) - 1, -1, -1):
+            if a_lines[idx] == anchor:
+                return "\n".join(a_lines[idx + 1:])
     return after
 
 
@@ -326,7 +335,10 @@ def run_crawl(
         if destructive_phase and backup_ok:
             report.backup_restored, _ = adb.broadcast("import_full_config", {"path": backup_path, "mode": "replace"}, timeout=30.0)
         if destructive_phase:
-            adb.shell("rm", "-f", backup_path)
+            if not backup_ok or report.backup_restored:
+                adb.shell("rm", "-f", backup_path)
+            else:
+                print(f"WARNING: backup restore failed; preserving {backup_path} on device", file=sys.stderr)
         report.duration_sec = round(time.time() - report.started_at, 2)
     return report
 
