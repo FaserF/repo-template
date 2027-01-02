@@ -334,25 +334,25 @@ fun UpdateItemRowCard(
                 OutlinedButton(
                     onClick = onCancel,
                     modifier = Modifier.updateFocusRing(isTv, CircleShape),
-                ) { Text(if (isGerman) "Abbrechen" else "Cancel") }
+                ) { Text(if (isGerman) "Abbrechen" else "Cancel", maxLines = 1, softWrap = false) }
             } else if (item.isSkipped && onClearSkip != null) {
                 TextButton(
                     onClick = onClearSkip,
                     modifier = Modifier.updateFocusRing(isTv, CircleShape),
-                ) { Text(if (isGerman) "Wieder anzeigen" else "Restore") }
+                ) { Text(if (isGerman) "Wieder anzeigen" else "Restore", maxLines = 1, softWrap = false) }
             } else if (item.hasUpdate && item.isDetected) {
                 if (item.supportsSkip && onSkip != null && !isTv) {
-                    TextButton(onClick = onSkip) { Text(if (isGerman) "Überspringen" else "Skip") }
+                    TextButton(onClick = onSkip) { Text(if (isGerman) "Überspringen" else "Skip", maxLines = 1, softWrap = false) }
                 }
                 Button(
                     onClick = onAction,
                     modifier = Modifier.updateFocusRing(isTv, CircleShape),
-                ) { Text(if (isGerman) "Aktualisieren" else "Update") }
+                ) { Text(if (isGerman) "Aktualisieren" else "Update", maxLines = 1, softWrap = false) }
             } else if (item.supportsOpenUrl && onOpenUrl != null) {
                 OutlinedButton(
                     onClick = onOpenUrl,
                     modifier = Modifier.updateFocusRing(isTv, CircleShape),
-                ) { Text(if (isGerman) "Öffnen" else "Open") }
+                ) { Text(if (isGerman) "Öffnen" else "Open", maxLines = 1, softWrap = false) }
             }
         }
     }

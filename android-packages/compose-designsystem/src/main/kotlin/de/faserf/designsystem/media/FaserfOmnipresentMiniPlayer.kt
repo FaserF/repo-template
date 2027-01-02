@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.faserf.designsystem.components.faserfBlockUnderlyingTouches
 import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.designsystem.theme.LocalFaserfEcosystemLook
 
@@ -240,7 +241,6 @@ private fun PhoneDockIslandPlayer(
     onDismiss: (() -> Unit)?,
     artworkSlot: (@Composable () -> Unit)?,
 ) {
-    val look = LocalFaserfEcosystemLook.current
     val cs = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(22.dp)
     var dragAccum by remember { mutableFloatStateOf(0f) }
@@ -261,13 +261,14 @@ private fun PhoneDockIslandPlayer(
     }
     Surface(
         shape = shape,
-        color = cs.surfaceContainerHigh.copy(alpha = look.defaultTintAlpha.coerceIn(0.96f, 1.0f)),
+        color = cs.surfaceContainerHigh,
         border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.55f)),
         tonalElevation = 6.dp,
         shadowElevation = 8.dp,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
+            .faserfBlockUnderlyingTouches()
             .then(swipeMod),
     ) {
         Column {

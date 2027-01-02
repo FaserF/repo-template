@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,6 +50,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.faserf.updater.ChangelogEntry
 import de.faserf.updater.UpdateAutoPolicy
@@ -72,7 +72,6 @@ import kotlinx.coroutines.delay
  * 4. Collapsible "All Sources & Up to Date" (search/filter chips shown only on non-TV!)
  * 5. Responsive Settings sheet (Side sheet on TV/Desktop, Bottom sheet on Phone)
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun UnifiedUpdateCenter(
     state: UpdateCenterState,
@@ -108,6 +107,7 @@ fun UnifiedUpdateCenter(
     onCopySha256: ((String) -> Unit)? = null,
     onOpenReleasesPage: (() -> Unit)? = null,
     showTopBar: Boolean = true,
+    bottomContentPadding: Dp = 40.dp,
 ) {
     val de = state.isGerman
     val scheme = MaterialTheme.colorScheme
@@ -175,7 +175,7 @@ fun UnifiedUpdateCenter(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize().widthIn(max = 960.dp),
-                contentPadding = PaddingValues(start = hPad, end = hPad, top = if (isTv) 28.dp else 16.dp, bottom = 40.dp),
+                contentPadding = PaddingValues(start = hPad, end = hPad, top = if (isTv) 28.dp else 16.dp, bottom = bottomContentPadding),
                 verticalArrangement = Arrangement.spacedBy(if (isTv) 18.dp else 14.dp),
             ) {
                 if (showTopBar) {
@@ -259,19 +259,22 @@ fun UnifiedUpdateCenter(
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Text(
                                 text = if (de) "Ausstehende Updates (${pending.size})" else "Pending Updates (${pending.size})",
                                 style = if (isTv) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
                             )
                             if (pending.size > 1) {
                                 Button(
                                     onClick = { onUpdateAllItems(pending) },
                                     modifier = Modifier.updateFocusRing(isTv, CircleShape),
                                 ) {
-                                    Text(if (de) "Alle aktualisieren" else "Update All")
+                                    Text(if (de) "Alle aktualisieren" else "Update All", maxLines = 1, softWrap = false)
                                 }
                             }
                         }
@@ -334,17 +337,22 @@ fun UnifiedUpdateCenter(
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                                 if (categories.size > 1) {
-                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        FilterChip(
-                                            selected = selectedCategory == "all",
-                                            onClick = { selectedCategory = "all" },
-                                            label = { Text(if (de) "Alle" else "All") },
-                                        )
-                                        categories.forEach { (id, label) ->
+                                    LazyRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        item(key = "cat_all") {
+                                            FilterChip(
+                                                selected = selectedCategory == "all",
+                                                onClick = { selectedCategory = "all" },
+                                                label = { Text(if (de) "Alle" else "All", maxLines = 1, softWrap = false) },
+                                            )
+                                        }
+                                        items(categories, key = { "cat_${it.first}" }) { (id, label) ->
                                             FilterChip(
                                                 selected = selectedCategory == id,
                                                 onClick = { selectedCategory = id },
-                                                label = { Text(label) },
+                                                label = { Text(label, maxLines = 1, softWrap = false) },
                                             )
                                         }
                                     }

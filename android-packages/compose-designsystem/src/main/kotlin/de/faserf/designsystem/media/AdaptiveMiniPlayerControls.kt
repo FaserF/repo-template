@@ -104,6 +104,7 @@ internal fun MiniPlayerTopContextRow(
                 },
                 border = BorderStroke(0.5.dp, cs.outlineVariant.copy(alpha = 0.5f)),
                 modifier = Modifier
+                    .weight(1f, fill = false)
                     .clip(RoundedCornerShape(999.dp))
                     .clickable(enabled = onCycleTarget != null && availableTargetsCount > 1) {
                         onCycleTarget?.invoke(1)
@@ -192,7 +193,7 @@ internal fun AdaptiveMiniPlayerActions(
     val cs = MaterialTheme.colorScheme
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         when (envelope.controlKind) {
             MediaControlKind.MUSIC -> {
@@ -296,22 +297,22 @@ internal fun AdaptiveMiniPlayerActions(
             }
         }
         if (envelope.canSwitchAudioVideo && onSwitchAudioVideo != null && envelope.targetDeviceKind == TargetDeviceKind.LOCAL) {
-            IconButton(onClick = onSwitchAudioVideo, modifier = Modifier.size(28.dp)) {
-                Icon(Icons.Rounded.SwapHoriz, contentDescription = "Switch audio and video", tint = cs.primary, modifier = Modifier.size(16.dp))
+            IconButton(onClick = onSwitchAudioVideo, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.Rounded.SwapHoriz, contentDescription = "Switch audio and video", tint = cs.primary, modifier = Modifier.size(17.dp))
             }
         } else if (onOpenHandoff != null && envelope.canHandoff) {
-            IconButton(onClick = onOpenHandoff, modifier = Modifier.size(28.dp)) {
-                Icon(Icons.Rounded.Cast, contentDescription = "Cast or handoff", tint = cs.primary, modifier = Modifier.size(16.dp))
+            IconButton(onClick = onOpenHandoff, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.Rounded.Cast, contentDescription = "Cast or handoff", tint = cs.primary, modifier = Modifier.size(17.dp))
             }
         }
         if (onOpenQuickRemote != null) {
-            IconButton(onClick = onOpenQuickRemote, modifier = Modifier.size(28.dp)) {
-                Icon(Icons.Rounded.SettingsRemote, contentDescription = "TV Remote", tint = cs.onSurfaceVariant, modifier = Modifier.size(16.dp))
+            IconButton(onClick = onOpenQuickRemote, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.Rounded.SettingsRemote, contentDescription = "TV Remote", tint = cs.onSurfaceVariant, modifier = Modifier.size(17.dp))
             }
         }
         if (onDismiss != null && envelope.canDismiss) {
-            IconButton(onClick = onDismiss, modifier = Modifier.size(26.dp)) {
-                Icon(Icons.Rounded.Close, contentDescription = "Dismiss", tint = cs.onSurfaceVariant, modifier = Modifier.size(15.dp))
+            IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.Rounded.Close, contentDescription = "Dismiss", tint = cs.onSurfaceVariant, modifier = Modifier.size(16.dp))
             }
         }
     }

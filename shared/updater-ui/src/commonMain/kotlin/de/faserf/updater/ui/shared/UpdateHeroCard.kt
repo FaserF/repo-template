@@ -217,10 +217,10 @@ fun UpdateHeroCard(
                 ) { Text(if (de) "App-Installationen erlauben" else "Allow app installs") }
             }
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val primaryMod = Modifier
                     .focusRequester(primaryFocusRequester)
@@ -245,13 +245,13 @@ fun UpdateHeroCard(
                             OutlinedButton(
                                 onClick = onSnooze,
                                 modifier = Modifier.updateFocusRing(isTv, CircleShape).height(if (isTv) 52.dp else 46.dp),
-                            ) { Text(if (de) "24h später" else "Snooze 24h") }
+                            ) { Text(if (de) "24h später" else "Snooze 24h", maxLines = 1, softWrap = false) }
                         }
                         if (onSkip != null) {
                             TextButton(
                                 onClick = onSkip,
                                 modifier = Modifier.updateFocusRing(isTv, CircleShape),
-                            ) { Text(if (de) "Überspringen" else "Skip") }
+                            ) { Text(if (de) "Überspringen" else "Skip", maxLines = 1, softWrap = false) }
                         }
                     }
                     UpdateCenterPhase.READY -> {
@@ -273,11 +273,10 @@ fun UpdateHeroCard(
                         }
                     }
                 }
-                Spacer(Modifier.weight(1f))
                 val sha = state.sha256Short
                 if (!sha.isNullOrBlank() && onCopySha256 != null && !isTv) {
                     TextButton(onClick = { onCopySha256(state.sha256Full ?: sha) }) {
-                        Text("SHA-256 ${sha.take(8)}…")
+                        Text("SHA-256 ${sha.take(8)}…", maxLines = 1, softWrap = false)
                     }
                 }
                 OutlinedButton(
