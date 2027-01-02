@@ -14,12 +14,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -29,6 +31,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -37,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -81,7 +86,8 @@ internal fun TvControlModalFrame(
                 }
             }
             .focusProperties { exit = { FocusRequester.Cancel } }
-            .focusGroup(),
+            .focusGroup()
+            .padding(horizontal = 24.dp, vertical = 20.dp),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -90,7 +96,7 @@ internal fun TvControlModalFrame(
                 .clip(RoundedCornerShape(24.dp))
                 .background(OVERLAY_SURFACE)
                 .border(1.dp, Color(0x3894A3B8), RoundedCornerShape(24.dp))
-                .padding(24.dp),
+                .padding(horizontal = 24.dp, vertical = 20.dp),
         ) {
             content()
         }
@@ -218,12 +224,14 @@ fun TvControlToolsSheet(
     onDismiss: () -> Unit,
 ) {
     val visibleTools = remember(tools) { tools.filter { it.visible } }
+    val listState = rememberLazyListState()
+    val showBottomFade by remember { derivedStateOf { listState.canScrollForward } }
     val initialFocus = remember { FocusRequester() }
     LaunchedEffect(visibleTools.size) {
         runCatching { initialFocus.requestFocus() }
     }
     TvControlModalFrame(onDismiss = onDismiss) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -232,44 +240,57 @@ fun TvControlToolsSheet(
                 Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 TvControlPillButton("Close", Color(0xFF94A3B8), onClick = onDismiss)
             }
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth().height(340.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                items(visibleTools.size, key = { idx -> visibleTools[idx].id }) { idx ->
-                    val tool = visibleTools[idx]
-                    TvFocusSurface(
-                        onClick = { onInvokeTool(tool) },
-                        shape = RoundedCornerShape(14.dp),
-                        containerColor = if (tool.active) ACCENT_BLUE.copy(alpha = 0.22f) else CARD_BG,
-                        focusedContainerColor = CARD_FOCUSED_BG,
-                        focusedContentColor = Color.White,
-                        unfocusedContentColor = Color.White,
-                        focusedBorderColor = Color.White,
-                        focusedScale = 1.02f,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .let { if (idx == 0) it.focusRequester(initialFocus) else it },
-                    ) { _ ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            Icon(tvControlIcon(tool.iconKey), null, tint = if (tool.active) ACCENT_GREEN else ACCENT_BLUE, modifier = Modifier.size(22.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(tool.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                                if (tool.subtitle.isNotBlank()) {
-                                    Text(tool.subtitle, color = TEXT_MUTED, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box(modifier = Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 408.dp)) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(visibleTools.size, key = { idx -> visibleTools[idx].id }) { idx ->
+                        val tool = visibleTools[idx]
+                        TvFocusSurface(
+                            onClick = { onInvokeTool(tool) },
+                            shape = RoundedCornerShape(14.dp),
+                            containerColor = if (tool.active) ACCENT_BLUE.copy(alpha = 0.22f) else CARD_BG,
+                            focusedContainerColor = CARD_FOCUSED_BG,
+                            focusedContentColor = Color.White,
+                            unfocusedContentColor = Color.White,
+                            focusedBorderColor = Color.White,
+                            focusedScale = 1.02f,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .let { if (idx == 0) it.focusRequester(initialFocus) else it },
+                        ) { _ ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                Icon(tvControlIcon(tool.iconKey), null, tint = if (tool.active) ACCENT_GREEN else ACCENT_BLUE, modifier = Modifier.size(22.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(tool.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                    if (tool.subtitle.isNotBlank()) {
+                                        Text(tool.subtitle, color = TEXT_MUTED, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
                                 }
-                            }
-                            if (!tool.badge.isNullOrBlank()) {
-                                Text(tool.badge, color = ACCENT_GREEN, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            } else if (tool.active) {
-                                Icon(Icons.Rounded.CheckCircle, null, tint = ACCENT_GREEN, modifier = Modifier.size(18.dp))
+                                if (!tool.badge.isNullOrBlank()) {
+                                    Text(tool.badge, color = ACCENT_GREEN, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                } else if (tool.active) {
+                                    Icon(Icons.Rounded.CheckCircle, null, tint = ACCENT_GREEN, modifier = Modifier.size(18.dp))
+                                }
                             }
                         }
                     }
+                }
+                if (showBottomFade) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(28.dp)
+                            .background(Brush.verticalGradient(listOf(Color.Transparent, OVERLAY_SURFACE))),
+                    )
                 }
             }
         }
