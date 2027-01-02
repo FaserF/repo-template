@@ -1,5 +1,17 @@
 # Changelog
 
+## 12.7.7 (2027-01-02)
+
+### ✨ New Features
+
+- **settings-ui,pwa:** Add fullBleed CustomSlot, collapsible sub-page search, bottom insets ([fa9d6a67](https://github.com/FaserF/repo-template/commit/fa9d6a67))
+
+### 🐛 Bug Fixes
+
+- **updater-ui,designsystem:** FlowRow hero actions, opaque touch-blocking mini-player, softWrap=false ([746e7931](https://github.com/FaserF/repo-template/commit/746e7931))
+- **plugin-hub-ui:** Prevent tab truncation, crushed Update All, and multi-row filter chips ([bdcc61ef](https://github.com/FaserF/repo-template/commit/bdcc61ef))
+- **pages:** Ignore code/attribute tags in h1/footer counts and support admin/www vendor fallback ([80009b53](https://github.com/FaserF/repo-template/commit/80009b53))
+
 ## 12.7.6 (2027-01-02)
 
 ### ✨ New Features

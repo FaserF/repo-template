@@ -28,7 +28,7 @@ from i18n_code_scan import (  # noqa: E402
 )
 from i18n_formats import Issue, LocaleSuite, discover_suites  # noqa: E402
 
-__version__ = "12.7.6"
+__version__ = "12.7.7"
 
 DEFAULT_CONFIG: dict[str, Any] = {
     "required_languages": ["en", "de"],

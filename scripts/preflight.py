@@ -15,7 +15,7 @@ from pathlib import Path
 
 from ci_matrix_detect import detect_matrix
 
-__version__ = "12.7.6"
+__version__ = "12.7.7"
 
 
 def _run(label: str, cmd: list[str], cwd: Path) -> bool:

@@ -9,7 +9,7 @@ from __future__ import annotations
 import pathlib
 import re
 
-__version__ = "12.7.6"
+__version__ = "12.7.7"
 
 _API31_CALL_RE = re.compile(r"\b(?:WallpaperColors\s*\.\s*colorHints|\.colorHints\b)")
 _API31_GUARD_RE = re.compile(

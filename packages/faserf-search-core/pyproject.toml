@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "faserf-search-core"
-version = "12.7.6"
+version = "12.7.7"
 description = "Shared Pixel-grade Universal Search core for PG18 pgvector personalization, skip demotion, shortcut learning, and HA-style plugin provider registry."
 readme = "README.md"
 license = "MIT"

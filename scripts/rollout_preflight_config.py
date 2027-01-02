@@ -19,7 +19,7 @@ from typing import Any
 
 import yaml
 
-__version__ = "12.7.6"
+__version__ = "12.7.7"
 
 BOT_NAME = "faserf-hermes-agent[bot]"
 BOT_EMAIL = "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
