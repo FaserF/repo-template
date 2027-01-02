@@ -29,6 +29,15 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  /* Never block pointer events while React/CSS View Transitions animate */
+  ::view-transition,
+  ::view-transition-group(*),
+  ::view-transition-image-pair(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    pointer-events: none;
+  }
+
   img,
   picture,
   video,
