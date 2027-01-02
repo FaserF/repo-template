@@ -183,7 +183,8 @@ private fun PhoneSetupWizardLayout(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onBack()
                             }) { Text(backLabel) }
-                        } else if (onSkip != null && !skipLabel.isNullOrBlank()) {
+                        }
+                        if (onSkip != null && !skipLabel.isNullOrBlank()) {
                             TextButton(onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onSkip()

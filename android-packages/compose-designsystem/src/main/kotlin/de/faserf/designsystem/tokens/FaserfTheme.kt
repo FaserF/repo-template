@@ -4,6 +4,7 @@ package de.faserf.designsystem.tokens
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
@@ -196,7 +197,8 @@ fun FaserfTheme(
             colorScheme = colorScheme,
             typography = FaserfTypography,
             shapes = FaserfShapes,
-            content = content,
-        )
+        ) {
+            CompositionLocalProvider(LocalContentColor provides colorScheme.onBackground, content = content)
+        }
     }
 }

@@ -199,8 +199,8 @@ fun FaserfPermissionMatrix(
 
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
-                val missingAll = snapshot.requiredMissingCount
-                val labelAll = if (missingAll > 0) "${stringResource(R.string.perm_matrix_filter_all)} ($missingAll)"
+                val totalAll = snapshot.totalCount
+                val labelAll = if (totalAll > 0) "${stringResource(R.string.perm_matrix_filter_all)} ($totalAll)"
                 else stringResource(R.string.perm_matrix_filter_all)
                 FilterChip(
                     selected = selectedCategory == null,

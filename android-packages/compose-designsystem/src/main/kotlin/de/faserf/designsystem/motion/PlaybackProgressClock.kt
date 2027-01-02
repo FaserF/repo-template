@@ -81,6 +81,7 @@ private class DrawInvalidationNode(
     }
 
     override fun ContentDrawScope.draw() {
+        drawContent()
         onDrawBlock()
     }
 }
@@ -99,6 +100,10 @@ private data class DrawInvalidationElement(
     }
 }
 
+/**
+ * Registers an overlay draw pass driven by [signal] at 120Hz without recomposition.
+ * Draws the wrapped node's content first, then invokes [onDraw] on top.
+ */
 fun Modifier.drawInvalidation(
     signal: DrawInvalidationSignal,
     onDraw: ContentDrawScope.() -> Unit,
