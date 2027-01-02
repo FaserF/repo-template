@@ -115,9 +115,13 @@ object UpdateEngineStateMapper {
             items
         }
         val rows = rowSnapshots.map(::toRowItem)
-        val effectiveChannel = hero?.metadata?.get("channel")
-            ?.let { UpdatePolicyRules.normalizeChannel(it) }
-            ?: settings.channel
+        val effectiveChannel = if (!settings.channelLockedReason.isNullOrBlank()) {
+            settings.channel
+        } else {
+            hero?.metadata?.get("channel")
+                ?.let { UpdatePolicyRules.normalizeChannel(it) }
+                ?: settings.channel
+        }
         val effectiveAutoPolicy = hero?.metadata?.get("auto_policy")
             ?.let { UpdateAutoPolicy.fromWire(it) }
             ?: settings.autoPolicy
