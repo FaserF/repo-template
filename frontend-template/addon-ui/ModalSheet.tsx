@@ -219,7 +219,7 @@ export function ModalSheet({
       onClick={(e) => {
         if (e.target === dialogRef.current) onClose();
       }}
-      className={`faserf-dialog faserf-glass-refractive faserf-safe-bottom m-auto flex w-full flex-col overflow-hidden rounded-t-3xl p-0 text-[var(--faserf-text)] shadow-[var(--faserf-shadow-4)] backdrop:bg-[var(--faserf-overlay,oklch(0_0_0/0.65))] backdrop:backdrop-blur-md motion-reduce:backdrop:backdrop-blur-none sm:rounded-3xl ${TIER_HEIGHT_CLASS[tier]} ${maxWidthClass}`}
+      className={`faserf-dialog faserf-glass-refractive faserf-safe-bottom m-auto open:flex w-full flex-col overflow-hidden rounded-t-3xl p-0 text-[var(--faserf-text)] shadow-[var(--faserf-shadow-4)] backdrop:bg-[var(--faserf-overlay,oklch(0_0_0/0.65))] backdrop:backdrop-blur-md motion-reduce:backdrop:backdrop-blur-none sm:rounded-3xl ${TIER_HEIGHT_CLASS[tier]} ${maxWidthClass}`}
     >
       {(title || subtitle || onTierChange) && (
         <div
