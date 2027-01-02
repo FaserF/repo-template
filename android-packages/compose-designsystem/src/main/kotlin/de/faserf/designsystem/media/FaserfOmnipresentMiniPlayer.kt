@@ -240,6 +240,7 @@ private fun PhoneDockIslandPlayer(
     availableTargetsCount: Int,
     onDismiss: (() -> Unit)?,
     artworkSlot: (@Composable () -> Unit)?,
+    showBorder: Boolean = true,
 ) {
     val cs = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(22.dp)
@@ -262,12 +263,12 @@ private fun PhoneDockIslandPlayer(
     Surface(
         shape = shape,
         color = cs.surfaceContainerHigh,
-        border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.55f)),
-        tonalElevation = 6.dp,
-        shadowElevation = 8.dp,
+        border = if (showBorder) BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.55f)) else null,
+        tonalElevation = if (showBorder) 6.dp else 0.dp,
+        shadowElevation = if (showBorder) 8.dp else 0.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp)
+            .padding(horizontal = if (showBorder) 12.dp else 0.dp)
             .faserfBlockUnderlyingTouches()
             .then(swipeMod),
     ) {
@@ -398,6 +399,7 @@ private fun OverlayBarPlayer(
         availableTargetsCount = availableTargetsCount,
         onDismiss = onDismiss,
         artworkSlot = artworkSlot,
+        showBorder = false,
     )
 }
 
