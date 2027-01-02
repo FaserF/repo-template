@@ -178,6 +178,7 @@ private fun Pixel11ProSettingsContent(
     }
     var searchQuery by remember { mutableStateOf("") }
     var searchBarVisible by remember { mutableStateOf(true) }
+    var subPageSearchOpen by remember(navStack.frames.size) { mutableStateOf(false) }
     var activeChoice by remember { mutableStateOf<SettingsEntry.SingleChoice?>(null) }
     var poppedByGesture by remember { mutableStateOf(false) }
     val searchScrollConnection = remember {
@@ -194,6 +195,13 @@ private fun Pixel11ProSettingsContent(
 
     val orderedSections = remember(schema) { schema.orderedForPhone() }
     val resolvedFrame = remember(schema, navStack) { navStack.resolveCurrent(schema) }
+    val activeFullBleedSlot = remember(resolvedFrame) {
+        val visibleEntries = resolvedFrame?.groups
+            ?.flatMap { it.entries }
+            ?.filter { it.isVisibleOn(SettingsFormFactor.PHONE) }
+            .orEmpty()
+        (visibleEntries.singleOrNull() as? SettingsEntry.CustomSlot)?.takeIf { it.fullBleed }
+    }
     val parentFrame = remember(schema, navStack) { SettingsBackPolicy.parentFrameFor(schema, navStack) }
     val searchResults = remember(schema, searchQuery) {
         SettingsSearchEngine.search(schema, searchQuery, SettingsFormFactor.PHONE)
@@ -220,7 +228,15 @@ private fun Pixel11ProSettingsContent(
 
     val subBarBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
 
+    val bottomInset = de.faserf.designsystem.components.LocalBottomBarInsetDp.current
     val renderFrameBody: @Composable (SettingsNavFrame?) -> Unit = { frame ->
+        val frameFullBleedSlot = remember(frame) {
+            val visibleEntries = frame?.groups
+                ?.flatMap { it.entries }
+                ?.filter { it.isVisibleOn(SettingsFormFactor.PHONE) }
+                .orEmpty()
+            (visibleEntries.singleOrNull() as? SettingsEntry.CustomSlot)?.takeIf { it.fullBleed }
+        }
         if (frame == null) {
             val visibleCategories = remember(orderedSections) {
                 orderedSections.filter { section ->
@@ -233,7 +249,7 @@ private fun Pixel11ProSettingsContent(
                 visibleCategories.groupBy { SettingsIconsAndPalette.inferCategoryGroup(it) }
             }
             LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp + bottomInset),
                 verticalArrangement = Arrangement.spacedBy(SettingsSegmentedShapeSpec.GROUP_GAP_DP.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
@@ -258,9 +274,13 @@ private fun Pixel11ProSettingsContent(
                     }
                 }
             }
+        } else if (frameFullBleedSlot != null) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                customSlotRenderer(frameFullBleedSlot.slotKey)
+            }
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp + bottomInset),
                 verticalArrangement = Arrangement.spacedBy(SettingsSegmentedShapeSpec.GROUP_GAP_DP.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
@@ -290,54 +310,38 @@ private fun Pixel11ProSettingsContent(
     Scaffold(
         modifier = modifier
             .fillMaxSize()
-            .nestedScroll(searchScrollConnection)
-            .then(if (!navStack.isAtRoot) Modifier.nestedScroll(subBarBehavior.nestedScrollConnection) else Modifier),
+            .then(if (navStack.isAtRoot) Modifier.nestedScroll(searchScrollConnection) else Modifier)
+            .then(if (!navStack.isAtRoot && activeFullBleedSlot == null) Modifier.nestedScroll(subBarBehavior.nestedScrollConnection) else Modifier),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         topBar = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                if (navStack.isAtRoot) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
-                    ) {
-                        if (searchQuery.isEmpty()) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                                if (onExitRoot != null) {
-                                    IconButton(onClick = onExitRoot, modifier = Modifier.size(36.dp)) {
-                                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = MaterialTheme.colorScheme.onSurface)
-                                    }
-                                    Spacer(Modifier.width(4.dp))
-                                }
-                                Text(rootTitle, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
+            Pixel11ProTopBar(
+                isAtRoot = navStack.isAtRoot,
+                hasFullBleedSlot = activeFullBleedSlot != null,
+                rootTitle = rootTitle,
+                frameTitle = resolvedFrame?.title,
+                searchQuery = searchQuery,
+                searchBarVisible = searchBarVisible,
+                subPageSearchOpen = subPageSearchOpen,
+                accountHeader = schema.accountHeader,
+                isDark = isDark,
+                subBarBehavior = subBarBehavior,
+                onExitRoot = onExitRoot,
+                onNavigateBack = {
+                    poppedByGesture = false
+                    subPageSearchOpen = false
+                    navStack = navStack.pop().first
+                },
+                onToggleSubPageSearch = {
+                    if (subPageSearchOpen || searchQuery.isNotEmpty()) {
+                        searchQuery = ""
+                        subPageSearchOpen = false
+                    } else {
+                        subPageSearchOpen = true
                     }
-                } else {
-                    LargeTopAppBar(
-                        title = { Text(resolvedFrame?.title ?: rootTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Normal) },
-                        navigationIcon = {
-                            IconButton(onClick = { poppedByGesture = false; navStack = navStack.pop().first }) {
-                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                            }
-                        },
-                        scrollBehavior = subBarBehavior,
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        ),
-                    )
-                }
-                AnimatedVisibility(
-                    visible = searchQuery.isNotEmpty() || searchBarVisible,
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut(),
-                ) {
-                    PixelSearchPill(
-                        query = searchQuery, onQueryChange = { searchQuery = it },
-                        accountHeader = schema.accountHeader, isDark = isDark,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                    )
-                }
-            }
+                },
+                onQueryChange = { searchQuery = it },
+                onDismissSubPageSearch = { subPageSearchOpen = false },
+            )
         },
     ) { innerPadding ->
         Column(
@@ -415,72 +419,5 @@ private fun Pixel11ProSettingsContent(
             entry = liveChoice,
             onDismiss = { activeChoice = null },
         )
-    }
-}
-
-@Composable
-private fun PixelSearchPill(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    accountHeader: SettingsAccountHeader?,
-    isDark: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        shape = RoundedCornerShape(999.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = modifier.fillMaxWidth().height(52.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 16.dp, end = 8.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Search,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(Modifier.width(12.dp))
-            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                if (query.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.settings_search_hint),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 15.5.sp,
-                    )
-                }
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 15.5.sp,
-                    ),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Clear search", modifier = Modifier.size(18.dp))
-                }
-            } else if (accountHeader != null) {
-                val (bg, tint) = SettingsIconsAndPalette.tintPair(SettingsTone.PRIMARY, isDark)
-                val initials = accountHeader.initials.takeIf { it.isNotBlank() }?.take(2)?.uppercase()
-                    ?: accountHeader.displayName.take(2).uppercase().ifBlank { "FX" }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(bg)
-                        .then(if (accountHeader.onClick != null) Modifier.clickable(onClick = accountHeader.onClick) else Modifier),
-                ) {
-                    Text(initials, color = tint, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                }
-            }
-        }
     }
 }

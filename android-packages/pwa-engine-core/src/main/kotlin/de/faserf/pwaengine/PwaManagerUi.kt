@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
@@ -45,6 +46,7 @@ fun PwaManagerScreen(
     onClose: () -> Unit,
     onLaunchPwa: (InstalledPwa) -> Unit,
     modifier: Modifier = Modifier,
+    bottomContentPadding: Dp = 16.dp,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -85,7 +87,7 @@ fun PwaManagerScreen(
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomContentPadding),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {

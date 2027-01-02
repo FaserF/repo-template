@@ -228,6 +228,7 @@ sealed interface SettingsEntry {
         override val iconKey: String = "extension",
         override val iconTint: SettingsTone = SettingsTone.PURPLE,
         val slotKey: String,
+        val fullBleed: Boolean = false,
         override val keywords: List<String> = emptyList(),
         override val visibleOn: Set<SettingsFormFactor> = ALL_FORM_FACTORS,
         override val available: Boolean = true,

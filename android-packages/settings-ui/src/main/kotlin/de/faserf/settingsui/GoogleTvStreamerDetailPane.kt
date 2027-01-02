@@ -154,44 +154,53 @@ internal fun TvTwoPaneDetailView(
             )
         }
 
-        LazyColumn(
-            contentPadding = PaddingValues(vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-        ) {
-            itemsIndexed(entryPairs, key = { _, pair -> pair.first.id }) { _, (entry, isCommunity) ->
-                val requester = itemRequesters.getOrPut(entry.id) { FocusRequester() }
-                TvInverseFocusPillRow(
-                    entry = entry,
-                    isCommunityPlugin = isCommunity,
-                    modifier = Modifier.focusRequester(requester),
-                    onFocused = {
-                        if (focusedEntry?.id != entry.id) onSoundCue(SoundCue.NAV_MOVE)
-                        focusedEntry = entry
-                        onHorizontalControlFocused(entry is SettingsEntry.SliderStep || entry is SettingsEntry.Toggle)
-                    },
-                    onClick = {
-                        when (entry) {
-                            is SettingsEntry.OsSystemEntry -> { onSoundCue(SoundCue.CONFIRM_OPEN); entry.onOpen() }
-                            is SettingsEntry.SubPage -> { onSoundCue(SoundCue.CONFIRM_OPEN); onPushSubPage(entry) }
-                            is SettingsEntry.Toggle -> if (entry.enabled) { onSoundCue(SoundCue.TOGGLE_CHIME); entry.onCheckedChange(!entry.checked) }
-                            is SettingsEntry.SingleChoice -> { onSoundCue(SoundCue.CONFIRM_OPEN); activeChoice = entry }
-                            is SettingsEntry.Action -> { onSoundCue(SoundCue.CONFIRM_OPEN); entry.onClick() }
-                            is SettingsEntry.SliderStep -> {
-                                onSoundCue(SoundCue.TOGGLE_CHIME)
-                                val next = (entry.value + (entry.valueRange.endInclusive - entry.valueRange.start) / 5f)
-                                val wrapped = if (next > entry.valueRange.endInclusive) entry.valueRange.start else next
-                                entry.onValueChange(wrapped)
+        val fullBleedSlot = (entries.singleOrNull() as? SettingsEntry.CustomSlot)?.takeIf { it.fullBleed }
+        if (fullBleedSlot != null) {
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+            ) {
+                customSlotRenderer(fullBleedSlot.slotKey)
+            }
+        } else {
+            LazyColumn(
+                contentPadding = PaddingValues(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+            ) {
+                itemsIndexed(entryPairs, key = { _, pair -> pair.first.id }) { _, (entry, isCommunity) ->
+                    val requester = itemRequesters.getOrPut(entry.id) { FocusRequester() }
+                    TvInverseFocusPillRow(
+                        entry = entry,
+                        isCommunityPlugin = isCommunity,
+                        modifier = Modifier.focusRequester(requester),
+                        onFocused = {
+                            if (focusedEntry?.id != entry.id) onSoundCue(SoundCue.NAV_MOVE)
+                            focusedEntry = entry
+                            onHorizontalControlFocused(entry is SettingsEntry.SliderStep || entry is SettingsEntry.Toggle)
+                        },
+                        onClick = {
+                            when (entry) {
+                                is SettingsEntry.OsSystemEntry -> { onSoundCue(SoundCue.CONFIRM_OPEN); entry.onOpen() }
+                                is SettingsEntry.SubPage -> { onSoundCue(SoundCue.CONFIRM_OPEN); onPushSubPage(entry) }
+                                is SettingsEntry.Toggle -> if (entry.enabled) { onSoundCue(SoundCue.TOGGLE_CHIME); entry.onCheckedChange(!entry.checked) }
+                                is SettingsEntry.SingleChoice -> { onSoundCue(SoundCue.CONFIRM_OPEN); activeChoice = entry }
+                                is SettingsEntry.Action -> { onSoundCue(SoundCue.CONFIRM_OPEN); entry.onClick() }
+                                is SettingsEntry.SliderStep -> {
+                                    onSoundCue(SoundCue.TOGGLE_CHIME)
+                                    val next = (entry.value + (entry.valueRange.endInclusive - entry.valueRange.start) / 5f)
+                                    val wrapped = if (next > entry.valueRange.endInclusive) entry.valueRange.start else next
+                                    entry.onValueChange(wrapped)
+                                }
+                                is SettingsEntry.StatusPill -> { onSoundCue(SoundCue.CONFIRM_OPEN); entry.onClick?.invoke() }
+                                is SettingsEntry.TextInput,
+                                is SettingsEntry.SecretInput,
+                                is SettingsEntry.ListInput -> { onSoundCue(SoundCue.CONFIRM_OPEN); activeInputEntry = entry }
+                                is SettingsEntry.CustomSlot -> onSoundCue(SoundCue.NAV_MOVE)
                             }
-                            is SettingsEntry.StatusPill -> { onSoundCue(SoundCue.CONFIRM_OPEN); entry.onClick?.invoke() }
-                            is SettingsEntry.TextInput,
-                            is SettingsEntry.SecretInput,
-                            is SettingsEntry.ListInput -> { onSoundCue(SoundCue.CONFIRM_OPEN); activeInputEntry = entry }
-                            is SettingsEntry.CustomSlot -> onSoundCue(SoundCue.NAV_MOVE)
-                        }
-                    },
-                    customSlotRenderer = customSlotRenderer,
-                )
+                        },
+                        customSlotRenderer = customSlotRenderer,
+                    )
+                }
             }
         }
     }

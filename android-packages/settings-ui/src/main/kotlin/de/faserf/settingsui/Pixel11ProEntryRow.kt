@@ -185,7 +185,7 @@ internal fun PixelSearchResultsList(
         return
     }
     LazyColumn(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp + de.faserf.designsystem.components.LocalBottomBarInsetDp.current),
         verticalArrangement = Arrangement.spacedBy(SettingsSegmentedShapeSpec.ITEM_GAP_DP.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
@@ -257,55 +257,57 @@ private fun PixelEntryCard(
             ),
     ) {
         Column(modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.Center) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(40.dp).clip(CircleShape).background(iconBg),
-                ) {
-                    Icon(
-                        imageVector = SettingsIconsAndPalette.iconFor(entry.iconKey),
-                        contentDescription = null,
-                        tint = iconTint,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = entry.title,
-                            fontSize = 16.sp,
-                            lineHeight = 20.sp,
-                            fontWeight = FontWeight.Normal,
-                            color = if (entry is SettingsEntry.Action && entry.destructive) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
+            if (!(entry is SettingsEntry.CustomSlot && entry.title.isBlank())) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.size(40.dp).clip(CircleShape).background(iconBg),
+                    ) {
+                        Icon(
+                            imageVector = SettingsIconsAndPalette.iconFor(entry.iconKey),
+                            contentDescription = null,
+                            tint = iconTint,
+                            modifier = Modifier.size(20.dp),
                         )
-                        if (isCommunityPlugin) {
-                            Spacer(Modifier.width(6.dp))
-                            PluginOriginBadge(isDark = isDark)
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = entry.title,
+                                fontSize = 16.sp,
+                                lineHeight = 20.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = if (entry is SettingsEntry.Action && entry.destructive) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            if (isCommunityPlugin) {
+                                Spacer(Modifier.width(6.dp))
+                                PluginOriginBadge(isDark = isDark)
+                            }
+                        }
+                        val subtitle = listOfNotNull(breadcrumbHint, summaryText).joinToString(" · ")
+                        if (subtitle.isNotBlank()) {
+                            Text(
+                                text = subtitle,
+                                fontSize = 13.sp,
+                                lineHeight = 17.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
-                    val subtitle = listOfNotNull(breadcrumbHint, summaryText).joinToString(" · ")
-                    if (subtitle.isNotBlank()) {
-                        Text(
-                            text = subtitle,
-                            fontSize = 13.sp,
-                            lineHeight = 17.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    if (hasTrailingContent(entry)) {
+                        Spacer(Modifier.width(10.dp))
+                        PixelEntryTrailing(entry = entry, isDark = isDark)
                     }
-                }
-                if (hasTrailingContent(entry)) {
-                    Spacer(Modifier.width(10.dp))
-                    PixelEntryTrailing(entry = entry, isDark = isDark)
                 }
             }
             when (entry) {
@@ -332,8 +334,8 @@ private fun PixelEntryCard(
                     PixelListInputEditor(entry = entry, modifier = Modifier.padding(start = 54.dp))
                 }
                 is SettingsEntry.CustomSlot -> {
-                    Spacer(Modifier.height(8.dp))
-                    Box(modifier = Modifier.padding(start = 54.dp)) {
+                    if (entry.title.isNotBlank()) Spacer(Modifier.height(8.dp))
+                    Box(modifier = Modifier.fillMaxWidth()) {
                         customSlotRenderer(entry.slotKey)
                     }
                 }
