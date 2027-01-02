@@ -4,8 +4,6 @@ package de.faserf.pluginhub
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.faserf.updater.UpdateCenterPhase
 import de.faserf.updater.UpdateRowItem
@@ -55,13 +56,13 @@ import kotlinx.coroutines.launch
  * Updates tab rendering the pinned Launcher Self-OTA hero card, What's New notes,
  * pending plugin/app/OS/HA/Jellyfin/Morphe updates, and collapsible all-sources list.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PluginHubUpdatesTab(
     state: PluginHubUiState,
     callbacks: PluginHubCallbacks,
     isTv: Boolean,
     primaryFocusRequester: FocusRequester,
+    bottomContentPadding: Dp = 36.dp,
     modifier: Modifier = Modifier,
 ) {
     val uc = state.updateCenterState
@@ -102,7 +103,7 @@ internal fun PluginHubUpdatesTab(
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             modifier = Modifier.fillMaxSize().widthIn(max = 960.dp),
-            contentPadding = PaddingValues(start = hPad, end = hPad, top = 12.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(start = hPad, end = hPad, top = 12.dp, bottom = bottomContentPadding),
             verticalArrangement = Arrangement.spacedBy(if (isTv) 16.dp else 12.dp),
         ) {
             state.errorMessage?.takeIf { it.isNotBlank() }?.let { err ->
@@ -196,17 +197,22 @@ internal fun PluginHubUpdatesTab(
                             modifier = Modifier.fillMaxWidth(),
                         )
                         if (categories.size > 1) {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(
-                                    selected = state.selectedCategory == PluginHubFilters.CATEGORY_ALL,
-                                    onClick = { callbacks.onCategoryChanged(PluginHubFilters.CATEGORY_ALL) },
-                                    label = { Text(if (de) "Alle" else "All") },
-                                )
-                                categories.forEach { (id, label) ->
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                item(key = "cat_all") {
+                                    FilterChip(
+                                        selected = state.selectedCategory == PluginHubFilters.CATEGORY_ALL,
+                                        onClick = { callbacks.onCategoryChanged(PluginHubFilters.CATEGORY_ALL) },
+                                        label = { Text(if (de) "Alle" else "All", maxLines = 1, softWrap = false) },
+                                    )
+                                }
+                                items(categories, key = { "cat_${it.first}" }) { (id, label) ->
                                     FilterChip(
                                         selected = state.selectedCategory == id,
                                         onClick = { callbacks.onCategoryChanged(id) },
-                                        label = { Text(label) },
+                                        label = { Text(label, maxLines = 1, softWrap = false) },
                                     )
                                 }
                             }
@@ -220,7 +226,7 @@ internal fun PluginHubUpdatesTab(
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
                             text = if (de) {
@@ -230,12 +236,15 @@ internal fun PluginHubUpdatesTab(
                             },
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
                         if (filteredPending.size > 1) {
                             Button(
                                 onClick = { callbacks.onUpdateAll(filteredPending) },
                                 modifier = Modifier.updateFocusRing(isTv, CircleShape),
-                            ) { Text(if (de) "Alle aktualisieren" else "Update All") }
+                            ) { Text(if (de) "Alle aktualisieren" else "Update All", maxLines = 1, softWrap = false) }
                         }
                     }
                 }
@@ -379,12 +388,12 @@ private fun PluginUpdateRowCard(
                 OutlinedButton(
                     onClick = onOpenSettings,
                     modifier = Modifier.updateFocusRing(isTv, CircleShape),
-                ) { Text("Settings") }
+                ) { Text("Settings", maxLines = 1, softWrap = false) }
             }
             Button(
                 onClick = onUpdate,
                 modifier = Modifier.updateFocusRing(isTv, CircleShape),
-            ) { Text("Update") }
+            ) { Text("Update", maxLines = 1, softWrap = false) }
         }
     }
 }

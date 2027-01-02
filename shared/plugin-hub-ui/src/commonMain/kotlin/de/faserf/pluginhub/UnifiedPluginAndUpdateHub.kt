@@ -9,8 +9,10 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -39,6 +42,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.faserf.updater.ui.shared.UpdatePillBadge
 import de.faserf.updater.ui.shared.updateFocusRing
@@ -55,6 +59,7 @@ fun UnifiedPluginAndUpdateHub(
     callbacks: PluginHubCallbacks,
     isTv: Boolean = false,
     showHeader: Boolean = true,
+    bottomContentPadding: Dp = 36.dp,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -113,7 +118,8 @@ fun UnifiedPluginAndUpdateHub(
             }
         }
 
-        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            val useScrollableTabs = !isTv && maxWidth < 380.dp
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -122,8 +128,12 @@ fun UnifiedPluginAndUpdateHub(
                 shape = RoundedCornerShape(999.dp),
                 color = scheme.surfaceContainerHigh.copy(alpha = 0.85f),
             ) {
+                val tabScroll = rememberScrollState()
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(4.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(if (useScrollableTabs) Modifier.horizontalScroll(tabScroll) else Modifier)
+                        .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     PluginHubTab.entries.forEach { tab ->
@@ -131,7 +141,7 @@ fun UnifiedPluginAndUpdateHub(
                         val badge = if (tab == PluginHubTab.UPDATES && pendingCount > 0) pendingCount else 0
                         Surface(
                             modifier = Modifier
-                                .weight(1f)
+                                .then(if (useScrollableTabs) Modifier else Modifier.weight(1f))
                                 .clip(RoundedCornerShape(999.dp))
                                 .updateFocusRing(isTv, RoundedCornerShape(999.dp))
                                 .clickable { callbacks.onTabSelected(tab) },
@@ -140,23 +150,26 @@ fun UnifiedPluginAndUpdateHub(
                             contentColor = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = if (isTv) 12.dp else 9.dp),
+                                modifier = Modifier.padding(
+                                    horizontal = if (isTv) 14.dp else if (useScrollableTabs) 14.dp else 8.dp,
+                                    vertical = if (isTv) 12.dp else 9.dp,
+                                ),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
                                     text = tab.label,
-                                    style = if (isTv) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelLarge,
+                                    style = if (isTv) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelMedium,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    softWrap = false,
                                 )
                                 if (badge > 0) {
                                     UpdatePillBadge(
                                         text = if (badge > 99) "99+" else "$badge",
                                         containerColor = if (selected) scheme.primary else scheme.error,
                                         contentColor = if (selected) scheme.onPrimary else scheme.onError,
-                                        modifier = Modifier.padding(start = 6.dp),
+                                        modifier = Modifier.padding(start = 4.dp),
                                     )
                                 }
                             }
@@ -183,16 +196,19 @@ fun UnifiedPluginAndUpdateHub(
                     callbacks = callbacks,
                     isTv = isTv,
                     primaryFocusRequester = primaryFocus,
+                    bottomContentPadding = bottomContentPadding,
                 )
                 PluginHubTab.INSTALLED -> PluginHubInstalledTab(
                     state = state,
                     callbacks = callbacks,
                     isTv = isTv,
+                    bottomContentPadding = bottomContentPadding,
                 )
                 PluginHubTab.MARKETPLACE -> PluginHubMarketplaceTab(
                     state = state,
                     callbacks = callbacks,
                     isTv = isTv,
+                    bottomContentPadding = bottomContentPadding,
                 )
             }
         }

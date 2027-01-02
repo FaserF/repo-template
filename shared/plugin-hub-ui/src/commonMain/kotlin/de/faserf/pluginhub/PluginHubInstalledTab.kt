@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.faserf.updater.ui.shared.UpdatePillBadge
 import de.faserf.updater.ui.shared.UpdateSectionSurface
@@ -48,12 +50,12 @@ import de.faserf.updater.ui.shared.updateFocusRing
  * Installed tab showing active, disabled, and soft-uninstalled plugins with health dot,
  * quick enable switch, community `"Plugin"` badge, direct Settings jump, and sync bar.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PluginHubInstalledTab(
     state: PluginHubUiState,
     callbacks: PluginHubCallbacks,
     isTv: Boolean,
+    bottomContentPadding: Dp = 36.dp,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -66,7 +68,7 @@ internal fun PluginHubInstalledTab(
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             modifier = Modifier.fillMaxSize().widthIn(max = 960.dp),
-            contentPadding = PaddingValues(start = hPad, end = hPad, top = 12.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(start = hPad, end = hPad, top = 12.dp, bottom = bottomContentPadding),
             verticalArrangement = Arrangement.spacedBy(if (isTv) 14.dp else 10.dp),
         ) {
             item(key = "sync_bar") {
@@ -98,7 +100,7 @@ internal fun PluginHubInstalledTab(
                             onClick = callbacks.onSyncNow,
                             enabled = !state.isSyncing,
                             modifier = Modifier.updateFocusRing(isTv, CircleShape),
-                        ) { Text("Sync Now") }
+                        ) { Text("Sync Now", maxLines = 1, softWrap = false) }
                     }
                 }
             }
@@ -115,17 +117,22 @@ internal fun PluginHubInstalledTab(
                             modifier = Modifier.fillMaxWidth(),
                         )
                         if (categories.size > 1) {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(
-                                    selected = state.selectedCategory == PluginHubFilters.CATEGORY_ALL,
-                                    onClick = { callbacks.onCategoryChanged(PluginHubFilters.CATEGORY_ALL) },
-                                    label = { Text("All") },
-                                )
-                                categories.forEach { cat ->
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                item(key = "cat_all") {
+                                    FilterChip(
+                                        selected = state.selectedCategory == PluginHubFilters.CATEGORY_ALL,
+                                        onClick = { callbacks.onCategoryChanged(PluginHubFilters.CATEGORY_ALL) },
+                                        label = { Text("All", maxLines = 1, softWrap = false) },
+                                    )
+                                }
+                                items(categories, key = { "cat_$it" }) { cat ->
                                     FilterChip(
                                         selected = state.selectedCategory == cat,
                                         onClick = { callbacks.onCategoryChanged(cat) },
-                                        label = { Text(PluginHubFilters.categoryLabel(cat)) },
+                                        label = { Text(PluginHubFilters.categoryLabel(cat), maxLines = 1, softWrap = false) },
                                     )
                                 }
                             }
@@ -255,7 +262,7 @@ private fun InstalledPluginRowCard(
                         modifier = Modifier.updateFocusRing(isTv, CircleShape),
                     ) {
                         Icon(Icons.Rounded.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Text("Settings", modifier = Modifier.padding(start = 6.dp))
+                        Text("Settings", maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 6.dp))
                     }
                 }
                 if (!plugin.coreProtected) {
@@ -263,12 +270,12 @@ private fun InstalledPluginRowCard(
                         TextButton(
                             onClick = onUninstall,
                             modifier = Modifier.padding(start = 6.dp).updateFocusRing(isTv, CircleShape),
-                        ) { Text("Uninstall") }
+                        ) { Text("Uninstall", maxLines = 1, softWrap = false) }
                     } else {
                         OutlinedButton(
                             onClick = onReinstall,
                             modifier = Modifier.updateFocusRing(isTv, CircleShape),
-                        ) { Text("Reinstall") }
+                        ) { Text("Reinstall", maxLines = 1, softWrap = false) }
                     }
                 }
             }

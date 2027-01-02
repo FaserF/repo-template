@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.faserf.updater.ui.shared.UpdatePillBadge
 import de.faserf.updater.ui.shared.UpdateSectionSurface
@@ -49,12 +51,12 @@ import de.faserf.updater.ui.shared.updateFocusRing
  * Marketplace tab rendering the official plugin catalog, category filters, search bar,
  * Install/Open actions, Custom GitHub/Forgejo repository dialog, and optional AI/Audio chips.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PluginHubMarketplaceTab(
     state: PluginHubUiState,
     callbacks: PluginHubCallbacks,
     isTv: Boolean,
+    bottomContentPadding: Dp = 36.dp,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -69,7 +71,7 @@ internal fun PluginHubMarketplaceTab(
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             modifier = Modifier.fillMaxSize().widthIn(max = 960.dp),
-            contentPadding = PaddingValues(start = hPad, end = hPad, top = 12.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(start = hPad, end = hPad, top = 12.dp, bottom = bottomContentPadding),
             verticalArrangement = Arrangement.spacedBy(if (isTv) 14.dp else 10.dp),
         ) {
             item(key = "marketplace_actions") {
@@ -117,21 +119,23 @@ internal fun PluginHubMarketplaceTab(
 
             if (categories.size > 1) {
                 item(key = "marketplace_categories") {
-                    FlowRow(
+                    LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        FilterChip(
-                            selected = state.selectedCategory == PluginHubFilters.CATEGORY_ALL,
-                            onClick = { callbacks.onCategoryChanged(PluginHubFilters.CATEGORY_ALL) },
-                            label = { Text("All") },
-                            modifier = Modifier.updateFocusRing(isTv, RoundedCornerShape(10.dp)),
-                        )
-                        categories.forEach { cat ->
+                        item(key = "cat_all") {
+                            FilterChip(
+                                selected = state.selectedCategory == PluginHubFilters.CATEGORY_ALL,
+                                onClick = { callbacks.onCategoryChanged(PluginHubFilters.CATEGORY_ALL) },
+                                label = { Text("All", maxLines = 1, softWrap = false) },
+                                modifier = Modifier.updateFocusRing(isTv, RoundedCornerShape(10.dp)),
+                            )
+                        }
+                        items(categories, key = { "cat_$it" }) { cat ->
                             FilterChip(
                                 selected = state.selectedCategory == cat,
                                 onClick = { callbacks.onCategoryChanged(cat) },
-                                label = { Text(PluginHubFilters.categoryLabel(cat)) },
+                                label = { Text(PluginHubFilters.categoryLabel(cat), maxLines = 1, softWrap = false) },
                                 modifier = Modifier.updateFocusRing(isTv, RoundedCornerShape(10.dp)),
                             )
                         }
@@ -264,12 +268,12 @@ private fun MarketplacePluginCard(
                 OutlinedButton(
                     onClick = onOpen,
                     modifier = Modifier.updateFocusRing(isTv, CircleShape),
-                ) { Text("Open") }
+                ) { Text("Open", maxLines = 1, softWrap = false) }
             } else {
                 Button(
                     onClick = onInstall,
                     modifier = Modifier.updateFocusRing(isTv, CircleShape),
-                ) { Text(if (plugin.hasUpdate) "Update" else "Install") }
+                ) { Text(if (plugin.hasUpdate) "Update" else "Install", maxLines = 1, softWrap = false) }
             }
         }
     }
