@@ -6,6 +6,7 @@ from __future__ import annotations
 import inspect
 import json
 import logging
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -263,6 +264,14 @@ def _is_in_marketplace_storage_cache(
     return False
 
 
+def _get_field(obj: Any, key: str, default: Any = None) -> Any:
+    if obj is None:
+        return default
+    if isinstance(obj, dict):
+        return obj.get(key, default)
+    return getattr(obj, key, default)
+
+
 def _is_in_marketplace_registry(
     hass: Any, owner_repo: str | None, domain: str | None = None
 ) -> bool:
@@ -288,10 +297,8 @@ def _is_in_marketplace_registry(
                 continue
             eid = str(getattr(ent, "entity_id", "") or "").lower()
             orig = str(getattr(ent, "original_name", "") or "").lower()
-            if dom and (
-                eid == f"update.{dom}"
-                or eid == f"update.{dom}_update"
-                or eid.startswith(f"update.{dom}_")
+            if dom and re.fullmatch(
+                rf"update\.{re.escape(dom)}(?:_update)?(?:_\d+)?", eid
             ):
                 return True
             stripped = eid.removeprefix("update.").removesuffix("_update")
@@ -319,10 +326,11 @@ def is_managed_by_marketplace(
             repos = _iter_marketplace_repos(getattr(manager, "repositories", None))
             for repo_obj in repos:
                 repo_data = getattr(repo_obj, "data", None)
-                full_name = str(getattr(repo_data, "full_name", "") or "").strip().lower()
-                raw_dom = getattr(repo_data, "domain", None)
+                meta_src = repo_data if repo_data is not None else repo_obj
+                full_name = str(_get_field(meta_src, "full_name", "") or "").strip().lower()
+                raw_dom = _get_field(repo_data, "domain", None)
                 if not isinstance(raw_dom, str):
-                    raw_dom = getattr(repo_obj, "domain", None)
+                    raw_dom = _get_field(repo_obj, "domain", None)
                 repo_dom = raw_dom.strip().lower() if isinstance(raw_dom, str) else ""
                 repo_match = bool(target and _normalize_repo_slug(full_name) == target)
                 full_cands = _repo_domain_candidates(full_name)
@@ -336,13 +344,13 @@ def is_managed_by_marketplace(
                 if not repo_match and not dom_match:
                     if not (repo_dom and repo_dom.replace("-", "_") in target_cands):
                         continue
-                installed = getattr(repo_data, "installed", True)
-                if isinstance(installed, bool) and not installed:
-                    has_ver = bool(
-                        str(getattr(repo_data, "version_installed", "") or "").strip()
-                        or str(getattr(repo_data, "installed_commit", "") or "").strip()
-                    )
-                    if not has_ver:
+                installed = _get_field(meta_src, "installed", None)
+                has_ver = bool(
+                    str(_get_field(meta_src, "version_installed", "") or "").strip()
+                    or str(_get_field(meta_src, "installed_commit", "") or "").strip()
+                )
+                if not (installed is True or (installed is None and has_ver)):
+                    if not (isinstance(installed, bool) and not installed and has_ver):
                         continue
                 return True
     if _is_in_marketplace_storage_cache(hass, owner_repo, domain):

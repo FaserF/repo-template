@@ -233,6 +233,12 @@ class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
         self._unsub_interval: Any = None
         self._unsub_start: Any = None
         self._refresh_task: Any = None
+        self._removed = False
+
+    def _safe_write_ha_state(self) -> None:
+        if self._removed or getattr(self, "hass", None) is None or (hasattr(self, "entity_id") and not self.entity_id):
+            return
+        self.async_write_ha_state()
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -294,6 +300,7 @@ class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
             )
 
     async def async_will_remove_from_hass(self) -> None:
+        self._removed = True
         for attr in ("_unsub_interval", "_unsub_start"):
             cb = getattr(self, attr, None)
             setattr(self, attr, None)
@@ -306,14 +313,15 @@ class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
     async def _async_refresh_callback(self, _now: Any = None) -> None:
         self._unsub_start = None
         await self.async_update()
-        self.async_write_ha_state()
+        self._safe_write_ha_state()
 
-    async def async_update(self) -> None:
+    async def async_update(self, *, force: bool = False) -> None:
         """Refresh update metadata from GitHub Releases with ETag caching."""
         if not self._owner_repo or async_get_clientsession is None:
             return
         await async_load_marketplace_storage(self.hass)
         if _should_suppress_self_update(self.hass, self._entry, self._owner_repo, self._domain):
+            self._removed = True
             _remove_stale_self_update_entity(self.hass, self._domain)
             if callable(getattr(self, "async_remove", None)):
                 await self.async_remove()
@@ -323,7 +331,7 @@ class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
                 async_fetch_github_release(
                     async_get_clientsession(self.hass), self._owner_repo, self._cache,
                     installed_version=self._installed, channel=self._channel,  # type: ignore[arg-type]
-                    ttl_seconds=DEFAULT_TTL_SECONDS, require_asset=True,
+                    force=force, ttl_seconds=DEFAULT_TTL_SECONDS, require_asset=True,
                     exact_asset=self._asset_name, hass=self.hass, entry=self._entry,
                 ),
                 timeout=8.0,
@@ -333,54 +341,37 @@ class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
             return
         res = self._cache.last_result
         if res is not None and res.status == "available" and res.target is not None:
-            self._attr_latest_version = (
-                normalize_version(res.target.tag_name) or res.target.tag_name
-            )
+            self._attr_latest_version = normalize_version(res.target.tag_name) or res.target.tag_name
             self._attr_release_url = res.target.html_url
             self._attr_release_summary = self._cache.release_summary
         else:
             self._attr_latest_version = self._installed
 
-    async def async_install(
-        self,
-        version: str | None,
-        backup: bool,
-        **kwargs: Any,
-    ) -> None:
+    async def async_install(self, version: str | None, backup: bool, **kwargs: Any) -> None:
         """Download, verify SHA-256, optionally backup, swap integration, request restart."""
         del kwargs
         res = self._cache.last_result
-        needs_refresh = res is None or (
-            bool(version)
-            and (
-                res.target is None
-                or normalize_version(version) != normalize_version(res.target.tag_name)
-            )
+        needs_refresh = (
+            res is None or res.status != "available" or res.target is None or res.asset is None
+            or (bool(version) and normalize_version(version) != normalize_version(res.target.tag_name))
         )
         if needs_refresh:
-            await self.async_update()
+            await self.async_update(force=True)
             res = self._cache.last_result
-        if not res or not self._owner_repo or async_get_clientsession is None:
+        if not res or res.status != "available" or res.target is None or res.asset is None or not self._owner_repo or async_get_clientsession is None:
             raise HomeAssistantError(f"No installable update available for {self._domain}")
-        if (
-            version
-            and res.target is not None
-            and normalize_version(version) != normalize_version(res.target.tag_name)
-        ):
-            raise HomeAssistantError(
-                f"Requested version {version} is not available for {self._domain} "
-                f"(latest: {res.target.tag_name})"
-            )
+        if version and normalize_version(version) != normalize_version(res.target.tag_name):
+            raise HomeAssistantError(f"Requested version {version} is not available for {self._domain} (latest: {res.target.tag_name})")
 
         def _on_progress(event: ProgressEvent) -> None:
             if event.phase in ("downloading", "verifying", "installing"):
                 self._attr_in_progress = True
                 self._attr_update_percentage = max(1, min(99, int(event.pct)))
-                self.async_write_ha_state()
+                self._safe_write_ha_state()
 
         self._attr_in_progress = True
         self._attr_update_percentage = 1
-        self.async_write_ha_state()
+        self._safe_write_ha_state()
         try:
             opts = getattr(self._entry, "options", None) or {}
             if (backup or opts.get("auto_backup", True)) and getattr(self.hass, "config", None) is not None:
@@ -401,24 +392,17 @@ class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
             _MANIFEST_CACHE.pop(self._component_dir, None)
             if res.target is not None:
                 new_ver = normalize_version(res.target.tag_name) or res.target.tag_name
-                self._installed = new_ver
-                self._attr_installed_version = new_ver
-                self._attr_latest_version = new_ver
-            self._attr_in_progress = False
-            self._attr_update_percentage = None
-            self.async_write_ha_state()
+                self._installed = self._attr_installed_version = self._attr_latest_version = new_ver
+            self._attr_in_progress, self._attr_update_percentage = False, None
+            self._safe_write_ha_state()
         except HomeAssistantError:
-            self._attr_in_progress = False
-            self._attr_update_percentage = None
-            self.async_write_ha_state()
+            self._attr_in_progress, self._attr_update_percentage = False, None
+            self._safe_write_ha_state()
             raise
         except Exception as exc:
-            self._attr_in_progress = False
-            self._attr_update_percentage = None
-            self.async_write_ha_state()
-            raise HomeAssistantError(
-                f"Failed to install update for {self._domain}: {exc}"
-            ) from exc
+            self._attr_in_progress, self._attr_update_percentage = False, None
+            self._safe_write_ha_state()
+            raise HomeAssistantError(f"Failed to install update for {self._domain}: {exc}") from exc
 
 
 def _register_self_update_entity(
@@ -461,15 +445,20 @@ async def async_setup_self_update(
         return False
     if _has_marketplace_configured(hass) and not _marketplace_storage_known(hass) and not getattr(hass, "is_running", False) and hasattr(hass, "bus"):
         started_fired = False
+        unloaded = False
         async def _async_deferred_setup(_event: Any = None) -> None:
             nonlocal started_fired
             started_fired = True
             await async_load_marketplace_storage(hass, force=True)
+            if unloaded:
+                return
             _register_self_update_entity(hass, entry, async_add_entities, domain=domain, owner_repo=owner_repo, component_dir=component_dir, manifest=manifest)
         unsub = hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _async_deferred_setup)
-        if hasattr(entry, "async_on_unload") and callable(unsub):
+        if hasattr(entry, "async_on_unload"):
             def _safe_unsub_start() -> None:
-                if not started_fired:
+                nonlocal unloaded
+                unloaded = True
+                if not started_fired and callable(unsub):
                     unsub()
             entry.async_on_unload(_safe_unsub_start)
         return False

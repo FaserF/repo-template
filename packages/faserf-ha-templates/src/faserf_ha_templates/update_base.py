@@ -7,6 +7,7 @@ integrations, or imported directly when running inside ``repo-template``).
 
 from __future__ import annotations
 
+import asyncio
 import inspect
 import json
 import logging
@@ -32,6 +33,7 @@ try:
         atomic_swap_dir,
         clamp_latest,
         compare_versions,
+        compute_sha256,
         extract_release_summary,
         extract_zip_safe,
         normalize_version,
@@ -49,6 +51,7 @@ except ImportError:
         atomic_swap_dir,
         clamp_latest,
         compare_versions,
+        compute_sha256,
         extract_release_summary,
         extract_zip_safe,
         normalize_version,
@@ -232,11 +235,11 @@ async def async_fetch_github_release(
         checker_kwargs["github_token"] = resolved_token
     if accepts_var_kw or "sentinel_proxy" in params:
         checker_kwargs["sentinel_proxy"] = resolved_proxy
-    checker = UpdateChecker(
-        AiohttpTransport(session),
-        cache.store,
-        **checker_kwargs,
-    )
+    checker_key = (id(UpdateChecker), id(session), user_agent, float(ttl_seconds), float(timeout_seconds), resolved_token, id(resolved_proxy))
+    if getattr(cache, "_checker_key", None) != checker_key or getattr(cache, "_checker", None) is None:
+        cache._checker = UpdateChecker(AiohttpTransport(session), cache.store, **checker_kwargs)  # type: ignore[attr-defined]
+        cache._checker_key = checker_key  # type: ignore[attr-defined]
+    checker = cache._checker  # type: ignore[attr-defined]
     if hass is not None and hasattr(hass, "async_add_executor_job"):
         store_load = getattr(cache.store, "load", None)
         if callable(store_load):
@@ -337,31 +340,27 @@ async def async_install_integration_release(
         raise ValueError(f"Refusing unsigned/unhashed install for {owner_repo}")
 
     config_dir = Path(hass.config.config_dir)
-    work_root = config_dir / ".faserf_update" / domain
-    work_root.mkdir(parents=True, exist_ok=True)
-    zip_path = work_root / result.asset.name
+    raw_name = str(result.asset.name or "")
+    safe_name = Path(raw_name).name
+    if not safe_name or safe_name in (".", "..") or safe_name != raw_name:
+        raise ValueError(f"Invalid release asset filename: {raw_name!r}")
+    zip_path = config_dir / ".faserf_update" / domain / safe_name
     try:
         await async_download_verified(
-            session,
-            result.asset.browser_download_url,
-            zip_path,
-            expected_sha256=result.sha256,
-            expected_size=result.asset.size,
-            on_progress=on_progress,
+            session, result.asset.browser_download_url, zip_path,
+            expected_sha256=result.sha256, expected_size=result.asset.size, on_progress=on_progress,
         )
         target_ver = result.target.tag_name if result.target else None
         rollback_dir: Path = await hass.async_add_executor_job(
-            lambda: _install_zip_sync(
-                zip_path,
-                config_dir=config_dir,
-                domain=domain,
-                expected_version=target_ver,
-            )
+            lambda: _install_zip_sync(zip_path, config_dir=config_dir, domain=domain, expected_version=target_ver)
         )
         _create_restart_repair_issue(hass, domain, target_ver or "latest")
         return rollback_dir
     finally:
-        zip_path.unlink(missing_ok=True)
+        if hasattr(hass, "async_add_executor_job"):
+            await hass.async_add_executor_job(lambda: zip_path.unlink(missing_ok=True))
+        else:
+            await asyncio.to_thread(zip_path.unlink, missing_ok=True)
 
 
 _SECURITY_TEXT_RE = re.compile(
@@ -378,14 +377,9 @@ def is_security_release_text(text: str | None) -> bool:
 
 
 def backup_component_dir_sync(
-    config_dir: Path,
-    domain: str,
-    installed_version: str,
-    *,
-    retention_days: int = 30,
+    config_dir: Path, domain: str, installed_version: str, *, retention_days: int = 30
 ) -> dict[str, Any] | None:
     """Snapshot custom_components/<domain> to backups/<domain>/<domain>-<ver>-<ts>.zip."""
-    import hashlib
     import time
 
     src_dir = config_dir / "custom_components" / domain
@@ -399,14 +393,17 @@ def backup_component_dir_sync(
     filename = f"{domain}-{safe_ver}-{ts}.zip"
     dst_zip = backup_dir / filename
     tmp_zip = backup_dir / f".{filename}.tmp"
-    with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for item in sorted(src_dir.rglob("*")):
-            if not item.is_file() or "__pycache__" in item.parts or item.suffix == ".pyc":
-                continue
-            rel = item.relative_to(src_dir).as_posix()
-            zf.write(item, f"custom_components/{domain}/{rel}")
-    tmp_zip.replace(dst_zip)
-    digest = hashlib.sha256(dst_zip.read_bytes()).hexdigest()
+    try:
+        with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for item in sorted(src_dir.rglob("*")):
+                if not item.is_file() or "__pycache__" in item.parts or item.suffix == ".pyc":
+                    continue
+                zf.write(item, f"custom_components/{domain}/{item.relative_to(src_dir).as_posix()}")
+        tmp_zip.replace(dst_zip)
+    except Exception:
+        tmp_zip.unlink(missing_ok=True)
+        raise
+    digest = compute_sha256(dst_zip)
     size = dst_zip.stat().st_size
     if retention_days > 0:
         files = sorted(
