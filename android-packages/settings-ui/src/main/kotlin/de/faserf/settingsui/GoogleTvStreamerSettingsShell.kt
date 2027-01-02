@@ -138,23 +138,10 @@ fun GoogleTvStreamerSettingsShell(
         var hasRootFocus by remember { mutableStateOf(false) }
 
         LaunchedEffect(initialSectionId, initialEntryId) {
-            val target = when {
-                !initialSectionId.isNullOrBlank() -> {
-                    val section = schema.sections.firstOrNull { it.id == initialSectionId }
-                    when {
-                        section == null -> null
-                        !initialEntryId.isNullOrBlank() ->
-                            SettingsSearchEngine.resolveNavigationStackForEntry(section, initialEntryId)
-                                ?: SettingsNavigationStack().pushSection(section)
-                        else -> SettingsNavigationStack().pushSection(section)
-                    }
-                }
-                !initialEntryId.isNullOrBlank() -> schema.sections.firstNotNullOfOrNull { sec ->
-                    SettingsSearchEngine.resolveNavigationStackForEntry(sec, initialEntryId)
-                }
-                else -> null
+            if (!initialSectionId.isNullOrBlank() || !initialEntryId.isNullOrBlank()) {
+                val target = SettingsSearchEngine.resolveInitialNavigationStack(schema, initialSectionId, initialEntryId)
+                if (!target.isAtRoot) navStack = target
             }
-            if (target != null) navStack = target
         }
 
         fun emitCue(cue: SoundCue) {
@@ -302,6 +289,7 @@ private fun TvQuickSettingsOverlay(
 ) {
     LaunchedEffect(sections, pendingRestoreFocusId) {
         val targetId = pendingRestoreFocusId ?: sections.firstOrNull()?.id
+        if (pendingRestoreFocusId != null) kotlinx.coroutines.delay(50L)
         val requester = targetId?.let { rootRequesters[it] }
         if (requester != null) {
             try {

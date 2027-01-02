@@ -156,25 +156,9 @@ private fun Pixel11ProSettingsContent(
     onExitRoot: (() -> Unit)? = null,
 ) {
     var navStack by remember(initialSectionId, initialEntryId) {
-        val initial = when {
-            !initialSectionId.isNullOrBlank() -> {
-                val section = schema.sections.firstOrNull { it.id == initialSectionId }
-                when {
-                    section == null -> SettingsNavigationStack()
-                    !initialEntryId.isNullOrBlank() ->
-                        SettingsSearchEngine.resolveNavigationStackForEntry(section, initialEntryId)
-                            ?: SettingsNavigationStack().pushSection(section)
-                    else -> SettingsNavigationStack().pushSection(section)
-                }
-            }
-            !initialEntryId.isNullOrBlank() -> {
-                schema.sections.firstNotNullOfOrNull { sec ->
-                    SettingsSearchEngine.resolveNavigationStackForEntry(sec, initialEntryId)
-                } ?: SettingsNavigationStack()
-            }
-            else -> SettingsNavigationStack()
-        }
-        mutableStateOf(initial)
+        mutableStateOf(
+            SettingsSearchEngine.resolveInitialNavigationStack(schema, initialSectionId, initialEntryId),
+        )
     }
     var searchQuery by remember { mutableStateOf("") }
     var searchBarVisible by remember { mutableStateOf(true) }

@@ -118,4 +118,18 @@ class SettingsSearchEngineTest {
     fun `empty query returns empty list`() {
         assertTrue(SettingsSearchEngine.search(sampleSchema, "   ", SettingsFormFactor.TV).isEmpty())
     }
+
+    @Test
+    fun `resolves nested sub-page id directly as initial navigation stack`() {
+        val stack = SettingsSearchEngine.resolveInitialNavigationStack(sampleSchema, initialSectionId = "glass_page")
+        assertEquals("glass_page", stack.resolveCurrent(sampleSchema)?.id)
+        assertEquals(listOf("Launcher", "Glass & Motion"), stack.resolveBreadcrumbs(sampleSchema))
+
+        val entryStack = SettingsSearchEngine.resolveInitialNavigationStack(
+            sampleSchema,
+            initialSectionId = SettingsSchema.SECTION_LAUNCHER,
+            initialEntryId = "reduce_motion",
+        )
+        assertEquals("glass_page", entryStack.resolveCurrent(sampleSchema)?.id)
+    }
 }

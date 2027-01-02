@@ -116,6 +116,54 @@ object SettingsSearchEngine {
         return walk(section.groups, root)
     }
 
+    /**
+     * Resolves an initial [SettingsNavigationStack] for [initialSectionId] and/or [initialEntryId],
+     * including nested [SettingsEntry.SubPage] section IDs (e.g. `section_servers_cast`).
+     */
+    fun resolveInitialNavigationStack(
+        schema: SettingsSchema,
+        initialSectionId: String? = null,
+        initialEntryId: String? = null,
+    ): SettingsNavigationStack {
+        fun findSubPageStack(section: SettingsSection, targetId: String): SettingsNavigationStack? {
+            val root = SettingsNavigationStack().pushSection(section)
+            fun walk(groups: List<SettingsCardGroup>, stack: SettingsNavigationStack): SettingsNavigationStack? {
+                for (group in groups) {
+                    for (entry in group.entries) {
+                        if (entry is SettingsEntry.SubPage) {
+                            val next = stack.pushSubPage(entry)
+                            if (entry.id == targetId) return next
+                            walk(entry.groups, next)?.let { return it }
+                        }
+                    }
+                }
+                return null
+            }
+            return walk(section.groups, root)
+        }
+        return when {
+            !initialSectionId.isNullOrBlank() -> {
+                val section = schema.sections.firstOrNull { it.id == initialSectionId }
+                when {
+                    section != null && !initialEntryId.isNullOrBlank() ->
+                        resolveNavigationStackForEntry(section, initialEntryId)
+                            ?: SettingsNavigationStack().pushSection(section)
+                    section != null -> SettingsNavigationStack().pushSection(section)
+                    else -> {
+                        val sub = schema.sections.firstNotNullOfOrNull { findSubPageStack(it, initialSectionId) }
+                        if (sub != null) sub
+                        else schema.sections.firstNotNullOfOrNull { resolveNavigationStackForEntry(it, initialSectionId) }
+                            ?: SettingsNavigationStack()
+                    }
+                }
+            }
+            !initialEntryId.isNullOrBlank() ->
+                schema.sections.firstNotNullOfOrNull { resolveNavigationStackForEntry(it, initialEntryId) }
+                    ?: SettingsNavigationStack()
+            else -> SettingsNavigationStack()
+        }
+    }
+
     private fun flattenEntries(
         entries: List<SettingsEntry>,
         formFactor: SettingsFormFactor,
