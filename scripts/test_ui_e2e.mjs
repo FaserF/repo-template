@@ -141,7 +141,10 @@ const haMockScriptPath = path.resolve(
   path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")),
   "../pages-template/src/preview/ha-mock-runtime.js",
 );
-const browser = await chromium.launch();
+const executablePath = process.env.CHROMIUM_PATH || undefined;
+const browser = await chromium.launch({
+  ...(executablePath ? { executablePath } : {}),
+});
 const errs = [];
 
 try {

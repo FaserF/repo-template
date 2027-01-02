@@ -71,7 +71,10 @@ if (liveUrl) {
   process.exit(0);
 }
 
-const browser = await chromium.launch();
+const executablePath = process.env.CHROMIUM_PATH || undefined;
+const browser = await chromium.launch({
+  ...(executablePath ? { executablePath } : {}),
+});
 const viewports = [
   { name: "desktop", width: 1440, height: 900 },
   { name: "mobile", width: 375, height: 812 },

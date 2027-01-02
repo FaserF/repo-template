@@ -119,7 +119,8 @@ fun FaserfUpdateAvailableModal(
                             UpdateModalHeader(model.currentVersion, targetVersion, isTv = true)
                             UpdateMetadataChips(model, formattedDate, isTv = true)
                             model.statusMessage?.takeIf { it.isNotBlank() }?.let { msg ->
-                                Text(msg, style = MaterialTheme.typography.bodySmall, color = FaserfDarkColors.Err)
+                                val statusColor = if (isErrorStatusMessage(msg)) FaserfDarkColors.Err else FaserfDarkColors.TextMuted
+                                Text(msg, style = MaterialTheme.typography.bodySmall, color = statusColor)
                             }
                             if (model.fleetPendingCount > 0) {
                                 FleetPendingBanner(model.fleetPendingCount, isTv = true, onClick = onOpenFleetUpdates)
@@ -145,7 +146,7 @@ fun FaserfUpdateAvailableModal(
                             .clip(RoundedCornerShape(22.dp))
                             .background(FaserfDarkColors.Bg.copy(alpha = 0.55f))
                             .border(1.dp, FaserfDarkColors.BorderStrong.copy(alpha = 0.32f), RoundedCornerShape(22.dp))
-                            .padding(18.dp),
+                            .padding(start = 18.dp, top = 18.dp, end = 18.dp, bottom = 10.dp),
                     ) {
                         UpdateModalBodyContent(model, parsedEntries, isTv = true)
                     }
@@ -166,7 +167,8 @@ fun FaserfUpdateAvailableModal(
                     FleetPendingBanner(model.fleetPendingCount, isTv = false, onClick = onOpenFleetUpdates)
                 }
                 model.statusMessage?.takeIf { it.isNotBlank() }?.let { msg ->
-                    Text(msg, style = MaterialTheme.typography.bodySmall, color = scheme.error)
+                    val statusColor = if (isErrorStatusMessage(msg)) scheme.error else scheme.onSurfaceVariant
+                    Text(msg, style = MaterialTheme.typography.bodySmall, color = statusColor)
                 }
             },
             scrollContent = {
@@ -198,3 +200,10 @@ fun FaserfUpdateAvailableModal(
         )
     }
 }
+
+private val ERROR_STATUS_REGEX = Regex(
+    "\\b(error|failed|failure|fehler|could not|unable|timeout|timed out|denied|corrupt|invalid|mismatch|unavailable|exception)\\b",
+    RegexOption.IGNORE_CASE,
+)
+
+private fun isErrorStatusMessage(message: String): Boolean = ERROR_STATUS_REGEX.containsMatchIn(message)
